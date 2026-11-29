@@ -20,7 +20,8 @@ What the page offers depends on the gentle-ai version.
 With a gentle-ai that has the headless API, the page manages Gentle AI on the
 environment it runs on:
 
-- The top row says whether Gentle AI is up to date. **Update** appears when
+- The top row checks for new versions when you open the page and says whether
+  Gentle AI is up to date. **Update** appears when
   Gentle AI or its tools have a new version, and also brings your agents' files
   up to date; **Sync** appears when only the files are behind. Updating
   restarts your Pi threads so they run the new version, so it asks you to

@@ -199,9 +199,7 @@ function GentleAiStatusLine({
   startJob,
   onError,
 }: GentleAiSectionProps) {
-  // gentle-ai skips checks it ran recently; "Check now" forces one.
-  const [forceCheck, setForceCheck] = useState(false);
-  const updates = useGentleAiQuery(environmentId, "updates", forceCheck ? { force: true } : {});
+  const updates = useGentleAiQuery(environmentId, "updates", {});
   const outdated = (updates.data?.tools ?? []).filter((tool) => tool.updateAvailable);
   const syncNeeded = gentleAiSyncNeeded(status);
   const run = (promise: Promise<string | null>) =>
@@ -246,10 +244,6 @@ function GentleAiStatusLine({
       ) : syncNeeded ? (
         <Button size="sm" disabled={disabled} onClick={() => run(startJob("sync", {}))}>
           Sync
-        </Button>
-      ) : updates.data?.checked === false ? (
-        <Button size="xs" variant="ghost" onClick={() => setForceCheck(true)}>
-          Check now
         </Button>
       ) : null}
     </div>

@@ -71,7 +71,7 @@ class QueryKey extends Data.Class<{
   readonly method: GentleAiQueryMethod;
   /** The params as JSON, so equal params compare equal. */
   readonly params: string;
-  /** Asked to skip what gentle-ai remembers, such as "Check now" for updates. */
+  /** Asked to skip what gentle-ai and this cache remember. */
   readonly forced: boolean;
 }> {}
 const queryKey = (method: GentleAiQueryMethod, params: unknown) =>
@@ -81,6 +81,15 @@ const queryKey = (method: GentleAiQueryMethod, params: unknown) =>
     forced:
       typeof params === "object" && params !== null && "force" in params && params.force === true,
   });
+
+/**
+ * gentle-ai answers an update check with nothing for hours after any check it ran, its CLI's
+ * included, so T3 always asks it to check and lets the read's time-to-live decide freshness.
+ */
+const withForcedCheck = (params: unknown) => ({
+  ...(typeof params === "object" && params !== null ? params : {}),
+  force: true,
+});
 
 /** How long a read's answer stands in for running gentle-ai again. */
 function queryTimeToLive({ method, forced }: QueryKey): Duration.Input {
@@ -547,7 +556,7 @@ export const make = Effect.gen(function* () {
       // Model discovery asks the agents' own CLIs, which can take a while.
       const read = callMethod(
         method,
-        decoded,
+        method === "updates" ? withForcedCheck(decoded) : decoded,
         method === "models.get" ? "2 minutes" : "30 seconds",
       );
       // The cache stops a run once nobody waits for it, and a client asking again at that moment
