@@ -9,6 +9,8 @@ import {
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import { deadlineStore } from "./clock.ts";
 import { type AtomCommand, runAtomCommand } from "./state/runtime.ts";
@@ -119,6 +121,13 @@ function hasCurrentProviderWorkspaceSnapshot(
   );
 }
 
+// The agent reloads skills on these, but the composer's per-cwd skill list is cached separately.
+const SKILL_RELOAD_COMMANDS = new Set(["/reload-skills", "/reload-plugins"]);
+
+export function isSkillReloadCommand(prompt: string): boolean {
+  return SKILL_RELOAD_COMMANDS.has(prompt.trim().toLowerCase());
+}
+
 export function resolveProviderSkillsForCwd(
   provider: ServerProvider,
   cwd: string | null | undefined,
@@ -144,6 +153,7 @@ function resolveProviderModelsForCwd(
 function withProjectModels(
   provider: ServerProvider,
   models: ServerProvider["models"],
+  resolve: MFunctionType,
 ): ServerProvider {
   if (provider.driver !== "pi" || !provider.installed || provider.status === "error") {
     return { ...provider, models };
@@ -158,17 +168,28 @@ function withProjectModels(
     auth: { status: "unknown" },
     message:
       upstreamCount > 0
-        ? `${upstreamCount} model provider${upstreamCount === 1 ? "" : "s"} in this project.`
-        : "Pi found no available models in this project. Connect a model provider in Pi, then refresh status.",
+        ? resolve(
+            msg(
+              "{count, plural, one {{count} model provider in this project.} other {{count} model providers in this project.}}",
+              { count: upstreamCount },
+            ),
+          )
+        : resolve(
+            msg(
+              "Pi found no available models in this project. Connect a model provider in Pi, then refresh status.",
+            ),
+          ),
   };
 }
 
 export function resolveProviderForCwd(
   provider: ServerProvider,
   cwd: string | null | undefined,
+  resolve: MFunctionType = mFallback,
 ): ServerProvider {
   const models = resolveProviderModelsForCwd(provider, cwd);
-  const scoped = models === provider.models ? provider : withProjectModels(provider, models);
+  const scoped =
+    models === provider.models ? provider : withProjectModels(provider, models, resolve);
   const descriptors = resolveProviderWorkspaceSnapshot(provider, cwd)?.optionDescriptors;
   if (descriptors === undefined) return scoped;
   const overriddenIds = new Set(descriptors.map((descriptor) => descriptor.id));

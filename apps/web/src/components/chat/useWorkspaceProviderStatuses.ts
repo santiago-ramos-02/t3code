@@ -1,5 +1,6 @@
 import { resolveProviderForCwd } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
+import type { MessageResolver } from "../../i18n/messages";
 import { useEffect, useRef } from "react";
 
 import { serverEnvironment } from "../../state/server";
@@ -9,8 +10,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 export function workspaceProviderStatuses(
   providers: ReadonlyArray<ServerProvider>,
   cwd: string | null,
+  resolve: MessageResolver,
 ) {
-  return providers.map((provider) => resolveProviderForCwd(provider, cwd));
+  return providers.map((provider) => resolveProviderForCwd(provider, cwd, resolve));
 }
 
 /**

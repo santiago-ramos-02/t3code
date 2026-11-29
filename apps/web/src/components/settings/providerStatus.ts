@@ -197,9 +197,11 @@ export function getProviderSummary(
   }
   if (provider.availability === "unavailable") {
     return {
-      headline: "Unavailable",
+      headline: resolve(msg("Unavailable")),
       detail:
-        provider.message ?? provider.unavailableReason ?? "The provider failed its startup checks.",
+        provider.message ??
+        provider.unavailableReason ??
+        resolve(msg("The provider failed its startup checks.")),
     };
   }
   if (!provider.enabled || provider.status === "disabled") {
@@ -340,4 +342,24 @@ export function getProviderVersionAdvisoryPresentation(
     emphasis: "normal" as const,
     targetVersion: null,
   };
+}
+
+// npm can install a launcher without its platform package; the launcher then reports this.
+const MISSING_PLATFORM_PACKAGE = "Missing optional dependency";
+
+export function getProviderReinstallCommand(provider: ServerProvider | undefined) {
+  const advisory = provider?.versionAdvisory;
+  if (
+    !provider?.installed ||
+    provider.status !== "error" ||
+    provider.version ||
+    !provider.message?.includes(MISSING_PLATFORM_PACKAGE) ||
+    provider.compatibilityAdvisory?.latestVersionStatus === "broken" ||
+    provider.compatibilityAdvisory?.latestVersionStatus === "unsupported" ||
+    advisory?.canUpdate !== true ||
+    !advisory.updateCommand
+  ) {
+    return null;
+  }
+  return advisory.updateCommand;
 }

@@ -389,7 +389,7 @@ export function buildModelOptions(
   };
 
   for (const source of config?.providers ?? []) {
-    const provider = resolveProviderForCwd(source, cwd);
+    const provider = resolveProviderForCwd(source, cwd, m);
     if (
       !matchesLockedProvider(provider) ||
       isDriverDisallowed(config, provider.driver) ||
@@ -480,7 +480,7 @@ export function buildModelOptions(
       const instanceConfig = config?.settings?.providerInstances[fallbackModelSelection.instanceId];
       const model =
         provider &&
-        resolveProviderForCwd(provider, cwd).models.find(
+        resolveProviderForCwd(provider, cwd, m).models.find(
           (candidate) => candidate.slug === fallbackModelSelection.model,
         );
       const providerDriver =

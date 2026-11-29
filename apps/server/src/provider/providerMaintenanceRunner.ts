@@ -649,6 +649,10 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                     installedVersion?.replace(/^v/, "") !== targetVersion)
                 );
               });
+            const startupFailure = verifiedProviders.find(
+              (verifiedProvider) =>
+                verifiedProvider.status === "error" && verifiedProvider.message?.trim(),
+            )?.message;
             const stillOutdated =
               targetVersion === undefined &&
               verifiedProviders.some((verifiedProvider) => isOutdatedProvider(verifiedProvider));
@@ -658,9 +662,11 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                 startedAt,
                 finishedAt,
                 message: couldNotVerify
-                  ? update.installs
-                    ? "Install command completed, but T3 Code could not find the provider. Its folder may not be on this environment's PATH."
-                    : "Update command completed, but T3 Code could not verify the provider version."
+                  ? startupFailure
+                    ? `${verb} command completed, but the provider cannot start: ${startupFailure.trim()}`
+                    : update.installs
+                      ? "Install command completed, but T3 Code could not find the provider. Its folder may not be on this environment's PATH."
+                      : "Update command completed, but T3 Code could not verify the provider version."
                   : stillOutdated
                     ? "Update command completed, but T3 Code still detects an outdated provider version."
                     : update.installs
