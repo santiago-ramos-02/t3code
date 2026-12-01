@@ -1,4 +1,7 @@
+import { m } from "../i18n/messages";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useParams, useRouter } from "@tanstack/react-router";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   getAddProjectInitialQuery,
   getCloneDestinationPath,
@@ -32,6 +35,7 @@ import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnviron
 import {
   COPIED_FILES_MAX_COUNT,
   COPYABLE_FILE_MAX_BYTES,
+  addProjectToMachine,
   isDefaultCopiedFile,
   startAddProjectToMachine,
 } from "../lib/addProjectToMachine";
@@ -40,7 +44,7 @@ import { seedDraftModelSelection } from "../lib/seedDraftModelSelection";
 import { newProjectId } from "../lib/utils";
 import { readProject, subscribeProject, useProject } from "../state/entities";
 import { useEnvironments } from "../state/environments";
-import { silenceProjectCloneToasts } from "../state/projectClones";
+import { holdProjectCloneToasts, silenceProjectCloneToasts } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
 import { useEnvironmentQuery } from "../state/query";
@@ -68,6 +72,8 @@ const BOAT_TARGET = "boat" as const;
 interface AddProjectToMachineRequest {
   readonly projectRef: ScopedProjectRef;
   readonly targetEnvironmentId: EnvironmentId | typeof BOAT_TARGET | null;
+  /** Keeps the dialog open until project setup finishes, then hands over the new project. */
+  readonly onReady?: (target: ScopedProjectRef) => void;
 }
 
 const useRequest = create<{ request: AddProjectToMachineRequest | null; session: number }>(() => ({
@@ -109,8 +115,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const { draftId: routeDraftId } = useParams({ strict: false });
   const router = useRouter();
   const { environments } = useEnvironments();
-  const targets = useAddProjectTargets(project, useLogicalProjectEnvironments(project, false));
-  const boatHost = useBoatHostFor(project);
+  const logicalEnvironments = useLogicalProjectEnvironments(project, false);
+  const availableTargets = useAddProjectTargets(project, logicalEnvironments);
+  const targets = request.onReady
+    ? availableTargets.filter((target) => target.environmentId === request.targetEnvironmentId)
+    : availableTargets;
+  const projectBoatHost = useBoatHostFor(project);
+  // A handoff waits on one chosen machine, so it never offers a new Boat machine.
+  const boatHost = request.onReady ? null : projectBoatHost;
   const boatSettings = useBoat().status?.settings ?? null;
   const [targetId, setTargetId] = useState(request.targetEnvironmentId);
   const boatChosen = boatHost !== null && (targetId === BOAT_TARGET || targets.length === 0);
@@ -182,6 +194,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   );
 
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   // The project or every target can vanish while the dialog is open. Submitting
   // before the file list loads would silently skip the default .env copies.
@@ -229,8 +242,50 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     void handleNewThread(targetRef);
   };
 
+  // A handoff keeps the dialog open until the clone is ready to use.
+  const submitAndWait = async (
+    source: NonNullable<typeof project>,
+    destination: { readonly environmentId: EnvironmentId; readonly label: string },
+    onReady: (target: ScopedProjectRef) => void,
+  ) => {
+    setSubmitting(true);
+    setError(null);
+    const requestedId = newProjectId();
+    // The clone list can arrive before the start reply.
+    const releaseToastHold = holdProjectCloneToasts(
+      scopeProjectRef(destination.environmentId, requestedId),
+    );
+    try {
+      const projectId = await addProjectToMachine(
+        {
+          source: { environmentId: source.environmentId, cwd: source.workspaceRoot },
+          subdirectory: projectSubdirectory(
+            source.repositoryIdentity?.rootPath,
+            source.workspaceRoot,
+          ),
+          target: { environmentId: destination.environmentId, label: destination.label },
+          projectId: requestedId,
+          title: source.title,
+          remoteUrl,
+          destinationPath: destinationPath.trim(),
+          files: [...selectedFiles.keys()],
+        },
+        { waitUntilReady: true },
+      );
+      if (useRequest.getState().request === request) {
+        close();
+        onReady(scopeProjectRef(destination.environmentId, projectId));
+      }
+    } catch (cause) {
+      setError(thrownErrorMessage(cause, m) ?? gt("Could not start the clone."));
+      setSubmitting(false);
+    }
+    releaseToastHold();
+  };
+
   // Closes at once: the composer shows the steps, so the dialog never waits on the machine.
   const submit = () => {
+    if (submitting) return;
     const destination = boatChosen
       ? boatHost
         ? ({
@@ -256,6 +311,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             ? gt("Choose a folder on {machine}.", { machine: target.label })
             : gt("Choose a folder on the other machine."),
       );
+      return;
+    }
+    if (request.onReady && destination.kind === "machine") {
+      void submitAndWait(project, destination, request.onReady);
       return;
     }
     const startedAt = router.state.location.href;
@@ -358,7 +417,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   <Select<EnvironmentId | typeof BOAT_TARGET>
                     value={selectedTarget}
                     onValueChange={(value) => {
-                      if (value) setTargetId(value);
+                      if (!value) return;
+                      setTargetId(value);
+                      setError(null);
                     }}
                     items={targetOptions}
                   >
@@ -454,7 +515,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   value={protocol ? [protocol] : []}
                   onValueChange={(next) => {
                     const value = next[0];
-                    if (value === "ssh" || value === "https") setProtocol(value);
+                    if (value !== "ssh" && value !== "https") return;
+                    setProtocol(value);
+                    setError(null);
                   }}
                 >
                   <Toggle value="ssh">SSH</Toggle>
@@ -475,9 +538,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               <Input
                 id={`${id}-path`}
                 value={destinationPath}
-                onChange={(event) =>
-                  setPathOverride(resolvePastedPath(destinationPath, event.target.value))
-                }
+                onChange={(event) => {
+                  setPathOverride(resolvePastedPath(destinationPath, event.target.value));
+                  setError(null);
+                }}
                 spellCheck={false}
                 autoComplete="off"
               />
@@ -585,12 +649,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             <Button type="button" variant="outline" onClick={close}>
               <T>Cancel</T>
             </Button>
-            <Button type="submit" disabled={unavailable}>
-              {boatChosen
-                ? gt("Start {size} machine", { size })
-                : target
-                  ? gt("Clone to {machine}", { machine: target.label })
-                  : gt("Clone to machine")}
+            <Button type="submit" disabled={unavailable || submitting}>
+              {submitting
+                ? gt("Starting…")
+                : boatChosen
+                  ? gt("Start {size} machine", { size })
+                  : target
+                    ? gt("Clone to {machine}", { machine: target.label })
+                    : gt("Clone to machine")}
             </Button>
           </DialogFooter>
         </form>

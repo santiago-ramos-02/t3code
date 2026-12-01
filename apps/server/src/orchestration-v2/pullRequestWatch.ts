@@ -11,8 +11,6 @@ import * as DateTime from "effect/DateTime";
 export const PULL_REQUEST_WATCH_WAKE_LIMIT = 10;
 /** How long a head may go without any check before the agent is told none reported. */
 export const PULL_REQUEST_WATCH_NO_CHECKS_MS = 15 * 60_000;
-/** How long a failure waits for the head's other checks, so one that never finishes cannot hold it. */
-export const PULL_REQUEST_WATCH_FAILURE_HOLD_MS = 20 * 60_000;
 const LISTED_ITEMS = 10;
 const SNIPPET_LENGTH = 200;
 
@@ -86,8 +84,6 @@ export function evaluatePullRequestWatch(
   // A watch with no answer (saved before the field, or since a push) waits only while the clock
   // below runs.
   let checksPending = headMoved ? false : (watch.checksPending ?? watch.checksAwaitedSince != null);
-  // A failure held for an old head is never reported: the agent already pushed past it.
-  let failuresHeldSince = headMoved ? null : (watch.failuresHeldSince ?? null);
   // An unavailable approval read cannot establish success or that no checks exist.
   const unread = detail.checks.some((check) => check.placeholder === true);
   const checks = detail.checks.filter((check) => check.placeholder !== true);
@@ -95,6 +91,7 @@ export function evaluatePullRequestWatch(
   const awaiting = checks.filter((check) => check.status === "action-required");
   const failedBefore = failedChecks;
   const newlyFailed = failed.filter((check) => !failedBefore.includes(check.name));
+  let toldFailed = false;
   if (checks.length > 0) {
     // A run awaiting approval waits on a person, like a review, so only running checks count.
     // An unfinished baseline read keeps the seed below for the next one.
@@ -103,36 +100,15 @@ export function evaluatePullRequestWatch(
       (checksBaseline && unread && watch.checksPending === true);
     // The baseline hides failures from before the watch, but CI running at the start can fail
     // before the first read.
-    const reportsFailures = !checksBaseline || watch.checksPending === true;
-    // A job that aggregates others, such as a quality gate, fails after them in the same workflow
-    // run, sometimes only after the run looked finished. It is part of the failure already told.
-    const toldRuns = new Set(
-      failed
-        .filter((check) => failedChecks.includes(check.name))
-        .map((check) => workflowRunOf(check.url)),
-    );
-    const news = newlyFailed.some((check) => {
-      const run = workflowRunOf(check.url);
-      return run === null || !toldRuns.has(run);
-    });
-    // Failures wait for the rest of the run, so the agent hears of them all at once.
-    const heldSince = failuresHeldSince ?? DateTime.formatIso(DateTime.makeUnsafe(now));
-    const hold =
-      !checksBaseline &&
-      news &&
-      checksPending &&
-      now - Date.parse(heldSince) < PULL_REQUEST_WATCH_FAILURE_HOLD_MS;
-    if (reportsFailures && news && !hold) {
+    toldFailed = newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true);
+    if (toldFailed) {
       changes.push({ kind: "checks-failed", failed: newlyFailed });
     }
     if (!approvalAnnounced && awaiting.length > 0) {
       if (!checksBaseline) changes.push({ kind: "checks-awaiting-approval", checks: awaiting });
       approvalAnnounced = true;
     }
-    failuresHeldSince = hold ? heldSince : null;
-    failedChecks = hold
-      ? failedChecks.filter((name) => failed.some((check) => check.name === name))
-      : failed.map((check) => check.name);
+    failedChecks = failed.map((check) => check.name);
 
     // Approval reads can omit gated runs. Keep each hold until its jobs finish.
     const awaitingNow = [...new Set(awaiting.map(approvalKey))];
@@ -204,9 +180,10 @@ export function evaluatePullRequestWatch(
       changes.push({ kind: "checks-passed", count: checks.length, required: false });
       owedChecks = [];
     } else if (gate.some(isFailedCheck)) {
-      // A failed gate never sends the passed wake. A failure seen while other checks still run, or
-      // a failed check that ran again, owes one wake once every check has finished. Only whether
-      // the list is empty matters here, and the failed checks are never empty.
+      // A failed gate never sends the passed wake. A failure seen while other checks run, or a
+      // rerun, owes one wake once all have finished; one first told after the others finished gets
+      // it now. When every check failed, the failed wake lists all of CI. Only emptiness of the
+      // owed list matters, and the failed checks are never empty.
       const rerun = failedBefore.some((name) => !failedChecks.includes(name));
       const running =
         unread ||
@@ -214,7 +191,7 @@ export function evaluatePullRequestWatch(
         checks.some((check) => check.status === "pending" || check.status === "action-required");
       if (running) {
         if (owedBefore.length > 0 || rerun || newlyFailed.length > 0) owedChecks = failedChecks;
-      } else if (owedBefore.length > 0 || rerun) {
+      } else if (owedBefore.length > 0 || rerun || (toldFailed && failed.length < checks.length)) {
         changes.push({
           kind: "checks-finished",
           passed: checks.filter((check) => check.status === "success").length,
@@ -329,7 +306,6 @@ export function evaluatePullRequestWatch(
         }),
       checksAwaitedSince,
       checksPending,
-      ...(failuresHeldSince !== null && { failuresHeldSince }),
       ...(watch.until !== undefined && { until: watch.until }),
     },
     exhausted: commentsOnly && wakes >= PULL_REQUEST_WATCH_WAKE_LIMIT,
