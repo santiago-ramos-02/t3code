@@ -36,16 +36,13 @@ export function ProviderSubagentBar(props: {
   const modelDescription =
     props.agentName === null
       ? modelLabel
-      : gt("{model} as {agent}", { model: modelLabel, agent: props.agentName });
+      : gt`${{ model: modelLabel }} as ${{ agent: props.agentName }}`;
 
   return (
     <ReadOnlyComposerBar>
       <View
         accessible
-        accessibilityLabel={gt(
-          "{modelDescription} subagent, {statusLabel}. It runs on its own and cannot take messages.",
-          { modelDescription, statusLabel },
-        )}
+        accessibilityLabel={gt`${{ modelDescription }} subagent, ${{ statusLabel }}. It runs on its own and cannot take messages.`}
         className="min-w-0 flex-1 gap-0.5"
       >
         <View className="min-w-0 flex-row items-center gap-1.5">
@@ -93,13 +90,13 @@ export function ProviderSubagentBar(props: {
       </View>
       {props.inspect ? (
         <Button
-          label={gt("Work", { $context: "noun, opens the subagent's work log" })}
+          label={gt({ context: "noun, opens the subagent's work log" })`Work`}
           tone="secondary"
           onPress={() => setInspecting(true)}
         />
       ) : null}
       {props.onOpenParent ? (
-        <Button label={gt("Open parent")} tone="secondary" onPress={props.onOpenParent} />
+        <Button label={gt`Open parent`} tone="secondary" onPress={props.onOpenParent} />
       ) : null}
       {props.inspect && inspecting ? (
         <NativeChildWorkSheet {...props.inspect} onClose={() => setInspecting(false)} />

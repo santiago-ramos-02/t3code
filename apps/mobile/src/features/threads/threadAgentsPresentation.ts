@@ -98,19 +98,19 @@ function rowStatusLabel(
   switch (status) {
     case "pending":
     case "running":
-      return resolve(msg("Working", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Working`);
     case "waiting":
-      return resolve(msg("Waiting", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Waiting`);
     case "idle":
-      return resolve(msg("Idle", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Idle`);
     case "completed":
-      return resolve(msg("Completed", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Completed`);
     case "failed":
-      return resolve(msg("Failed", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Failed`);
     case "cancelled":
-      return resolve(msg("Cancelled", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Cancelled`);
     case "interrupted":
-      return resolve(msg("Interrupted", { $context: "agent status" }));
+      return resolve(msg({ context: "agent status" })`Interrupted`);
   }
 }
 
@@ -158,41 +158,40 @@ export function workflowRail(
   group: SubagentWorkflowGroup,
   resolve: MessageResolver = m,
 ): ReadonlyArray<WorkflowRailItem> {
-  const item = (
-    key: string,
-    title: string,
-    members: ReadonlyArray<RuntimeSubagent>,
-    tone: WorkflowRailTone = railTone(members),
-  ): WorkflowRailItem => ({
-    key,
-    title,
-    members,
-    completedCount: members.filter((member) => member.status === "completed").length,
-    tone,
-  });
-  const items = group.phases.map((phase) =>
+  const items: Array<{
+    key: string;
+    title: string;
+    members: ReadonlyArray<RuntimeSubagent>;
+    tone?: WorkflowRailTone | undefined;
+  }> = group.phases.map((phase) => ({
+    key: String(phase.index),
+    title: phase.title,
+    members: phase.members,
     // A phase the coordinator works in alone has no members to take its tone from.
-    phase.members.length === 0 && phase.state !== "pending"
-      ? item(
-          String(phase.index),
-          phase.title,
-          phase.members,
-          phase.state === "running" ? "working" : "completed",
-        )
-      : item(String(phase.index), phase.title, phase.members),
-  );
+    tone:
+      phase.members.length === 0 && phase.state !== "pending"
+        ? phase.state === "running"
+          ? "working"
+          : "completed"
+        : undefined,
+  }));
   if (group.unphasedMembers.length > 0) {
-    items.push(
-      item(
-        "unphased",
+    items.push({
+      key: "unphased",
+      title:
         items.length === 0
           ? resolve(msg("Agents"))
-          : resolve(msg("Other", { $context: "group of agents outside any workflow phase" })),
-        group.unphasedMembers,
-      ),
-    );
+          : resolve(msg({ context: "group of agents outside any workflow phase" })`Other`),
+      members: group.unphasedMembers,
+    });
   }
-  return items;
+  return items.map((item) => ({
+    key: item.key,
+    title: item.title,
+    members: item.members,
+    completedCount: item.members.filter((member) => member.status === "completed").length,
+    tone: item.tone ?? railTone(item.members),
+  }));
 }
 
 export function nextWorkflowSelection(

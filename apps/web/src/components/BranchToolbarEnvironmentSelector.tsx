@@ -66,14 +66,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
 
   const environmentItems = [
     ...(onAutoEnvironment
-      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt("Auto balance") }]
+      ? [{ value: AUTO_VALUE, label: autoEnvironmentLabel ?? gt`Auto balance` }]
       : []),
     ...availableEnvironments.map((env) => ({
       value: environmentValue(env.environmentId),
       label: env.label,
     })),
     ...(boatEnvironment ? [{ value: BOAT_VALUE, label: BOAT_LABEL }] : []),
-    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt("Add to another machine") }] : []),
+    ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
 
   // Match the xs control's height and padding: the composer strip has no min-height,
@@ -93,11 +93,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           kind={activeEnvironment?.machine ?? "server"}
           className="size-3 shrink-0"
         />
-        <ComposerContextLabel>{activeEnvironment?.label ?? gt("Run on")}</ComposerContextLabel>
+        <ComposerContextLabel>{activeEnvironment?.label ?? gt`Run on`}</ComposerContextLabel>
       </span>
     );
     return (
-      <SharedTooltipTrigger render={lockedRow} label={activeEnvironment?.label ?? gt("Run on")} />
+      <SharedTooltipTrigger render={lockedRow} label={activeEnvironment?.label ?? gt`Run on`} />
     );
   }
 
@@ -131,7 +131,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           <ComposerSelectControl
             size="xs"
             className="min-w-0 max-w-full"
-            aria-label={gt("Run on")}
+            aria-label={gt`Run on`}
             data-composer-shortcut="composer.host"
             data-composer-context-control
           />
@@ -140,7 +140,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           <>
             {boatSelected
               ? BOAT_LABEL
-              : (autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on"))}
+              : (autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`)}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
@@ -173,7 +173,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             >
               <span className="inline-flex items-center gap-1.5">
                 <ScaleIcon className="size-3" aria-hidden="true" />
-                {autoEnvironmentLabel ?? gt("Auto balance")}
+                {autoEnvironmentLabel ?? gt`Auto balance`}
               </span>
             </SelectItem>
           )}

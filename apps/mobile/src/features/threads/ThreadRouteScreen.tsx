@@ -34,6 +34,7 @@ import {
   EnvironmentId,
   isProviderNativeSubagentThread,
   MessageId,
+  type RunId,
   ThreadId,
   type ProjectScript,
 } from "@t3tools/contracts";
@@ -60,6 +61,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
+import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useThreadShell } from "../../state/entities";
@@ -163,7 +165,7 @@ function ThreadRouteFallbackLayout(props: {
       header={
         inspectorHeaderShown ? undefined : (
           <AppBar
-            title={gt("Thread")}
+            title={gt`Thread`}
             {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
             onBackToList={goBack}
             hideBottomBorder
@@ -180,7 +182,7 @@ function OpeningThreadLoadingScreen() {
   const gt = useGT();
   return (
     <ThreadRouteFallbackLayout>
-      <LoadingScreen message={gt("Opening thread…")} messagePlacement="above-spinner" embedded />
+      <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" embedded />
     </ThreadRouteFallbackLayout>
   );
 }
@@ -289,12 +291,12 @@ function ThreadUnavailableScreen(props: {
   if (props.reason === "unknown-environment") {
     return (
       <ThreadRouteMessage
-        title={gt("Environment not added")}
-        detail={gt("Add it to open this thread.")}
+        title={gt`Environment not added`}
+        detail={gt`Add it to open this thread.`}
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt("Add environment")}
+          label={gt`Add environment`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>
@@ -304,13 +306,13 @@ function ThreadUnavailableScreen(props: {
     // The supervisor pauses an incompatible environment, so Reconnect could not help here.
     return (
       <ThreadRouteMessage
-        title={gt("Client not supported")}
-        detail={gt("Use compatible versions of the app and server to connect.")}
+        title={gt`Client not supported`}
+        detail={gt`Use compatible versions of the app and server to connect.`}
         subtitle={environment}
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt("Connections")}
+          label={gt`Connections`}
           onPress={props.onOpenConnections}
         />
       </ThreadRouteMessage>
@@ -319,26 +321,22 @@ function ThreadUnavailableScreen(props: {
   const switchedOff = props.reason === "switched-off";
   return (
     <ThreadRouteMessage
-      title={
-        switchedOff ? gt("{environment} is switched off", { environment }) : gt("Thread not found")
-      }
+      title={switchedOff ? gt`${{ environment }} is switched off` : gt`Thread not found`}
       detail={
         switchedOff
-          ? gt("Turn it on to open this thread.")
-          : gt("It may be deleted or not on {environment}.", { environment })
+          ? gt`Turn it on to open this thread.`
+          : gt`It may be deleted or not on ${{ environment }}.`
       }
       subtitle={environment}
     >
       <ThreadRouteButton
         tone="primary"
-        label={
-          switchedOff ? gt("Turn on", { $context: "switch an environment on" }) : gt("Reconnect")
-        }
+        label={switchedOff ? gt({ context: "switch an environment on" })`Turn on` : gt`Reconnect`}
         onPress={props.onReconnect}
       />
       <ThreadRouteButton
         tone="secondary"
-        label={gt("Connections")}
+        label={gt`Connections`}
         onPress={props.onOpenConnections}
       />
     </ThreadRouteMessage>
@@ -356,21 +354,21 @@ function ThreadConnectionWaitScreen(props: {
     <ThreadRouteMessage
       title={
         props.connecting
-          ? gt("Connecting to {environment}", { environment: props.environment })
-          : gt("Can't reach {environment}", { environment: props.environment })
+          ? gt`Connecting to ${{ environment: props.environment }}`
+          : gt`Can't reach ${{ environment: props.environment }}`
       }
-      detail={gt("The thread opens once it connects.")}
+      detail={gt`The thread opens once it connects.`}
       subtitle={props.environment}
     >
       <ThreadRouteButton
         tone="primary"
-        label={props.connecting ? gt("Retrying…") : gt("Retry")}
+        label={props.connecting ? gt`Retrying…` : gt`Retry`}
         busy={props.connecting}
         onPress={props.onRetry}
       />
       <ThreadRouteButton
         tone="secondary"
-        label={gt("Connections")}
+        label={gt`Connections`}
         onPress={props.onOpenConnections}
       />
     </ThreadRouteMessage>
@@ -496,7 +494,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
         <ThreadInspectorHeader
-          title={selectedThread?.title ?? gt("Thread")}
+          title={selectedThread?.title ?? gt`Thread`}
           {...props.inspectorPresentation}
         />
         {content}
@@ -613,7 +611,7 @@ function ThreadRouteContent(
   );
   const selectedThreadDetailState = props.selectedThreadDetailState;
   const selectedThreadDetail = Option.getOrNull(selectedThreadDetailState.data);
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const composer = useThreadComposerState({ startSideChat });
   const gitState = useSelectedThreadGitState();
@@ -663,13 +661,20 @@ function ThreadRouteContent(
     if (!selectedThread) {
       return undefined;
     }
-    if (!history.hasMoreHistory && history.error === null) {
+    const gaps = history.gaps ?? [];
+    if (!history.hasMoreHistory && history.error === null && gaps.length === 0) {
       return undefined;
     }
     return {
       hasMoreHistory: history.hasMoreHistory,
       loading: history.loading,
       error: history.error === null ? null : threadErrorText(history.error, m),
+      gaps,
+      onLoadGap: (gapSeamItemId: string) =>
+        loadEarlierHistory({
+          environmentId: selectedThread.environmentId,
+          input: { threadId: selectedThread.id, gapSeamItemId },
+        }),
       onLoadEarlier: () => {
         void loadEarlierHistory({
           environmentId: selectedThread.environmentId,
@@ -679,7 +684,8 @@ function ThreadRouteContent(
       onLoadThrough: (throughEntryId: string) => {
         void loadEarlierHistory({
           environmentId: selectedThread.environmentId,
-          input: { threadId: selectedThread.id, throughEntryId },
+          // The feed draws gaps, so a message far back loads as the page around it.
+          input: { threadId: selectedThread.id, throughEntryId, detach: true },
         });
       },
     };
@@ -774,9 +780,9 @@ function ThreadRouteContent(
     selectedEnvironmentConnection?.environmentLabel ?? null,
     // A linked environment's delegated task names its parent; other linked work its origin.
     delegatedFrom !== null
-      ? gt("Subagent of {title}", { title: delegatedFromThread?.title ?? delegatedFrom.title })
+      ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
       : selectedThread?.linkOrigin
-        ? gt("From {origin}", { origin: selectedThread.linkOrigin.label })
+        ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
         : null,
   ]
     .filter(Boolean)
@@ -855,7 +861,7 @@ function ThreadRouteContent(
           <ThreadFileNavigatorPane
             cwd={selectedThreadCwd}
             environmentId={selectedThread.environmentId}
-            projectName={selectedThreadProject?.title ?? gt("Files")}
+            projectName={selectedThreadProject?.title ?? gt`Files`}
             selectedPath={null}
             onSelectFile={(path) =>
               closeInspectorSheet
@@ -909,14 +915,24 @@ function ThreadRouteContent(
   const handleOpenConnectionEditor = () => {
     void navigation.navigate("Connections");
   };
-  const handleStopThread = () => {
+  const confirmedStopTargetsRef = useRef(new Set<string>());
+  const handleStopThread = useStableCallback((threadKey: string, confirmedRunId: RunId | null) => {
     if (
       !selectedThread ||
+      scopedThreadKey(selectedThread.environmentId, selectedThread.id) !== threadKey ||
       !readEnvironmentScope(selectedThread.environmentId, AuthOrchestrationOperateScope) ||
-      composer.interruptibleRunId === null
+      composer.interruptibleRunId === null ||
+      (confirmedRunId !== null && confirmedRunId !== composer.interruptibleRunId)
     ) {
       return;
     }
+    confirmedStopTargetsRef.current.add(
+      JSON.stringify([
+        selectedThread.environmentId,
+        selectedThread.id,
+        composer.interruptibleRunId,
+      ]),
+    );
     return interruptThreadTurn({
       environmentId: selectedThread.environmentId,
       input: {
@@ -924,7 +940,7 @@ function ThreadRouteContent(
         runId: composer.interruptibleRunId,
       },
     });
-  };
+  });
 
   const handleResumeQueue = async () => {
     if (!selectedThread) return;
@@ -944,10 +960,7 @@ function ThreadRouteContent(
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(
-        gt("Could not resume thread"),
-        errorDisplayMessage(error, m) ?? gt("Try again."),
-      );
+      Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
     }
   };
 
@@ -1082,7 +1095,7 @@ function ThreadRouteContent(
     try {
       await recoverFailedThreadDraft(creation);
     } catch (error) {
-      Dialog.alert(gt("Could not restore draft"), errorDisplayMessage(error, m) ?? String(error));
+      Dialog.alert(gt`Could not restore draft`, errorDisplayMessage(error, m) ?? String(error));
       return;
     }
     clearPendingThreadCreationOutcome(routeThreadIdentity);
@@ -1122,9 +1135,43 @@ function ThreadRouteContent(
   const cancelWorktreeSetup = useAtomCommand(vcsEnvironment.cancelWorktreeSetup);
   const handleCancelWorktreeSetup = () => {
     if (!selectedThread) return;
-    void cancelWorktreeSetup({
+    return cancelWorktreeSetup({
       environmentId: selectedThread.environmentId,
       input: { threadId: selectedThread.id },
+    });
+  };
+  const stopTarget =
+    selectedThread && (awaitingBootstrapTurn || composer.interruptibleRunId !== null)
+      ? JSON.stringify([
+          selectedThread.environmentId,
+          selectedThread.id,
+          composer.interruptibleRunId ?? worktreeSetup?.startedAt,
+        ])
+      : null;
+  const stopConfirmedRun = useStableCallback(async (target: string) => {
+    if (!selectedThread || target !== stopTarget) return;
+    confirmedStopTargetsRef.current.add(target);
+    if (awaitingBootstrapTurn) {
+      const result = await handleCancelWorktreeSetup();
+      if (result?._tag !== "Success" || result.value.cancelled) return;
+    }
+    void handleStopThread(
+      scopedThreadKey(selectedThread.environmentId, selectedThread.id),
+      composer.interruptibleRunId,
+    );
+  });
+  const handleRequestStopThread = () => {
+    if (!selectedThread || stopTarget === null) return;
+    if (confirmedStopTargetsRef.current.has(stopTarget)) {
+      void stopConfirmedRun(stopTarget);
+      return;
+    }
+    Dialog.confirm({
+      title: gt`Stop agent?`,
+      message: gt`Stop ${{ label: selectedThread.title }}?`,
+      confirmText: gt({ context: "verb, confirm button" })`Stop`,
+      destructive: true,
+      onConfirm: () => void stopConfirmedRun(stopTarget),
     });
   };
   const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "work locally");
@@ -1236,7 +1283,7 @@ function ThreadRouteContent(
   );
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
-      title={selectedThread?.title ?? gt("Thread")}
+      title={selectedThread?.title ?? gt`Thread`}
       subtitle={threadStatusLabel ?? undefined}
       {...props.inspectorPresentation}
     />
@@ -1250,6 +1297,11 @@ function ThreadRouteContent(
     );
   }
 
+  const requiresWorktreePath =
+    selectedThreadDetail === null ||
+    selectedThreadCreation?.message.creation?.workspaceMode === "worktree" ||
+    selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
+      ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
   return (
     <>
@@ -1278,6 +1330,7 @@ function ThreadRouteContent(
               subtitle={threadStatusLabel ?? headerSubtitle}
               gitControls={threadGitControlProps}
               hasThreadCwd={selectedThreadCwd !== null}
+              cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
@@ -1317,7 +1370,7 @@ function ThreadRouteContent(
             ? {
                 snapshot: worktreeSetup,
                 turnStarted: setupTurnStartedAt !== null,
-                onCancel: handleCancelWorktreeSetup,
+                onCancel: () => void handleCancelWorktreeSetup(),
                 onWorkLocally: setupMessage && selectedThreadProject ? handleWorkLocally : null,
               }
             : null
@@ -1332,7 +1385,7 @@ function ThreadRouteContent(
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
-        canStopThread={awaitingBootstrapTurn || composer.interruptibleRunId !== null}
+        canStopThread={stopTarget !== null}
         queuedRunEdit={composer.queuedRunEdit}
         composerDraftKey={composer.composerDraftKey}
         followUpBehavior={composer.followUpBehavior}
@@ -1360,7 +1413,7 @@ function ThreadRouteContent(
         onNativePasteText={composer.onNativePasteText}
         onRemoveDraftImage={composer.onRemoveDraftImage}
         serverConfig={serverConfig}
-        onStopThread={awaitingBootstrapTurn ? handleCancelWorktreeSetup : handleStopThread}
+        onStopThread={handleRequestStopThread}
         onResumeQueue={composer.canResume ? handleResumeQueue : null}
         onSendMessage={
           boatSleep

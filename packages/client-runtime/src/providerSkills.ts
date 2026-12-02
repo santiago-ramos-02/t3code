@@ -9,8 +9,8 @@ import {
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import { deadlineStore } from "./clock.ts";
 import { type AtomCommand, runAtomCommand } from "./state/runtime.ts";
@@ -153,7 +153,7 @@ function resolveProviderModelsForCwd(
 function withProjectModels(
   provider: ServerProvider,
   models: ServerProvider["models"],
-  resolve: MFunctionType,
+  resolve: M,
 ): ServerProvider {
   if (provider.driver !== "pi" || !provider.installed || provider.status === "error") {
     return { ...provider, models };
@@ -169,15 +169,16 @@ function withProjectModels(
     message:
       upstreamCount > 0
         ? resolve(
-            msg(
-              "{count, plural, one {{count} model provider in this project.} other {{count} model providers in this project.}}",
+            msg`${plural(
               { count: upstreamCount },
-            ),
+              {
+                one: part`${{ count: upstreamCount }} model provider in this project.`,
+                other: part`${{ count: upstreamCount }} model providers in this project.`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "Pi found no available models in this project. Connect a model provider in Pi, then refresh status.",
-            ),
+            msg`Pi found no available models in this project. Connect a model provider in Pi, then refresh status.`,
           ),
   };
 }
@@ -185,7 +186,7 @@ function withProjectModels(
 export function resolveProviderForCwd(
   provider: ServerProvider,
   cwd: string | null | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ServerProvider {
   const models = resolveProviderModelsForCwd(provider, cwd);
   const scoped =

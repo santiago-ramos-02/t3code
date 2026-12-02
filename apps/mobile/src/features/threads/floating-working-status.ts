@@ -85,7 +85,7 @@ export function connectionFloatingStatus(
     return {
       kind: "connection",
       tone: "reconnecting",
-      label: resolve(msg("Waking {environmentLabel}...", { environmentLabel })),
+      label: resolve(msg`Waking ${{ environmentLabel }}...`),
       onPress: input.onReconnect,
     };
   }
@@ -106,15 +106,12 @@ export function connectionFloatingStatus(
       return unavailable(
         input.connectionError
           ? resolve(
-              msg("Failed to connect to {environmentLabel}: {connectionError}", {
-                environmentLabel,
-                connectionError: input.connectionError,
-              }),
+              msg`Failed to connect to ${{ environmentLabel }}: ${{ connectionError: input.connectionError }}`,
             )
-          : resolve(msg("Failed to connect to {environmentLabel}", { environmentLabel })),
+          : resolve(msg`Failed to connect to ${{ environmentLabel }}`),
       );
     case "available":
-      return unavailable(resolve(msg("{environmentLabel} is not connected", { environmentLabel })));
+      return unavailable(resolve(msg`${{ environmentLabel }} is not connected`));
     case "connecting":
     case "reconnecting":
     case "connected":

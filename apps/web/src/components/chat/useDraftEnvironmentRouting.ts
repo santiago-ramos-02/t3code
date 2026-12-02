@@ -526,12 +526,12 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       : undefined;
   const autoEnvironmentLabel = automaticEnvironment
     ? draftThread?.loadBalancedEnvironmentId
-      ? gt("Auto balance")
+      ? gt`Auto balance`
       : loadBalancing.pending
-        ? gt("Checking machines…")
+        ? gt`Checking machines…`
         : loadBalancing.failed
-          ? gt("Auto balance unavailable")
-          : gt("Auto balance")
+          ? gt`Auto balance unavailable`
+          : gt`Auto balance`
     : undefined;
 
   // Leaving the scope, or unmounting, abandons a Boat start still in flight.
