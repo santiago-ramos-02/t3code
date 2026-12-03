@@ -121,7 +121,9 @@ export function importedUsageForWindow(
     const grouped = new Map<string, UsageBucket>();
     for (const bucket of imported.buckets) {
       const startMs = hourStartMs(bucket);
-      const day = toDay(startMs) as UsageDay;
+      const formattedDay = toDay(startMs);
+      if (formattedDay === null) continue;
+      const day = formattedDay as UsageDay;
       if (hourly) {
         if (!(startMs >= sinceTimeMs && startMs < untilTimeMs)) continue;
       } else if (day < input.sinceDay || day > input.untilDay) {
