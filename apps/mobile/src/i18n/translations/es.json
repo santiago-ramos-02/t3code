@@ -12966,5 +12966,6 @@
   "b0e3b9d708db38aa": ["Reactivando ", ["environmentLabel"], "..."],
   "aec517d65cb4c498": "En reposo. Tu próximo mensaje lo despierta.",
   "acfe30930387c768": [["model"], " como ", ["agent"]],
-  "d76ebc29e6b566bc": "Mostrar la solicitud completa"
+  "d76ebc29e6b566bc": "Mostrar la solicitud completa",
+  "d8f78e87d83ce2d9": ["Instalar ", ["provider"]]
 }

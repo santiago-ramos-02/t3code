@@ -13003,5 +13003,6 @@
   "b0e3b9d708db38aa": [["environmentLabel"], " wird aufgeweckt ..."],
   "aec517d65cb4c498": "Im Ruhezustand. Deine nächste Nachricht weckt ihn auf.",
   "acfe30930387c768": [["model"], " als ", ["agent"]],
-  "d76ebc29e6b566bc": "Vollständige Anfrage anzeigen"
+  "d76ebc29e6b566bc": "Vollständige Anfrage anzeigen",
+  "d8f78e87d83ce2d9": [["provider"], " installieren"]
 }

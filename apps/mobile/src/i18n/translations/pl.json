@@ -14028,5 +14028,6 @@
   "b0e3b9d708db38aa": ["Budzenie ", ["environmentLabel"], "..."],
   "aec517d65cb4c498": "Uśpione. Twoja następna wiadomość je obudzi.",
   "acfe30930387c768": [["model"], " jako ", ["agent"]],
-  "d76ebc29e6b566bc": "Pokaż całe żądanie"
+  "d76ebc29e6b566bc": "Pokaż całe żądanie",
+  "d8f78e87d83ce2d9": ["Zainstaluj ", ["provider"]]
 }

@@ -12958,5 +12958,6 @@
   "b0e3b9d708db38aa": ["Despertando ", ["environmentLabel"], "..."],
   "aec517d65cb4c498": "Em repouso. Sua próxima mensagem o desperta.",
   "acfe30930387c768": [["model"], " como ", ["agent"]],
-  "d76ebc29e6b566bc": "Mostrar solicitação completa"
+  "d76ebc29e6b566bc": "Mostrar solicitação completa",
+  "d8f78e87d83ce2d9": ["Instalar ", ["provider"]]
 }

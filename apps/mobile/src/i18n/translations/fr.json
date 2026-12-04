@@ -13011,5 +13011,6 @@
   "b0e3b9d708db38aa": ["Réveil de ", ["environmentLabel"], "..."],
   "aec517d65cb4c498": "En veille. Votre prochain message le réveille.",
   "acfe30930387c768": [["model"], " en tant que ", ["agent"]],
-  "d76ebc29e6b566bc": "Afficher la requête complète"
+  "d76ebc29e6b566bc": "Afficher la requête complète",
+  "d8f78e87d83ce2d9": ["Installer ", ["provider"]]
 }

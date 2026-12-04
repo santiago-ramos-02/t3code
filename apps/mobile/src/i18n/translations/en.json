@@ -12758,5 +12758,6 @@
   "b0e3b9d708db38aa": ["Waking ", ["environmentLabel"], "..."],
   "aec517d65cb4c498": "Sleeping. Your next message wakes it.",
   "acfe30930387c768": [["model"], " as ", ["agent"]],
-  "d76ebc29e6b566bc": "Show full request"
+  "d76ebc29e6b566bc": "Show full request",
+  "d8f78e87d83ce2d9": ["Install ", ["provider"]]
 }
