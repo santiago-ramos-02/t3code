@@ -1,19 +1,22 @@
 import {
-  projectCloneProgressSummary,
   type BoatMachine,
   type BoatStartStep,
   type ProjectCloneSnapshot,
 } from "@t3tools/contracts";
+import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../i18n/messages";
 
 /** The host reports the start steps; connecting is this client pairing with the new machine. */
 export type MachineStartStep = BoatStartStep | "connecting";
 
 const STEP_LABELS: Record<MachineStartStep, string> = {
-  starting: "Starting machine",
-  installing: "Installing T3 Code",
-  "signing-in": "Signing in to GitHub",
-  cloning: "Clone repository",
-  connecting: "Connecting",
+  starting: msg("Starting machine"),
+  installing: msg("Installing T3 Code"),
+  "signing-in": msg("Signing in to GitHub"),
+  cloning: msg("Clone repository"),
+  connecting: msg("Connecting"),
 };
 
 /** The steps of the machine whose start carried `startId`, or null until the host lists it. */
@@ -36,15 +39,18 @@ export interface MachineStartRow {
  * The rows for adding a project to another machine: the start steps taken so far (none for a
  * machine that is already running), then the clone. The step a failure stopped on is the last one.
  */
-export function machineStartRows(input: {
-  readonly steps: ReadonlyArray<MachineStartStep>;
-  readonly phase: "machine" | "clone";
-  readonly failed: boolean;
-  readonly clone: ProjectCloneSnapshot | null;
-}): ReadonlyArray<MachineStartRow> {
+export function machineStartRows(
+  input: {
+    readonly steps: ReadonlyArray<MachineStartStep>;
+    readonly phase: "machine" | "clone";
+    readonly failed: boolean;
+    readonly clone: ProjectCloneSnapshot | null;
+  },
+  resolve: MessageResolver = m,
+): ReadonlyArray<MachineStartRow> {
   const machineRows = input.steps.map((step, index): MachineStartRow => ({
     id: step,
-    label: STEP_LABELS[step],
+    label: resolve(STEP_LABELS[step]),
     status:
       input.phase === "machine" && index === input.steps.length - 1
         ? input.failed
@@ -53,15 +59,18 @@ export function machineStartRows(input: {
         : "done",
     detail: null,
   }));
-  return [...machineRows, cloneRow(input)];
+  return [...machineRows, cloneRow(input, resolve)];
 }
 
-function cloneRow(input: {
-  readonly phase: "machine" | "clone";
-  readonly failed: boolean;
-  readonly clone: ProjectCloneSnapshot | null;
-}): MachineStartRow {
-  const row = { id: "clone", label: "Clone repository" } as const;
+function cloneRow(
+  input: {
+    readonly phase: "machine" | "clone";
+    readonly failed: boolean;
+    readonly clone: ProjectCloneSnapshot | null;
+  },
+  resolve: MessageResolver,
+): MachineStartRow {
+  const row = { id: "clone", label: resolve(STEP_LABELS.cloning) } as const;
   if (input.phase === "machine") return { ...row, status: "pending", detail: null };
   const { clone } = input;
   if (clone === null) {
@@ -69,12 +78,12 @@ function cloneRow(input: {
   }
   switch (clone.phase) {
     case "running":
-      return { ...row, status: "running", detail: projectCloneProgressSummary(clone) };
+      return { ...row, status: "running", detail: projectCloneProgressSummary(clone, resolve) };
     case "done":
       return { ...row, status: "done", detail: null };
     case "failed":
       return { ...row, status: "failed", detail: null };
     case "cancelled":
-      return { ...row, status: "failed", detail: "Cancelled" };
+      return { ...row, status: "failed", detail: resolve(msg("Cancelled")) };
   }
 }

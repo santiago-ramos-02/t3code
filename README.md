@@ -25,7 +25,7 @@
 
 T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
-It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
 > [!NOTE]
 > This is [santiago-ramos-02](https://github.com/santiago-ramos-02)'s fork of [T3 Code](https://github.com/pingdotgg/t3code). It follows upstream closely and adds a full [Gentle AI](https://github.com/santiago-ramos-02/gentle-ai) integration. Every push to `main` publishes a new Nightly.

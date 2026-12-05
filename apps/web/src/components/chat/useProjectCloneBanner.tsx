@@ -1,6 +1,6 @@
 import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+import { m, type MessageResolver } from "~/i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
   isAtomCommandInterrupted,
@@ -146,7 +146,7 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
   // A project being added to another machine shows the machine's start steps ahead of the clone,
   // in the clone's own banner once the user is on the new project.
   const projectCloneBannerItem = startJob
-    ? machineStartBannerItem(startJob, startJobClone, cloneBannerItem)
+    ? machineStartBannerItem(startJob, startJobClone, cloneBannerItem, messages)
     : cloneBannerItem;
   return {
     projectCloneBannerItem,
@@ -158,13 +158,17 @@ function machineStartBannerItem(
   job: MachineStartJob,
   clone: ProjectCloneSnapshot | null,
   cloneItem: ComposerBannerStackItem | null,
+  resolve: MessageResolver,
 ): ComposerBannerStackItem {
-  const rows = machineStartRows({
-    steps: job.steps,
-    phase: job.phase,
-    failed: job.error !== null,
-    clone,
-  });
+  const rows = machineStartRows(
+    {
+      steps: job.steps,
+      phase: job.phase,
+      failed: job.error !== null,
+      clone,
+    },
+    resolve,
+  );
   const children = <BoatMachineStartSteps rows={rows} />;
   if (cloneItem) {
     return {
@@ -178,7 +182,7 @@ function machineStartBannerItem(
       id: `machine-start:${job.id}`,
       variant: "info",
       icon: <DownloadIcon />,
-      title: `Adding ${job.title} to ${job.targetLabel}`,
+      title: resolve(msg`Adding ${{ title: job.title }} to ${{ target: job.targetLabel }}`),
       children,
     };
   }
@@ -186,16 +190,16 @@ function machineStartBannerItem(
     id: `machine-start:${job.id}`,
     variant: "error",
     icon: <DownloadIcon />,
-    title: `Could not add ${job.title} to ${job.targetLabel}`,
+    title: resolve(msg`Could not add ${{ title: job.title }} to ${{ target: job.targetLabel }}`),
     description: job.error,
     children,
     actions: (
       <>
         <Button size="xs" variant="ghost" onClick={() => dismissMachineStart(job.id)}>
-          Dismiss
+          <T>Dismiss</T>
         </Button>
         <Button size="xs" variant="ghost" onClick={() => retryMachineStart(job.id)}>
-          Retry
+          <T>Retry</T>
         </Button>
       </>
     ),

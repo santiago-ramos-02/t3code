@@ -183,7 +183,7 @@ function isAntigravitySignInUnchecked(provider: ServerProvider): boolean {
   );
 }
 
-export function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
+function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
   if (provider && !provider.enabled) return "disabled";
   if (provider && isAntigravitySignInUnchecked(provider)) return "neutral";
   return provider?.status ?? "warning";

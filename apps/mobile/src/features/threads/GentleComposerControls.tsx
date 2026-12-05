@@ -19,12 +19,14 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useEffect, useMemo, useState } from "react";
+import { msg, useGT } from "gt-react-native";
 import { Alert, View } from "react-native";
 
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
+import { m } from "../../i18n/messages";
 import { Menu } from "../../components/ui/Menu";
 import type { RemoteClientConnectionState } from "../../lib/connection";
-import type { ThreadFeedEntry } from "../../lib/threadActivity";
+import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -45,6 +47,9 @@ import { useGentleProfileMenu } from "./useGentleProfileMenu";
  * project's ODD feature documents. Kept out of ThreadComposer so the fork's change there stays a
  * single element.
  */
+/** A product name, which stays English. */
+const GENTLE_AI_NAME = "Gentle AI";
+
 export function GentleComposerControls(props: {
   readonly environmentId: EnvironmentId;
   readonly selectedThread: EnvironmentThreadShell;
@@ -57,6 +62,7 @@ export function GentleComposerControls(props: {
   /** Whether the composer has room for it: expanded, and not dictating. */
   readonly shown: boolean;
 }) {
+  const gt = useGT();
   const selectDetail = useSelectWorkspaceDetail();
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const { selectedProviderStatus } = props;
@@ -123,7 +129,8 @@ export function GentleComposerControls(props: {
         setGentleLoaded(null);
         setGentleError({
           key: gentleKey,
-          message: failure instanceof Error ? failure.message : "Could not read Gentle AI status.",
+          message:
+            failure instanceof Error ? failure.message : m(msg("Could not read Gentle AI status.")),
         });
       }
     });
@@ -187,7 +194,7 @@ export function GentleComposerControls(props: {
       ? [
           {
             id: "enable",
-            title: "Gentle AI",
+            title: GENTLE_AI_NAME,
             state: gentleEnabled ? ("on" as const) : ("off" as const),
           },
         ]
@@ -197,21 +204,21 @@ export function GentleComposerControls(props: {
       ? [
           {
             id: "odd",
-            title: "Feature documents",
+            title: gt`Feature documents`,
             image: "doc.text",
             subactions: [
               ...gentleOddMenu.map(({ feature, inThread }) => ({
                 id: `odd:${feature.path}`,
                 title: feature.title,
                 subtitle: inThread
-                  ? `In this thread · ${gentleOddFeatureSummary(feature)}`
+                  ? gt`In this thread · ${{ summary: gentleOddFeatureSummary(feature) }}`
                   : gentleOddFeatureSummary(feature),
               })),
               ...(gentleOdd.data === null
                 ? [
                     {
                       id: "odd-unavailable",
-                      title: gentleOdd.error ? "Unavailable" : "Reading…",
+                      title: gentleOdd.error ? gt`Unavailable` : gt`Reading…`,
                       ...(gentleOdd.error ? { subtitle: gentleOdd.error } : {}),
                       attributes: { disabled: true },
                     },
@@ -220,20 +227,21 @@ export function GentleComposerControls(props: {
                   ? [
                       {
                         id: "odd-empty",
-                        title: gentleOdd.data.features.length === 0 ? "None yet" : "All finished",
+                        title:
+                          gentleOdd.data.features.length === 0 ? gt`None yet` : gt`All finished`,
                         attributes: { disabled: true },
                       },
                     ]
                   : []),
-              { id: "odd-new", title: "New spec", image: "plus" },
+              { id: "odd-new", title: gt`New spec`, image: "plus" },
             ],
           },
         ]
       : []),
     ...(gentleError?.key === gentleKey
-      ? [{ id: "error", title: "Show error", image: "exclamationmark.triangle" }]
+      ? [{ id: "error", title: gt`Show error`, image: "exclamationmark.triangle" }]
       : []),
-    { id: "refresh", title: "Refresh", image: "arrow.clockwise" },
+    { id: "refresh", title: gt`Refresh`, image: "arrow.clockwise" },
   ];
   if (!(props.shown && showGentleControls)) return null;
   return (
@@ -261,18 +269,20 @@ export function GentleComposerControls(props: {
             if (feature) startGentleTask(gentleOddContinuePrompt(feature));
           }
           if (nativeEvent.event === "error" && gentleError?.key === gentleKey) {
-            Alert.alert("Gentle AI", gentleError.message);
+            Alert.alert(GENTLE_AI_NAME, gentleError.message);
           }
           if (nativeEvent.event === "refresh") setGentleRefresh((value) => value + 1);
         }}
       >
         <ComposerInlineControl
           // On or off, and the profile in use, show in the menu.
-          label="Gentle AI"
+          label={GENTLE_AI_NAME}
           accessibilityLabel={
             gentleEnabled
-              ? `Gentle AI${gentleState?.effectiveProfile ? `, profile ${gentleState.effectiveProfile.name}` : ""}`
-              : "Gentle AI off"
+              ? gentleState?.effectiveProfile
+                ? gt`Gentle AI, profile ${{ name: gentleState.effectiveProfile.name }}`
+                : GENTLE_AI_NAME
+              : gt`Gentle AI off`
           }
           renderIcon={(size) => (
             <GentleRoseIcon color={materialTheme["--color-foreground"]} size={size} />
