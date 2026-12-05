@@ -17903,6 +17903,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             };
           }),
         forkSession: () => Effect.die("unused forkSession"),
+        clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
         subagentLaunchToolUseId: () => Effect.succeed(null),
         subagentModel: () => Effect.succeed(null),
         assertComplete: Effect.void,
