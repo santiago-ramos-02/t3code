@@ -5,7 +5,9 @@ import type {
   ProviderThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { msg } from "gt-react";
 
+import { m, type MessageResolver } from "../i18n/messages";
 import { formatContextWindowTokens } from "./contextWindow";
 
 export type PromptCacheTurn = Pick<
@@ -246,29 +248,53 @@ export function promptCacheNextMessage(
   cache: PromptCacheSnapshot,
   state: PromptCacheState,
   contextTokens: number | null,
+  locale?: string,
+  resolve: MessageResolver = m,
 ) {
-  const tokens =
-    contextTokens === null ? "the cache" : `${formatContextWindowTokens(contextTokens)} tokens`;
-  const next = cache.working ? "The agent's next request" : "Next message";
+  const tokens = contextTokens === null ? null : formatContextWindowTokens(contextTokens, locale);
   switch (state.kind) {
     case "expiresIn":
-      return `${next} reuses ${tokens}`;
+      if (cache.working) {
+        return resolve(
+          tokens === null
+            ? msg`The agent's next request reuses the cache`
+            : msg`The agent's next request reuses ${{ tokens }} tokens`,
+        );
+      }
+      return resolve(
+        tokens === null
+          ? msg`Next message reuses the cache`
+          : msg`Next message reuses ${{ tokens }} tokens`,
+      );
     case "expired":
-      return `${next} rebuilds ${tokens}`;
+      if (cache.working) {
+        return resolve(
+          tokens === null
+            ? msg`The agent's next request rebuilds the cache`
+            : msg`The agent's next request rebuilds ${{ tokens }} tokens`,
+        );
+      }
+      return resolve(
+        tokens === null
+          ? msg`Next message rebuilds the cache`
+          : msg`Next message rebuilds ${{ tokens }} tokens`,
+      );
     case "unknown":
-      return "This provider doesn't say how long it keeps the cache";
+      return resolve(msg`This provider doesn't say how long it keeps the cache`);
   }
 }
 
 /** Why the last turn rebuilt the cache, shown under its token split. */
-export function promptCacheMissReason(miss: PromptCacheMiss) {
+export function promptCacheMissReason(miss: PromptCacheMiss, resolve: MessageResolver = m) {
   switch (miss.kind) {
     case "expired":
-      return `Rebuilt the cache: it expired after ${formatPromptCacheDuration(miss.idleSeconds)} idle`;
+      return resolve(
+        msg`Rebuilt the cache: it expired after ${{ duration: formatPromptCacheDuration(miss.idleSeconds) }} idle`,
+      );
     case "model":
-      return "Rebuilt the cache: the model changed";
+      return resolve(msg`Rebuilt the cache: the model changed`);
     case "context":
-      return "Rebuilt the cache";
+      return resolve(msg`Rebuilt the cache`);
   }
 }
 

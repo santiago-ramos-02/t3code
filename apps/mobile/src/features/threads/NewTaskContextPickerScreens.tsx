@@ -60,10 +60,12 @@ const BRANCH_SEARCH_DEBOUNCE_MS = 150;
 function EnvironmentPickerRow(props: {
   environmentId: EnvironmentId;
   title: string;
+  pinned: boolean;
   selected: boolean;
   disabled: boolean;
   isLast: boolean;
   onPress: () => void;
+  onTogglePinned: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -105,6 +107,22 @@ function EnvironmentPickerRow(props: {
           {props.selected ? (
             <SymbolView name="checkmark" size={16} tintColorClassName="accent-icon" />
           ) : null}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            props.pinned ? gt`Unpin ${{ title: props.title }}` : gt`Pin ${{ title: props.title }}`
+          }
+          accessibilityState={{ selected: props.pinned }}
+          onPress={props.onTogglePinned}
+          className="min-h-11 min-w-10 items-center justify-center active:opacity-65"
+        >
+          <SymbolView
+            name="pin"
+            size={14}
+            tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-muted"}
+            style={{ opacity: props.pinned ? 1 : 0.45 }}
+          />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -155,10 +173,11 @@ function BoatPickerRow(props: {
   readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
+  const gt = useGT();
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel="Boat"
+      accessibilityLabel={gt`Boat`}
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
@@ -167,7 +186,7 @@ function BoatPickerRow(props: {
       <BoatIcon size={20} colorClassName="accent-icon-muted" />
       <View className="min-w-0 flex-1">
         <Text className="text-base font-t3-medium text-foreground" numberOfLines={1}>
-          Boat
+          {gt`Boat`}
         </Text>
       </View>
       {props.selected ? (
@@ -219,8 +238,48 @@ function PickerSurface(props: { readonly children: ReactNode }) {
 export function NewTaskEnvironmentPickerRouteScreen() {
   const gt = useGT();
   const flow = useNewTaskFlow();
+  const { onSetEnvironmentPinned } = useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const pinnedEnvironments = flow.environments.filter((environment) => environment.isPinned);
+  const otherEnvironments = flow.environments.filter((environment) => !environment.isPinned);
+  const renderRows = (environments: typeof flow.environments, includeBoat: boolean) => (
+    <PickerSurface>
+      {environments.map((environment, index) => (
+        <EnvironmentPickerRow
+          key={String(environment.environmentId)}
+          environmentId={environment.environmentId}
+          pinned={environment.isPinned}
+          isLast={index === environments.length - 1 && !(includeBoat && flow.boat)}
+          disabled={flow.switchingToEnvironmentId !== null}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            void flow.switchEnvironment(environment.environmentId).then((switched) => {
+              if (switched) navigation.goBack();
+            });
+          }}
+          onTogglePinned={() => {
+            void Haptics.selectionAsync();
+            void onSetEnvironmentPinned(environment.environmentId, !environment.isPinned);
+          }}
+          selected={
+            flow.boat?.selected !== true && flow.selectedEnvironmentId === environment.environmentId
+          }
+          title={environment.environmentLabel}
+        />
+      ))}
+      {includeBoat && flow.boat ? (
+        <BoatPickerRow
+          selected={flow.boat.selected}
+          disabled={flow.switchingToEnvironmentId !== null}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            if (flow.chooseBoat()) navigation.goBack();
+          }}
+        />
+      ) : null}
+    </PickerSurface>
+  );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
       <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
@@ -231,40 +290,30 @@ export function NewTaskEnvironmentPickerRouteScreen() {
             paddingBottom: Math.max(insets.bottom, 16) + 16,
             paddingHorizontal: 16,
             paddingTop: 16,
+            gap: 20,
           }}
           showsVerticalScrollIndicator={false}
         >
-          <PickerSurface>
-            {flow.environments.map((environment, index) => (
-              <EnvironmentPickerRow
-                key={String(environment.environmentId)}
-                environmentId={environment.environmentId}
-                isLast={index === flow.environments.length - 1 && flow.boat === null}
-                disabled={flow.switchingToEnvironmentId !== null}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  void flow.switchEnvironment(environment.environmentId).then((switched) => {
-                    if (switched) navigation.goBack();
-                  });
-                }}
-                selected={
-                  flow.boat?.selected !== true &&
-                  flow.selectedEnvironmentId === environment.environmentId
-                }
-                title={environment.environmentLabel}
-              />
-            ))}
-            {flow.boat ? (
-              <BoatPickerRow
-                selected={flow.boat.selected}
-                disabled={flow.switchingToEnvironmentId !== null}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  if (flow.chooseBoat()) navigation.goBack();
-                }}
-              />
-            ) : null}
-          </PickerSurface>
+          {pinnedEnvironments.length > 0 ? (
+            <>
+              <View className="gap-2">
+                <Text className="px-1 text-xs font-t3-bold uppercase text-foreground-muted">
+                  <T context="section heading for pinned environments">Pinned</T>
+                </Text>
+                {renderRows(pinnedEnvironments, false)}
+              </View>
+              {otherEnvironments.length > 0 || flow.boat ? (
+                <View className="gap-2">
+                  <Text className="px-1 text-xs font-t3-bold uppercase text-foreground-muted">
+                    <T context="section heading for unpinned environments">Other environments</T>
+                  </Text>
+                  {renderRows(otherEnvironments, true)}
+                </View>
+              ) : null}
+            </>
+          ) : (
+            renderRows(flow.environments, true)
+          )}
         </ScrollView>
       </ScreenContent>
     </View>

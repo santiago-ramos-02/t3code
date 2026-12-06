@@ -125,10 +125,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const boatHost = request.onReady ? null : projectBoatHost;
   const boatSettings = useBoat().status?.settings ?? null;
   const [targetId, setTargetId] = useState(request.targetEnvironmentId);
+  const defaultTarget =
+    targets.toSorted(
+      (a, b) => a.label.localeCompare(b.label) || a.environmentId.localeCompare(b.environmentId),
+    )[0] ?? null;
   const boatChosen = boatHost !== null && (targetId === BOAT_TARGET || targets.length === 0);
   const target = boatChosen
     ? null
-    : (targets.find((t) => t.environmentId === targetId) ?? targets[0] ?? null);
+    : (targets.find((t) => t.environmentId === targetId) ?? defaultTarget);
   const targetLabel = boatChosen ? "the Boat machine" : (target?.label ?? "the other machine");
   const [chosenSize, setChosenSize] = useState<BoatSize | null>(null);
   const size = chosenSize ?? boatSettings?.defaultSize ?? "default";

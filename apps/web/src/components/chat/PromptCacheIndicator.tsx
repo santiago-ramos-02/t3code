@@ -1,5 +1,7 @@
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useState } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import {
   formatPromptCacheCountdown,
@@ -30,9 +32,9 @@ const TONE_FILL: Record<PromptCacheTone, string> = {
 };
 
 const PARTS = [
-  { key: "read", label: "Read", fill: "bg-success" },
-  { key: "written", label: "Wrote", fill: "bg-warning" },
-  { key: "uncached", label: "New", fill: "bg-info" },
+  { key: "read", label: msg("Read"), fill: "bg-success" },
+  { key: "written", label: msg("Wrote"), fill: "bg-warning" },
+  { key: "uncached", label: msg("New"), fill: "bg-info" },
 ] as const;
 
 /**
@@ -47,6 +49,9 @@ export function PromptCacheIndicator(props: {
   readonly contextTokens: number | null;
 }) {
   const { cache } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
   const [open, setOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Usage newer than the last tick, as when a turn ends, moves the clock up to it.
@@ -72,7 +77,7 @@ export function PromptCacheIndicator(props: {
 
   const tone = promptCacheTone(cache, state);
   const clockLabel = promptCacheClockLabel(state);
-  const nextMessage = promptCacheNextMessage(cache, state, props.contextTokens);
+  const nextMessage = promptCacheNextMessage(cache, state, props.contextTokens, locale, m);
   const share = formatPromptCacheShare(cache.hitRate);
 
   return (
@@ -85,7 +90,7 @@ export function PromptCacheIndicator(props: {
           <Button
             size="compact"
             variant="ghost-muted"
-            aria-label={`Prompt cache: last turn ${share} cached${clockLabel === null ? "" : `, ${clockLabel}`}. ${nextMessage}`}
+            aria-label={gt`Prompt cache: last turn ${{ share }} cached${{ clock: clockLabel === null ? "" : `, ${clockLabel}` }}. ${{ next: nextMessage }}`}
           />
         }
       >
@@ -117,6 +122,9 @@ function PromptCacheMeter(props: {
   readonly nextMessage: string;
 }) {
   const { cache, state } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
   const life = promptCacheLifeLeft(cache, state);
   const parts = {
     read: cache.readTokens,
@@ -129,14 +137,16 @@ function PromptCacheMeter(props: {
     <div className="flex flex-col gap-2.5 p-(--floating-content-inset) text-2xs text-pretty">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="font-medium text-muted-foreground text-xs">Prompt cache</span>
+          <span className="font-medium text-muted-foreground text-xs">
+            <T>Prompt cache</T>
+          </span>
           <StateDetail state={state} />
         </div>
         {life !== null && life > 0 ? (
           <div
             className="h-1 w-full overflow-hidden rounded-full bg-muted"
             role="progressbar"
-            aria-label="Cache life left"
+            aria-label={gt`Cache life left`}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(life * 100)}
@@ -151,7 +161,9 @@ function PromptCacheMeter(props: {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-secondary-label">Last turn</span>
+        <span className="text-secondary-label">
+          <T>Last turn</T>
+        </span>
         <div aria-hidden className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
           {shownParts.map((part) =>
             (parts[part.key] ?? 0) > 0 ? (
@@ -167,15 +179,15 @@ function PromptCacheMeter(props: {
           {shownParts.map((part) => (
             <span key={part.key} className="flex items-center gap-1">
               <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", part.fill)} />
-              {part.label}
+              {m(part.label)}
               <span className="text-foreground tabular-nums">
-                {formatContextWindowTokens(parts[part.key] ?? 0)}
+                {formatContextWindowTokens(parts[part.key] ?? 0, locale)}
               </span>
             </span>
           ))}
         </div>
         {cache.miss === null ? null : (
-          <span className="text-foreground">{promptCacheMissReason(cache.miss)}</span>
+          <span className="text-foreground">{promptCacheMissReason(cache.miss, m)}</span>
         )}
       </div>
 
@@ -186,13 +198,18 @@ function PromptCacheMeter(props: {
 
 /** Each recent turn's hit rate as a bar, so a miss stands out against the turns around it. */
 function TurnHits(props: { readonly cache: PromptCacheSnapshot }) {
+  const gt = useGT();
   const turns = props.cache.turns;
   return (
     <div className="flex items-end justify-between gap-3">
-      <span className="text-secondary-label">Last {turns.length} turns</span>
+      <span className="text-secondary-label">
+        <T>
+          Last <Var>{turns.length}</Var> turns
+        </T>
+      </span>
       <div
         role="img"
-        aria-label={`Share cached in the last ${turns.length} turns: ${turns.map((row) => formatPromptCacheShare(row.hitRate)).join(", ")}`}
+        aria-label={gt`Share cached in the last ${{ count: turns.length }} turns: ${{ shares: turns.map((row) => formatPromptCacheShare(row.hitRate)).join(", ") }}`}
         className="flex h-4 items-end gap-0.5"
       >
         {turns.map((row) => (
@@ -210,6 +227,7 @@ function TurnHits(props: { readonly cache: PromptCacheSnapshot }) {
 /** The popover's clock: the countdown, or how long ago the cache expired or was last used. */
 function StateDetail(props: { readonly state: PromptCacheState }) {
   const { state } = props;
+  const m = useMessages();
   switch (state.kind) {
     case "expiresIn":
       return (
@@ -220,13 +238,13 @@ function StateDetail(props: { readonly state: PromptCacheState }) {
     case "expired":
       return (
         <span className="text-foreground tabular-nums">
-          expired {formatPromptCacheDuration(state.secondsAgo)} ago
+          {m(msg`expired ${{ duration: formatPromptCacheDuration(state.secondsAgo) }} ago`)}
         </span>
       );
     case "unknown":
       return (
         <span className="text-foreground tabular-nums">
-          used {formatPromptCacheDuration(state.idleSeconds)} ago
+          {m(msg`used ${{ duration: formatPromptCacheDuration(state.idleSeconds) }} ago`)}
         </span>
       );
   }
