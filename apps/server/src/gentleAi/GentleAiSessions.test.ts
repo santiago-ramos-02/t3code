@@ -48,6 +48,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("makePiGentleSess
     }).pipe(Effect.scoped),
   );
 
+  it.effect("lets gentle-pi read the folders T3 Code writes for the agent without asking", () =>
+    Effect.gen(function* () {
+      const roots = ["/state/browser-artifacts", "/state/attachments"];
+      for (const environment of [{}, { GENTLE_PI_T3_GENTLE_AI: "/custom/gentle-ai" }]) {
+        const prepare = yield* makePiGentleSession(PI, roots).pipe(withBinary(FORK_GENTLE_AI));
+        const launch = yield* prepare(input(), { args: [], environment, cwd: "/repo" });
+        expect(JSON.parse(launch.environment.GENTLE_SHELL_HOST_READ_ROOTS ?? "[]")).toEqual(roots);
+      }
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("keeps an explicit value and names nothing without an absolute gentle-ai", () =>
     Effect.gen(function* () {
       const explicit = yield* makePiGentleSession(PI).pipe(withBinary(FORK_GENTLE_AI));
