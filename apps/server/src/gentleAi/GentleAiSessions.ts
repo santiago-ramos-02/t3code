@@ -230,12 +230,9 @@ export const makeClaudeGentleSession = Effect.fn("makeClaudeGentleSession")(func
  */
 /** Names the gentle-ai T3 Code runs for the fork's gentle-pi (lib/t3-fork-gentle-ai.ts there). */
 const GENTLE_PI_T3_GENTLE_AI = "GENTLE_PI_T3_GENTLE_AI";
-/** Folders gentle-pi's read-only tools reach without asking (lib/path-consent-fence.ts there). */
-const GENTLE_SHELL_HOST_READ_ROOTS = "GENTLE_SHELL_HOST_READ_ROOTS";
 
 export const makePiGentleSession = Effect.fn("makePiGentleSession")(function* (
   driver: ProviderDriverKind,
-  hostReadRoots: ReadonlyArray<string> = [],
 ) {
   const { path, provide } = yield* gentleOffServices;
   const gentleAiBinary = yield* gentleAiBinaryLookup;
@@ -247,9 +244,6 @@ export const makePiGentleSession = Effect.fn("makePiGentleSession")(function* (
     const environment = { ...launch.environment };
     if (gentleAiEnabled(input.modelSelection.options)) {
       environment.GENTLE_SHELL_INTERACTIVE_HOST = "1";
-      if (hostReadRoots.length > 0) {
-        environment[GENTLE_SHELL_HOST_READ_ROOTS] = JSON.stringify(hostReadRoots);
-      }
       // The fork's gentle-pi runs this gentle-ai instead of its pinned upstream copy when it
       // is a fork build, so Pi and T3 Code drive the same one. An explicit value wins.
       if (environment[GENTLE_PI_T3_GENTLE_AI] !== undefined) {
@@ -265,7 +259,6 @@ export const makePiGentleSession = Effect.fn("makePiGentleSession")(function* (
       );
     }
     delete environment.GENTLE_SHELL_INTERACTIVE_HOST;
-    delete environment[GENTLE_SHELL_HOST_READ_ROOTS];
     return provide(
       driver,
       input,
