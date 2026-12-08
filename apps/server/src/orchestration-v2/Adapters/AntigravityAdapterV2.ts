@@ -8,7 +8,6 @@ import {
 } from "@t3tools/contracts";
 import type { SelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -98,6 +97,7 @@ export type AntigravityAdapterV2RuntimeInput = Omit<
   readonly processEnvironment?: NodeJS.ProcessEnv;
   // The thread runs without Gentle AI's skills.
   readonly gentleAiOff?: boolean;
+  readonly profileMcpLogFile?: string;
 };
 
 export interface AntigravityAdapterV2Options {
@@ -174,8 +174,16 @@ export function makeAntigravityAcpAdapterFlavor(
   const makeRuntime = Effect.fn("AntigravityAdapterV2.makeRuntime")(
     function* (input: AcpAdapterV2RuntimeInput) {
       const scope = yield* Scope.fork(yield* Effect.scope);
-      const spawnedAt = yield* Clock.currentTimeMillis;
-      let profileMcpChecked = profileDirectory === undefined;
+      const profileMcpLogFile =
+        profileDirectory === undefined
+          ? undefined
+          : options.path.join(
+              profileDirectory,
+              "antigravity-acp",
+              "log",
+              `acp-server-t3-${yield* options.random.uuidV4()}.log`,
+            );
+      let profileMcpChecked = false;
       let stopProfileMcpWait: Deferred.Deferred<void> | undefined;
       const runtime = yield* options
         .withProcess(
@@ -183,6 +191,7 @@ export function makeAntigravityAcpAdapterFlavor(
           options.makeRuntime({
             ...input,
             ...(gentleAiEnabled(input.modelSelection.options) ? {} : { gentleAiOff: true }),
+            ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
             clientFileReads: true,
             sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
           }),
@@ -221,12 +230,16 @@ export function makeAntigravityAcpAdapterFlavor(
           payload: Parameters<typeof runtime.prompt>[0],
           promptOptions?: Parameters<typeof runtime.prompt>[1],
         ) {
-          if (!profileMcpChecked && profileDirectory !== undefined) {
+          if (
+            !profileMcpChecked &&
+            profileDirectory !== undefined &&
+            profileMcpLogFile !== undefined
+          ) {
             const stopped = yield* Deferred.make<void>();
             stopProfileMcpWait = stopped;
             const ready = yield* waitForAntigravityProfileMcpServers(
               profileDirectory,
-              spawnedAt,
+              profileMcpLogFile,
             ).pipe(
               Effect.provideService(FileSystem.FileSystem, options.fileSystem),
               Effect.provideService(Path.Path, options.path),
