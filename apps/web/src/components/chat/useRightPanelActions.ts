@@ -73,6 +73,7 @@ interface RightPanelActionsInput {
   readonly supportsPullRequests: boolean;
   readonly pullRequestsSurfaceAvailable: boolean;
   readonly memoriesSurfaceAvailable: boolean;
+  readonly subagentsSurfaceAvailable: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
   readonly onDiffPanelOpen: (() => void) | undefined;
@@ -113,6 +114,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     supportsPullRequests,
     pullRequestsSurfaceAvailable,
     memoriesSurfaceAvailable,
+    subagentsSurfaceAvailable,
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
@@ -182,6 +184,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "memories");
   };
   const addMemoriesSurfaceStable = useStableCallback(addMemoriesSurface);
+  const addSubagentsSurface = () => {
+    if (!activeThreadRef || !subagentsSurfaceAvailable) return;
+    useRightPanelStore.getState().open(activeThreadRef, "subagents");
+  };
+  const addSubagentsSurfaceStable = useStableCallback(addSubagentsSurface);
   const addDeviceSurface = () => {
     if (!activeThreadRef) return;
     if (needsDeviceSetup(readLoadedDeviceState(activeThreadRef.environmentId), serverSettings)) {
@@ -378,6 +385,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addMemoriesSurfaceStable,
+    addSubagentsSurfaceStable,
     closePreviewPanelStable,
     copyRightPanelFilePathStable,
     createBrowserSurface,

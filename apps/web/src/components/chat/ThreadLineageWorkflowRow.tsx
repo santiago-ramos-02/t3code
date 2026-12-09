@@ -28,6 +28,9 @@ import {
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./threadDetailsPanelStyles";
 
+/** Kept for the subagents panel; the span itself is `workflowPhaseSpan`. */
+export const phaseElapsed = workflowPhaseSpan;
+
 const PHASE_STATUS_LABEL = {
   running: msg({ context: "workflow phase status" })`running`,
   failed: msg({ context: "workflow phase status" })`failed`,
