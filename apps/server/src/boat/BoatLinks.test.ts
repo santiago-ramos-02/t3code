@@ -38,7 +38,7 @@ const statusWith = (input: Partial<BoatStatus>) =>
 
 const run = <A, E>(
   input: {
-    readonly enabled?: boolean;
+    readonly disabled?: string;
     readonly status?: BoatStatus;
     readonly listed?: ReadonlyArray<PeerLink>;
   },
@@ -66,7 +66,7 @@ const run = <A, E>(
       ),
       Layer.provide(
         Layer.mock(PeerLinks.PeerLinks)({
-          enabled: Effect.succeed(input.enabled ?? true),
+          disabled: input.disabled,
           link: (linking) =>
             record(`link ${linking.url} ${linking.pairingCode} ${linking.access}`).pipe(
               Effect.as(storedLink(machineEnvironment, machineUrl, "2026-12-31T00:00:00.000Z")),
@@ -113,12 +113,12 @@ describe("BoatLinks", () => {
     ),
   );
 
-  it.effect("says to turn on Linked environments when it is off here", () =>
-    run({ enabled: false }, (links, calls) =>
+  it.effect("says why when policy turns linked environments off here", () =>
+    run({ disabled: "Your organization turned this off." }, (links, calls) =>
       Effect.gen(function* () {
         const exit = yield* Effect.exit(links.link(sandboxId));
         assert.isTrue(Exit.isFailure(exit));
-        assert.include(JSON.stringify(exit), "Settings → Labs");
+        assert.include(JSON.stringify(exit), "Your organization turned this off.");
         assert.deepStrictEqual(yield* Ref.get(calls), []);
       }),
     ),

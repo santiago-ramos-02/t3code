@@ -11,7 +11,7 @@ import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as BoatMachines from "./BoatMachines.ts";
 
 export const BOAT_LINKS_OFF =
-  "Work on a Boat machine runs in a linked environment, and Linked environments is off here. Turn it on in Settings → Labs.";
+  "Work on a Boat machine runs in a linked environment, and this server's policy turns linked environments off.";
 
 /**
  * This server's links to its Boat machines over T3 Connect, so work there runs as ordinary
@@ -52,7 +52,9 @@ const make = Effect.gen(function* () {
   });
 
   const link = Effect.fn("BoatLinks.link")(function* (sandboxId: string) {
-    if (!(yield* links.enabled)) return yield* new BoatError({ detail: BOAT_LINKS_OFF });
+    if (links.disabled !== undefined) {
+      return yield* new BoatError({ detail: `${BOAT_LINKS_OFF} ${links.disabled}` });
+    }
     const machine = (yield* machines.current).machines.find((m) => m.sandboxId === sandboxId);
     if (machine?.state === "running" && machine.httpBaseUrl !== null) {
       const held = yield* heldLink(machine.httpBaseUrl);
