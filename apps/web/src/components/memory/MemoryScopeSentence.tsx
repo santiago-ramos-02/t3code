@@ -66,16 +66,19 @@ export function MemoryScopeSentence(props: {
             label: "All projects",
             icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
           }}
-          options={choices.map((choice) => ({
-            value: choice.name,
-            label: choice.label,
-            secondary: choice.count === 1 ? "1 memory" : `${choice.count} memories`,
-            icon: choice.project ? (
-              <ProjectFavicon project={choice.project} className="size-3.5 shrink-0" />
-            ) : (
-              <FolderIcon aria-hidden className="size-3.5 shrink-0" />
-            ),
-          }))}
+          optionValues={choices.map((choice) => choice.name)}
+          getOptions={() =>
+            choices.map((choice) => ({
+              value: choice.name,
+              label: choice.label,
+              secondary: choice.count === 1 ? "1 memory" : `${choice.count} memories`,
+              icon: choice.project ? (
+                <ProjectFavicon project={choice.project} className="size-3.5 shrink-0" />
+              ) : (
+                <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+              ),
+            }))
+          }
         />
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
@@ -103,28 +106,31 @@ export function MemoryScopeSentence(props: {
           }}
           searchLabel="Search environments"
           allOption={null}
-          options={environments.map((environment) => {
-            const { primary, secondary } = settingsScopeEnvironmentLabels(
-              environment,
-              environments,
-            );
-            return {
-              value: environment.environmentId,
-              label: primary,
-              secondary:
-                environments.length <= 1
-                  ? ""
-                  : secondary || settingsScopeEnvironmentAddress(environment),
-              icon: (
-                <EnvironmentMachineIcon
-                  aria-hidden
-                  kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-                  className="size-3.5 shrink-0"
-                />
-              ),
-              offline: environment.connection.phase !== "connected",
-            };
-          })}
+          optionValues={environments.map((environment) => environment.environmentId)}
+          getOptions={() =>
+            environments.map((environment) => {
+              const { primary, secondary } = settingsScopeEnvironmentLabels(
+                environment,
+                environments,
+              );
+              return {
+                value: environment.environmentId,
+                label: primary,
+                secondary:
+                  environments.length <= 1
+                    ? ""
+                    : secondary || settingsScopeEnvironmentAddress(environment),
+                icon: (
+                  <EnvironmentMachineIcon
+                    aria-hidden
+                    kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+                    className="size-3.5 shrink-0"
+                  />
+                ),
+                offline: environment.connection.phase !== "connected",
+              };
+            })
+          }
         />
       </span>
     </p>

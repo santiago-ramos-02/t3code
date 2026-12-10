@@ -2125,11 +2125,21 @@ export function createNewTaskDraft(project: {
   return draftKey;
 }
 
+/** The branch a new worktree starts from, when the draft chose one. */
+export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | undefined) {
+  return selection?.mode === "worktree" &&
+    selection.worktreePath === null &&
+    selection.pullRequestReference === undefined
+    ? selection.branch
+    : null;
+}
+
 export function retargetNewTaskDraft(
   draftKey: string,
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   options?: {
     readonly keepPullRequestWorkspace?: boolean;
+    readonly keepWorktreeBase?: boolean;
     /** Keeps the mode and branch for a fresh checkout of the same repository, such as a Boat machine. */
     readonly keepBranch?: boolean;
   },
@@ -2146,13 +2156,24 @@ export function retargetNewTaskDraft(
     }
     const { workspaceSelection, ...retained } = normalizeDraft(existing);
     // The PR checkout is recreated on the target machine, so only the old local path is dropped.
+    const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
     const keptWorkspaceSelection =
       workspaceSelection !== undefined &&
       (options?.keepBranch ||
         (options?.keepPullRequestWorkspace &&
           workspaceSelection.pullRequestReference !== undefined))
         ? { ...workspaceSelection, worktreePath: null }
-        : undefined;
+        : base !== null
+          ? // Tracked repositories are paths on the old machine, so only the base goes along.
+            {
+              mode: "worktree" as const,
+              branch: base,
+              worktreePath: null,
+              ...(workspaceSelection?.startFromOrigin !== undefined
+                ? { startFromOrigin: workspaceSelection.startFromOrigin }
+                : {}),
+            }
+          : undefined;
     // Keep bytes across environment moves but drop server-specific upload stamps.
     const attachments = retained.attachments.map((attachment) =>
       attachment.uploadEnvironmentId !== undefined &&
