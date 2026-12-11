@@ -431,6 +431,131 @@ else line({ type: "error", error: { code: "unsupported", message: "unknown metho
           }),
         ),
     );
+
+    it.effect(
+      "offers the fork's release to a fork build that cannot update itself, and installs it in place",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const fileSystem = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const platform = yield* HostProcess.Platform;
+            const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-gentle-fork-" });
+            const latest = "5.3.0-t3.bbbbbbb";
+            const asset = gentleAiReleaseAsset(latest, platform, yield* HostProcess.Architecture);
+            if (asset === null) return;
+            const calls = path.join(home, "calls.log");
+            // A gentle-ai that speaks the API; `checks` is what its update check says of itself.
+            const fake = (version: string, status: string) => {
+              const script = path.join(home, `gentle-ai-${version}.cjs`);
+              const source = `const fs = require("node:fs");
+const [command, method] = process.argv.slice(2);
+if (command === "version") { process.stdout.write("gentle-ai ${version}\\n"); process.exit(0); }
+const line = (value) => process.stdout.write(JSON.stringify({ schema: "gentle-ai.api/v1", ...value }) + "\\n");
+fs.appendFileSync(${encodeJson(calls)}, "${version} " + method + "\\n");
+if (method === "describe") line({ type: "result", data: { version: "${version}", apiVersion: 1, methods: ["describe", "status"], features: [] } });
+else if (method === "status") line({ type: "result", data: { version: "${version}", system: { os: "linux", arch: "amd64", shell: "bash", supported: true }, agents: [], components: [], presets: [], personas: [], skills: [], state: { pendingSync: false, background: {} }, openCodeDetected: false, builderEngines: [] } });
+else if (method === "updates") line({ type: "result", data: { checked: true, tools: [{ id: "gentle-ai", name: "gentle-ai", status: "${status}", installed: "${version}", latest: "5.3.0", updateAvailable: false }, { id: "engram", name: "engram", status: "up-to-date", installed: "3.7.2", latest: "3.7.2", updateAvailable: false }] } });
+else if (method === "upgrade") line({ type: "result", data: { upgraded: [], failed: [], skipped: [], files: [], restartRequired: false, syncPending: false } });
+else line({ type: "error", error: { code: "unsupported", message: "unknown method" } });
+`;
+              const launcher =
+                platform === "win32"
+                  ? `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`
+                  : `#!/bin/sh\nexec '${process.execPath}' '${script}' "$@"\n`;
+              return fileSystem.writeFileString(script, source).pipe(Effect.as(launcher));
+            };
+            // The fork build T3 Code runs, made before fork releases knew where to update from.
+            const binary = path.join(home, platform === "win32" ? "gentle-ai.cmd" : "gentle-ai");
+            yield* fileSystem.writeFileString(binary, yield* fake("5.1.0-t3.aaaaaaa", "dev-build"));
+            if (platform !== "win32") yield* fileSystem.chmod(binary, 0o755);
+
+            // The fork's latest release carries a gentle-ai that knows its update source.
+            const folder = asset.replace(/\.tar\.gz$/, "");
+            const program = platform === "win32" ? "gentle-ai.exe" : "gentle-ai";
+            yield* fileSystem.makeDirectory(path.join(home, "build", folder), { recursive: true });
+            yield* fileSystem.writeFileString(
+              path.join(home, "build", folder, program),
+              yield* fake(latest, "up-to-date"),
+            );
+            const tar =
+              platform === "win32" ? path.join(SYSTEM_ROOT, "System32", "tar.exe") : "tar";
+            const archive = path.join(home, asset);
+            const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+            yield* spawner.string(
+              ChildProcess.make(tar, ["-czf", archive, "-C", path.join(home, "build"), folder]),
+            );
+            const bytes = yield* fileSystem.readFile(archive);
+            const digests = yield* Digest.Digest;
+            const digest = Buffer.from(yield* digests.digest(Digest.sha256, bytes)).toString("hex");
+            const releaseServer = HttpClient.make((request) => {
+              const url = request.url;
+              const body = url.endsWith("/releases/latest")
+                ? `{"tag_name":"v${latest}"}`
+                : url.endsWith("/checksums.txt")
+                  ? `${digest}  ${asset}\n`
+                  : url.endsWith(`/${asset}`)
+                    ? bytes
+                    : null;
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response(body, { status: body === null ? 404 : 200 }),
+                ),
+              );
+            });
+
+            const context = yield* Layer.build(
+              layer.pipe(Layer.provide(ServerSettings.layerTest({ gentleAiBinaryPath: binary }))),
+            ).pipe(
+              Effect.provideService(HttpClient.HttpClient, releaseServer),
+              Effect.provideService(HostProcess.Environment, {
+                ...process.env,
+                HOME: home,
+                USERPROFILE: home,
+              }),
+            );
+            const service = Context.get(context, GentleAi);
+            yield* service.refresh;
+
+            // gentle-ai calls itself a dev build and offers nothing; T3 Code offers the fork's
+            // release instead, and leaves the other tools as gentle-ai answered.
+            expect(yield* service.query("updates", {})).toMatchObject({
+              tools: [
+                {
+                  id: "gentle-ai",
+                  status: "update-available",
+                  installed: "5.1.0-t3.aaaaaaa",
+                  latest,
+                  updateAvailable: true,
+                },
+                { id: "engram", updateAvailable: false },
+              ],
+            });
+
+            // Updating installs the release over the binary T3 Code runs, then gentle-ai's own
+            // upgrade runs from the new binary.
+            const watching = yield* service.streamJob.pipe(
+              Stream.takeUntil((job) => job !== null && job.phase !== "running"),
+              Stream.runCollect,
+              Effect.forkScoped,
+            );
+            yield* service.startJob("upgrade", { sync: true });
+            const finished = Array.from(yield* Fiber.join(watching)).at(-1);
+            expect(finished).toMatchObject({
+              phase: "succeeded",
+              steps: [{ id: "gentle-ai:fork-release", status: "succeeded" }],
+            });
+            expect((yield* service.current).version).toBe(latest);
+            const log = (yield* fileSystem.readFileString(calls)).split(/\r?\n/);
+            expect(log).toContain(`${latest} upgrade`);
+            expect(log).not.toContain("5.1.0-t3.aaaaaaa upgrade");
+            expect(yield* service.query("updates", {})).toMatchObject({
+              tools: [{ id: "gentle-ai", updateAvailable: false }, { id: "engram" }],
+            });
+          }),
+        ),
+    );
   },
 );
 

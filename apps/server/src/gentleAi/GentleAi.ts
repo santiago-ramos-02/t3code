@@ -20,6 +20,7 @@ import {
   type GentleAiActionInput,
   type GentleAiActionResult,
   type GentleAiStatus,
+  type GentleAiUpdates,
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -53,6 +54,7 @@ import {
   GENTLE_AI_RELEASE_REPOSITORY,
   gentleAiInstallPath,
   gentleAiReleaseAsset,
+  isForkGentleAiVersion,
   resolveGentleAiBinary,
 } from "./GentleAiBinary.ts";
 import { makeGitHubReleases } from "../githubRelease.ts";
@@ -432,38 +434,121 @@ export const make = Effect.gen(function* () {
    * Installs the latest gentle-ai release where gentle-ai's own install scripts put it (see
    * gentleAiInstallPath), which the binary lookup checks after PATH. Nothing changes PATH.
    */
-  const install = Effect.gen(function* () {
-    const current = yield* Ref.get(stateRef);
-    if (current.installed && current.apiVersion !== null) return;
-    const fail = (detail: string) => new GentleAiError({ detail });
-    const target = gentleAiInstallPath(path, hostPlatform, environment);
-    if (target === null) return yield* fail("This system has no folder to install gentle-ai in.");
-    const version = yield* releases.latestVersion(GENTLE_AI_RELEASE_REPOSITORY);
-    if (version === null) {
-      return yield* fail("The latest gentle-ai release could not be found. Check the connection.");
-    }
+  const failWith = (detail: string) => new GentleAiError({ detail });
+
+  /**
+   * Installs release `version` at `target`. A binary already there is moved aside first, since
+   * Windows will not overwrite a program that is running but lets it be renamed.
+   */
+  const installRelease = Effect.fn("GentleAi.installRelease")(function* (
+    target: string,
+    version: string,
+  ) {
     const asset = gentleAiReleaseAsset(version, hostPlatform, arch);
-    if (asset === null) return yield* fail("gentle-ai has no build for this system.");
+    if (asset === null) return yield* failWith("gentle-ai has no build for this system.");
+    const program = hostPlatform === "win32" ? "gentle-ai.exe" : "gentle-ai";
     yield* releases.withVerifiedRelease(
-      { repository: GENTLE_AI_RELEASE_REPOSITORY, version, asset, label: "gentle-ai", fail },
+      {
+        repository: GENTLE_AI_RELEASE_REPOSITORY,
+        version,
+        asset,
+        label: "gentle-ai",
+        fail: failWith,
+      },
       (unpacked) =>
         Effect.gen(function* () {
-          const fresh = path.join(unpacked, asset.replace(/\.tar\.gz$/, ""), path.basename(target));
+          const fresh = path.join(unpacked, asset.replace(/\.tar\.gz$/, ""), program);
           if (!(yield* fileSystem.exists(fresh).pipe(Effect.orElseSucceed(() => false)))) {
-            return yield* fail("The download does not contain the gentle-ai program.");
+            return yield* failWith("The download does not contain the gentle-ai program.");
           }
+          const aside = `${target}.old`;
+          const replacing = yield* fileSystem
+            .exists(target)
+            .pipe(Effect.orElseSucceed(() => false));
           yield* fileSystem.makeDirectory(path.dirname(target), { recursive: true }).pipe(
-            Effect.andThen(fileSystem.copyFile(fresh, target)),
             Effect.andThen(
-              hostPlatform === "win32" ? Effect.void : fileSystem.chmod(target, 0o755),
+              replacing
+                ? fileSystem
+                    .remove(aside, { force: true })
+                    .pipe(Effect.ignore, Effect.andThen(fileSystem.rename(target, aside)))
+                : Effect.void,
+            ),
+            Effect.andThen(
+              fileSystem.copyFile(fresh, target).pipe(
+                Effect.andThen(
+                  hostPlatform === "win32" ? Effect.void : fileSystem.chmod(target, 0o755),
+                ),
+                // Put the old binary back rather than leave none that runs.
+                Effect.tapError(() =>
+                  replacing ? fileSystem.rename(aside, target).pipe(Effect.ignore) : Effect.void,
+                ),
+              ),
             ),
             Effect.mapError(() =>
-              fail(`gentle-ai could not be installed in ${path.dirname(target)}.`),
+              failWith(`gentle-ai could not be installed in ${path.dirname(target)}.`),
             ),
           );
         }),
     );
+  });
+
+  const install = Effect.gen(function* () {
+    const current = yield* Ref.get(stateRef);
+    if (current.installed && current.apiVersion !== null) return;
+    const target = gentleAiInstallPath(path, hostPlatform, environment);
+    if (target === null) {
+      return yield* failWith("This system has no folder to install gentle-ai in.");
+    }
+    const version = yield* releases.latestVersion(GENTLE_AI_RELEASE_REPOSITORY);
+    if (version === null) {
+      return yield* failWith(
+        "The latest gentle-ai release could not be found. Check the connection.",
+      );
+    }
+    yield* installRelease(target, version);
   }).pipe(installLock.withPermits(1));
+
+  /**
+   * The fork release to put in place of the running gentle-ai when it is a fork build that
+   * cannot update itself. Fork releases built while the release workflow named the wrong module
+   * path do not know their update source, so gentle-ai calls them dev builds and offers nothing.
+   */
+  const staleForkRelease = Effect.fn("GentleAi.staleForkRelease")(function* (
+    updates: GentleAiUpdates,
+  ) {
+    const { version } = yield* Ref.get(stateRef);
+    const self = updates.tools.find((tool) => tool.id === "gentle-ai");
+    if (self?.status !== "dev-build" || version === null || !isForkGentleAiVersion(version)) {
+      return null;
+    }
+    const latest = yield* releases.latestVersion(GENTLE_AI_RELEASE_REPOSITORY);
+    return latest === null || latest === version ? null : latest;
+  });
+
+  /** gentle-ai's update check, offering the fork's release where gentle-ai cannot. */
+  const withForkRelease = Effect.fn("GentleAi.withForkRelease")(function* (answer: unknown) {
+    const spec = GENTLE_AI_METHODS.updates;
+    const updates = yield* spec.decodeResult(answer).pipe(Effect.option);
+    if (Option.isNone(updates)) return answer;
+    const latest = yield* staleForkRelease(updates.value);
+    if (latest === null) return answer;
+    return yield* spec
+      .encodeResult({
+        ...updates.value,
+        tools: updates.value.tools.map((tool) =>
+          tool.id === "gentle-ai"
+            ? {
+                ...tool,
+                status: "update-available",
+                latest,
+                updateAvailable: true,
+                releaseUrl: `https://github.com/${GENTLE_AI_RELEASE_REPOSITORY}/releases/tag/v${latest}`,
+              }
+            : tool,
+        ),
+      })
+      .pipe(Effect.orElseSucceed(() => answer));
+  });
 
   const action = Effect.fn("GentleAi.action")(function* (input: GentleAiActionInput) {
     if (input.action === "refresh") {
@@ -554,11 +639,12 @@ export const make = Effect.gen(function* () {
     ({ method, params }: QueryKey) => {
       const decoded: unknown = JSON.parse(params);
       // Model discovery asks the agents' own CLIs, which can take a while.
-      const read = callMethod(
+      const called = callMethod(
         method,
         method === "updates" ? withForcedCheck(decoded) : decoded,
         method === "models.get" ? "2 minutes" : "30 seconds",
       );
+      const read = method === "updates" ? called.pipe(Effect.flatMap(withForkRelease)) : called;
       // The cache stops a run once nobody waits for it, and a client asking again at that moment
       // would join the dying run and get its interruption. Run on the service instead, so the
       // cache only stops the wait, which ends at once.
@@ -600,6 +686,31 @@ export const make = Effect.gen(function* () {
       };
     });
 
+  /** Before an upgrade, puts the fork's release in place of a fork build that cannot update. */
+  const upgradeStaleFork = Effect.gen(function* () {
+    // gentle-ai's own answer: the cached one already offers the fork's release.
+    const updates = yield* callMethod("updates", withForcedCheck({}), "30 seconds").pipe(
+      Effect.flatMap(GENTLE_AI_METHODS.updates.decodeResult),
+      Effect.option,
+    );
+    if (Option.isNone(updates)) return;
+    const latest = yield* staleForkRelease(updates.value);
+    const { binaryPath } = yield* Ref.get(stateRef);
+    if (latest === null || binaryPath === null) return;
+    const step = "gentle-ai:fork-release";
+    const label = `Update gentle-ai to ${latest}`;
+    yield* onJobEvent({ type: "progress", step, label, status: "running" });
+    yield* installRelease(binaryPath, latest).pipe(
+      installLock.withPermits(1),
+      Effect.tapError((error) =>
+        onJobEvent({ type: "progress", step, label, status: "failed", error: error.detail }),
+      ),
+    );
+    // The upgrade that follows runs the new binary, which knows where it updates from.
+    yield* refresh;
+    yield* onJobEvent({ type: "progress", step, label, status: "succeeded" });
+  });
+
   const startJob = Effect.fn("GentleAi.startJob")(function* (
     method: GentleAiJobMethod,
     params: unknown,
@@ -622,7 +733,8 @@ export const make = Effect.gen(function* () {
         detail: "Another Gentle AI task is running. Wait for it to finish.",
       });
     yield* PubSub.publish(jobChanges, started);
-    yield* callMethod(method, params, "30 minutes", onJobEvent).pipe(
+    yield* (method === "upgrade" ? upgradeStaleFork : Effect.void).pipe(
+      Effect.andThen(callMethod(method, params, "30 minutes", onJobEvent)),
       Effect.exit,
       Effect.flatMap((exit) =>
         Effect.gen(function* () {
