@@ -195,6 +195,8 @@ export function ComposerPermissionsSection(props: {
 
 export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(props: {
   children?: React.ReactNode;
+  speechAction?: React.ReactNode;
+  speechNotice?: React.ReactNode;
   compact: boolean;
   canOperateThread: boolean;
   /** Shown beside the primary actions. */
@@ -239,6 +241,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         <PromptCacheIndicator cache={props.promptCache} contextTokens={props.contextTokens} />
       ) : null}
       <ComposerPrimaryActions
+        speechAction={props.speechAction}
+        speechNotice={props.speechNotice}
         compact={props.compact}
         canOperateThread={props.canOperateThread}
         pendingAction={props.pendingAction}
