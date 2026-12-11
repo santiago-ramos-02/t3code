@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import {
   MessageId,
@@ -19,6 +20,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import type { PiGentleTurn } from "@t3tools/provider-pi/server/gentleHooks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import { makePiGentle } from "./PiGentle.ts";
@@ -213,7 +215,7 @@ describe("makePiGentle", () => {
           coordinator.workflow?.agents.map((agent) => [agent.startedAt, agent.completedAt]),
           [[NOW - 70 * MINUTE, NOW + 5 * MINUTE]],
         );
-      }).pipe(Effect.provide(IdAllocator.layer)),
+      }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
   );
 
   it.effect("times a subagent from when T3 saw it when gentle-pi sends no times", () =>
@@ -228,7 +230,7 @@ describe("makePiGentle", () => {
         [millis(workflow().startedAt), millis(workflow().completedAt)],
         [NOW, NOW],
       );
-    }).pipe(Effect.provide(IdAllocator.layer)),
+    }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
   );
 
   it.effect("names the workflow after the feature its members' prompts reference", () =>
@@ -266,7 +268,7 @@ describe("makePiGentle", () => {
           : [],
       );
       assert.deepStrictEqual(titles, ["ODD workflow", "Boat fork runtime"]);
-    }).pipe(Effect.provide(IdAllocator.layer)),
+    }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
   );
 
   it.effect(
@@ -333,7 +335,7 @@ describe("makePiGentle", () => {
           [millis(finished.startedAt), millis(finished.completedAt)],
           [NOW, NOW + 5 * MINUTE],
         );
-      }).pipe(Effect.provide(IdAllocator.layer)),
+      }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
   );
 
   it.effect("still groups members by their agent's phase", () =>
@@ -360,6 +362,6 @@ describe("makePiGentle", () => {
       );
       assert.equal(coordinator.status, "running");
       assert.equal(coordinator.progress, "0/3 agents done");
-    }).pipe(Effect.provide(IdAllocator.layer)),
+    }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
   );
 });

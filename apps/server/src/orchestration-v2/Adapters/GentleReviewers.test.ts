@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -86,7 +87,9 @@ const subagents = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>
 const messages = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
   events.flatMap((event) => (event.type === "message.updated" ? [event.message] : []));
 
-const services = Layer.mergeAll(IdAllocator.layer, NodeServices.layer);
+const services = Layer.mergeAll(IdAllocator.layer, NodeServices.layer).pipe(
+  Layer.provideMerge(NodeCrypto.layerSecureRandom),
+);
 
 describe("makeGentleReviewerReporter", () => {
   it.effect("shows a finished reviewer as a completed subagent of the turn", () =>
