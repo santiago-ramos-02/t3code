@@ -57,7 +57,8 @@ jobs:
             apps/web/src/components/ChatView.logic.test.ts \
             apps/web/src/diffPanelStore.test.ts \
             apps/web/src/lib/imageCompression.test.ts
-          vp run --filter t3 --filter @t3tools/web typecheck
+          # Upstream type checks inside the lint pass (#53461); this gate only type checks.
+          vp exec effect-tsgo vp check --no-fmt --no-lint apps/server apps/web
           # The smoke resolves a fresh lockfile, so newer releases of patched
           # dependencies leave exact-version patches unused; the build uses the committed lockfile.
           pnpm_config_allow_unused_patches=true node scripts/release-smoke.ts
