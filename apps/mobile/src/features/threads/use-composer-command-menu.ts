@@ -37,6 +37,7 @@ import {
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
   detectComposerTrigger,
+  isTriggerAtPromptStart,
   replaceTextRange,
   serializeComposerFileLink,
   type ComposerTrigger,
@@ -48,6 +49,7 @@ import {
 } from "@t3tools/shared/searchRanking";
 import {
   dedupeProviderSkillsByName,
+  dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
   isProviderSkillUserInvocable,
@@ -224,6 +226,7 @@ export function buildComposerModelItems(
     query,
     (option) => ({
       name: option.label,
+      slug: option.slug,
       ...(option.subtitle ? { subProvider: option.subtitle } : {}),
       driverKind: option.providerDriver,
       providerDisplayName: option.providerLabel,
@@ -422,7 +425,7 @@ export function useComposerCommandMenu({
       const commandItems = buildComposerSlashCommandItems(
         {
           query: q,
-          atMessageStart: trigger.rangeStart === 0,
+          atMessageStart: isTriggerAtPromptStart(draftMessage, trigger),
           hasThread,
           hasCompactableConversation,
           offersUsageLimits,
@@ -437,6 +440,7 @@ export function useComposerCommandMenu({
                     gentleEnabled,
                   ),
                   visibleSkills,
+                  selectedProviderStatus.driver,
                 ),
               }
             : null,
@@ -458,7 +462,7 @@ export function useComposerCommandMenu({
           description: skill.shortDescription ?? skill.description ?? "",
         }));
 
-      return [...commandItems, ...skillItems];
+      return dedupeSlashMenuItems([...commandItems, ...skillItems]);
     }
 
     if (trigger.kind === "skill") {
