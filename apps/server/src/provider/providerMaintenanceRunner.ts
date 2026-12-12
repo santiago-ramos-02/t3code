@@ -704,6 +704,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
             }
 
             let postDrainFailure: string | null = null;
+            let followUpFailure: string | null = null;
             const result = yield* command
               ? setRunningMessage("Waiting for running provider work to finish.").pipe(
                   Effect.andThen(instancesSharingInstallation(instanceId, provider, lockKey)),
@@ -749,7 +750,26 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                         }
                         yield* providerRegistry.prepareUpdate(sharingInstances);
                         yield* setRunningMessage(`Running ${describeCommand(command)}`);
-                        return yield* runMaintenanceCommand(command, setRunningMessage);
+                        const updated = yield* runMaintenanceCommand(command, setRunningMessage);
+                        const followUp = current.afterUpdate;
+                        if (updated.exitCode === 0 && followUp !== undefined) {
+                          yield* setRunningMessage(`Updating ${followUp.label}`);
+                          const followed = yield* runMaintenanceCommand(
+                            followUp.action,
+                            setRunningMessage,
+                          ).pipe(Effect.result);
+                          if (followed._tag === "Failure" || followed.success.exitCode !== 0) {
+                            followUpFailure = followUp.label;
+                            yield* Effect.logWarning("Provider follow-up update failed", {
+                              provider,
+                              command: describeCommand(followUp.action),
+                              ...(followed._tag === "Success"
+                                ? { output: commandOutput(followed.success) }
+                                : {}),
+                            });
+                          }
+                        }
+                        return updated;
                       }),
                     ),
                   ),
@@ -847,7 +867,9 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                       ? "Provider installed."
                       : needsOpenCodeServerRestart(verifiedProviders)
                         ? OPENCODE_SERVER_RESTART_MESSAGE
-                        : "Provider updated.",
+                        : followUpFailure !== null
+                          ? `Provider updated, but ${followUpFailure} could not be updated.`
+                          : "Provider updated.",
                 output: commandOutput(result),
               }),
             );

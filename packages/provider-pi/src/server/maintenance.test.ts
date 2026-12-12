@@ -43,10 +43,15 @@ it.layer(NodeServices.layer)("PiMaintenanceResolver", (it) => {
     "keeps the standalone release manual-only unless Pi has a self-update command",
     () =>
       Effect.gen(function* () {
-        assert.isNull((yield* resolveStandalone({})).update);
+        const manual = yield* resolveStandalone({});
+        assert.isNull(manual.update);
+        assert.isUndefined(manual.afterUpdate);
         assert.isNull((yield* resolveStandalone({}, { quotedWrapper: true })).update);
         const configured = yield* resolveStandalone({ PI_SELF_UPDATE_COMMAND: "my-updater" });
         assert.deepEqual(configured.update?.args, ["update", "--self"]);
+        // Pi's packages move with it, in the same agent folder.
+        assert.deepEqual(configured.afterUpdate?.action.args, ["update", "--extensions"]);
+        assert.isDefined(configured.afterUpdate?.action.env?.PI_CODING_AGENT_DIR);
       }).pipe(Effect.scoped),
   );
 });

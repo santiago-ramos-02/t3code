@@ -23,6 +23,17 @@ export interface ProviderMaintenanceCapabilities {
   readonly manualCommand?: string;
   /** Updates a runtime T3 Code installed itself, used when there is no `update` command. */
   readonly managedUpdate?: ProviderMaintenanceManagedAction;
+  /**
+   * Runs after `update` succeeds, while the provider's work is still drained: what the provider
+   * loads beside itself (Pi's extensions) and must move with it. Its failure keeps the update.
+   */
+  readonly afterUpdate?: ProviderMaintenanceFollowUp;
+}
+
+export interface ProviderMaintenanceFollowUp {
+  readonly action: ProviderMaintenanceCommandAction;
+  /** What it updates, in a sentence: "Updating {label}", "{label} could not be updated". */
+  readonly label: string;
 }
 
 export interface ProviderMaintenanceManagedAction {

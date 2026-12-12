@@ -76,7 +76,25 @@ const isBunBinaryRelease = Effect.fn("PiMaintenance.isBunBinaryRelease")(functio
 const resolvePiProviderMaintenance = Effect.fn("resolvePiProviderMaintenance")(function* (
   context: ProviderMaintenanceResolutionContext | null,
 ) {
-  const capabilities = yield* packageManaged.resolve(context);
+  const resolved = yield* packageManaged.resolve(context);
+  // Updating Pi alone leaves its packages (such as pi-claude-bridge) on versions built for the old
+  // Pi, and Pi under T3 Code never shows the notice that they are outdated.
+  const capabilities =
+    context === null || resolved.update === null
+      ? resolved
+      : {
+          ...resolved,
+          afterUpdate: {
+            action: {
+              command: `${context.binaryPath} update --extensions`,
+              executable: context.resolvedCommandPath,
+              args: ["update", "--extensions"],
+              lockKey: `${DRIVER_KIND}-extensions`,
+              env: context.env,
+            },
+            label: "Pi's extensions",
+          },
+        };
   // The package-managed resolver may follow a shim, so check the executable it will run.
   const update = capabilities.update;
   if (

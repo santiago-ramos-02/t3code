@@ -337,6 +337,62 @@ describe("providerMaintenanceRunner", () => {
     );
   });
 
+  it.effect("updates what the provider loads beside it, keeping the update when that fails", () =>
+    Effect.gen(function* () {
+      const run = (extensionsExitCode: number) => {
+        const calls: Array<ReadonlyArray<string>> = [];
+        return Effect.gen(function* () {
+          const { registry, updateStatesRef } = yield* makeRegistry(baseNativeCliProvider);
+          const updater = yield* makeTestRunner({
+            ...registry,
+            getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
+              Effect.succeed({
+                ...lifecycleFor(provider),
+                afterUpdate: {
+                  action: {
+                    command: "native-agent update --extensions",
+                    executable: "native-agent",
+                    args: ["update", "--extensions"],
+                    lockKey: "native-agent-extensions",
+                  },
+                  label: "its extensions",
+                },
+              }),
+          });
+          const result = yield* updater.updateProvider(NATIVE_CLI_DRIVER);
+          const states = (yield* Ref.get(updateStatesRef)).map((state) => state.message);
+          return { calls, result, states };
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layerNonWindowsPlatform,
+              layerLatestVersionHttpClient("1.0.0"),
+              layerMockSpawner((command, args) => {
+                calls.push([command, ...args]);
+                return args.includes("--extensions") ? { code: extensionsExitCode } : {};
+              }),
+            ),
+          ),
+        );
+      };
+
+      const updated = yield* run(0);
+      assert.deepStrictEqual(updated.calls, [
+        ["native-agent", "update"],
+        ["native-agent", "update", "--extensions"],
+      ]);
+      assert.include(updated.states, "Updating its extensions");
+      assert.strictEqual(updated.result.providers[0]?.updateState?.message, "Provider updated.");
+
+      const failed = yield* run(1);
+      assert.strictEqual(failed.result.providers[0]?.updateState?.status, "succeeded");
+      assert.strictEqual(
+        failed.result.providers[0]?.updateState?.message,
+        "Provider updated, but its extensions could not be updated.",
+      );
+    }),
+  );
+
   it.live("runs the update command without the server's AppImage runtime", () =>
     Effect.gen(function* () {
       const appDir = "/tmp/.mount_T3-CodXXXX";
