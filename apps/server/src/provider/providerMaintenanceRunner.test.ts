@@ -28,6 +28,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
@@ -265,7 +266,11 @@ const makeTestRunner = (
 ) => {
   const readManifest = Effect.sync(() => (typeof manifest === "function" ? manifest() : manifest));
   return Layer.build(
-    ProviderMaintenanceRunner.layer.pipe(
+    // Without the hourly schedule, so a test runs the daily follow-ups itself.
+    Layer.effect(
+      ProviderMaintenanceRunner.ProviderMaintenanceRunner,
+      ProviderMaintenanceRunner.make(),
+    ).pipe(
       Layer.provide(
         Layer.mergeAll(
           Layer.succeed(ProviderRegistry.ProviderRegistry, registry),
@@ -281,6 +286,7 @@ const makeTestRunner = (
           NodePath.layer,
           // Layers memoize by reference, so a test that provides the gate shares it.
           ProviderInstallationGate.layer,
+          ServerSettings.layerTest(),
         ),
       ),
     ),
@@ -391,6 +397,71 @@ describe("providerMaintenanceRunner", () => {
         "Provider updated, but its extensions could not be updated.",
       );
     }),
+  );
+
+  it.effect(
+    "updates what the provider loads beside it daily, only while the provider is idle",
+    () => {
+      const calls: Array<ReadonlyArray<string>> = [];
+      return Effect.gen(function* () {
+        const { registry } = yield* makeRegistry(baseNativeCliProvider);
+        const runner = yield* makeTestRunner({
+          ...registry,
+          getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
+            Effect.succeed({
+              ...lifecycleFor(provider),
+              afterUpdate: {
+                action: {
+                  command: "native-agent update --extensions",
+                  executable: "native-agent",
+                  args: ["update", "--extensions"],
+                  lockKey: "native-agent-extensions",
+                },
+                label: "its extensions",
+              },
+            }),
+        });
+        const gate = yield* ProviderInstallationGate.ProviderInstallationGate;
+        const extensionsUpdate = ["native-agent", "update", "--extensions"];
+
+        // A turn is running, so the check leaves the installation alone.
+        const started = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const turn = yield* gate
+          .execute(
+            NATIVE_CLI_INSTANCE_ID,
+            Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release))),
+          )
+          .pipe(Effect.forkScoped);
+        yield* Deferred.await(started);
+        yield* runner.updateFollowUps;
+        assert.deepStrictEqual(calls, []);
+
+        // Once it is idle the next check updates, and then not again for a day.
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(turn);
+        yield* runner.updateFollowUps;
+        assert.deepStrictEqual(calls, [extensionsUpdate]);
+        yield* TestClock.adjust("23 hours");
+        yield* runner.updateFollowUps;
+        assert.deepStrictEqual(calls, [extensionsUpdate]);
+        yield* TestClock.adjust("1 hour");
+        yield* runner.updateFollowUps;
+        assert.deepStrictEqual(calls, [extensionsUpdate, extensionsUpdate]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            ProviderInstallationGate.layer,
+            layerNonWindowsPlatform,
+            layerLatestVersionHttpClient("1.0.0"),
+            layerMockSpawner((command, args) => {
+              calls.push([command, ...args]);
+              return {};
+            }),
+          ),
+        ),
+      );
+    },
   );
 
   it.live("runs the update command without the server's AppImage runtime", () =>
@@ -546,6 +617,7 @@ describe("providerMaintenanceRunner", () => {
       Effect.provide(
         Layer.mergeAll(
           ProviderInstallationGate.layer,
+          ServerSettings.layerTest(),
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("9.9.9"),
           layerMockSpawner((command) => {
@@ -821,6 +893,7 @@ describe("providerMaintenanceRunner", () => {
       Effect.provide(
         Layer.mergeAll(
           ProviderInstallationGate.layer,
+          ServerSettings.layerTest(),
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("1.0.0"),
           layerMockSpawner(() => ({
@@ -1517,6 +1590,7 @@ it.effect(
       Effect.provide(
         Layer.mergeAll(
           ProviderInstallationGate.layer,
+          ServerSettings.layerTest(),
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("1.5.22"),
           layerMockSpawner((_command, args) => {

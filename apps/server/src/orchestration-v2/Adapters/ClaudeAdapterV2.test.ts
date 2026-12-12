@@ -1386,6 +1386,7 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
               Effect.ensuring(Effect.sync(() => log.push("exit"))),
             ),
           update: () => Effect.die("unused"),
+          updateIfIdle: () => Effect.die("unused"),
         }),
         queryRunner: {
           allocateSessionId: Effect.succeed("native-thread-claude-gate"),
@@ -18433,10 +18434,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         );
         assert.isUndefined(forked.goal);
         assert.equal(forked.nativeMetadata?.forkHeadMessageId, "cleared-head");
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(layerAdapterTest),
-      ),
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
     );
 
     it.effect("trusts the goal the live session tracked over a stale stored one", () =>
@@ -18482,10 +18480,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           targetThreadId: ThreadId.make("thread-claude-live-goal-fork"),
         });
         assert.deepEqual(clearCalls, []);
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(layerAdapterTest),
-      ),
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
     );
 
     it.effect("still forks when clearing the inherited goal fails", () =>
@@ -18513,10 +18508,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         });
         assert.equal(forked.nativeThreadRef?.nativeId, "forked-failed-clear-session");
         assert.equal(forked.nativeMetadata?.forkHeadMessageId, "fork-head");
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(layerAdapterTest),
-      ),
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
     );
 
     it.effect("keeps the CLI's goal confirmation out of the conversation", () =>

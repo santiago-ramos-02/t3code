@@ -15,6 +15,7 @@ import {
   resolveSpawnCommand,
 } from "@t3tools/shared/shell";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -23,6 +24,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -34,7 +36,11 @@ import * as NodeUtil from "node:util";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
-import { makeProviderMaintenanceCommandCoordinator } from "./providerMaintenanceCommandCoordinator.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import {
+  makeProviderMaintenanceCommandCoordinator,
+  withMachineLockIfFree,
+} from "./providerMaintenanceCommandCoordinator.ts";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
   HOMEBREW_UPDATE_LOCK_KEY,
@@ -52,6 +58,8 @@ const isServerProviderUpdateError = Schema.is(ServerProviderUpdateError);
 const UPDATE_OUTPUT_MAX_BYTES = 10_000;
 // Sample installer output because every progress update resends the provider list to all clients.
 const UPDATE_PROGRESS_INTERVAL = Duration.seconds(1);
+const FOLLOW_UP_CHECK_INTERVAL = Duration.hours(1);
+const FOLLOW_UP_INTERVAL = Duration.hours(24);
 const UPDATE_PROGRESS_MAX_LENGTH = 200;
 // An installer may write for minutes without a line ending; only its tail matters.
 const UPDATE_PARTIAL_LINE_MAX_LENGTH = 4_096;
@@ -74,6 +82,8 @@ export interface ProviderMaintenanceRunnerShape {
           readonly targetVersion?: string | undefined;
         },
   ) => Effect.Effect<ServerProviderUpdatedPayload, ServerProviderUpdateError>;
+  /** Updates what idle providers load beside them (Pi's extensions), each at most once a day. */
+  readonly updateFollowUps: Effect.Effect<void>;
 }
 
 export class ProviderMaintenanceRunner extends Context.Service<
@@ -370,6 +380,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
   const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
   const serviceScope = yield* Effect.scope;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
+  const settingsService = yield* ServerSettings.ServerSettingsService;
   const runMaintenanceCommand = (
     update: ProviderMaintenanceCommandAction,
     onProgress: (line: string) => Effect.Effect<void>,
@@ -934,9 +945,78 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
     );
   });
 
+  // What a provider loads beside itself also publishes on its own schedule (Pi's extensions), so
+  // it updates about once a day too, only while nothing uses that installation.
+  const followUpRuns = new Map<ProviderInstanceId, number>();
+  const updateFollowUps = Effect.gen(function* () {
+    const settings = yield* settingsService.getSettings.pipe(Effect.option);
+    if (Option.isNone(settings) || !settings.value.enableProviderUpdateChecks) return;
+    const now = yield* Clock.currentTimeMillis;
+    for (const candidate of yield* providerRegistry.getProviders) {
+      const lastRun = followUpRuns.get(candidate.instanceId);
+      if (!candidate.enabled || !candidate.installed) continue;
+      if (lastRun !== undefined && now - lastRun < Duration.toMillis(FOLLOW_UP_INTERVAL)) continue;
+      const capabilities = yield* providerRegistry.getProviderMaintenanceCapabilitiesForInstance(
+        candidate.instanceId,
+        candidate.driver,
+      );
+      const followUp = capabilities.afterUpdate;
+      const lockKey = updateLockKey(capabilities);
+      if (followUp === undefined || lockKey === null) continue;
+      const sharing = yield* instancesSharingInstallation(
+        candidate.instanceId,
+        candidate.driver,
+        lockKey,
+      );
+      // Neither step waits: an update holds the lock while it waits for the gate, so waiting here
+      // could deadlock with it. A busy installation is simply tried at the next check.
+      const ran = yield* installationGate
+        .updateIfIdle(
+          sharing,
+          withMachineLockIfFree(
+            lockKey,
+            runMaintenanceCommand(followUp.action, () => Effect.void).pipe(
+              Effect.map((result) => result.exitCode === 0),
+              Effect.orElseSucceed(() => false),
+            ),
+          ),
+        )
+        .pipe(Effect.map(Option.flatten));
+      if (Option.isNone(ran)) continue;
+      // Instances sharing this installation were just updated too.
+      for (const instanceId of [candidate.instanceId, ...sharing])
+        followUpRuns.set(instanceId, now);
+      if (!ran.value) {
+        yield* Effect.logWarning("Provider follow-up update failed", {
+          provider: candidate.driver,
+          command: describeCommand(followUp.action),
+        });
+      }
+    }
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Provider follow-up updates failed", { cause: Cause.pretty(cause) }),
+    ),
+    Effect.withSpan("ProviderMaintenanceRunner.updateFollowUps"),
+  );
+
   return ProviderMaintenanceRunner.of({
     updateProvider,
+    updateFollowUps,
   });
 });
 
-export const layer = Layer.effect(ProviderMaintenanceRunner, make());
+const scheduleFollowUps = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const runner = yield* ProviderMaintenanceRunner;
+    yield* runner.updateFollowUps.pipe(
+      Effect.delay(FOLLOW_UP_CHECK_INTERVAL),
+      Effect.forever,
+      Effect.forkScoped,
+    );
+  }),
+);
+
+export const layer = scheduleFollowUps.pipe(
+  Layer.provideMerge(Layer.effect(ProviderMaintenanceRunner, make())),
+);

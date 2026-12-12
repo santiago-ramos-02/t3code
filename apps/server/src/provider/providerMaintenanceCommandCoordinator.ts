@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { lock } from "proper-lockfile";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -32,15 +33,10 @@ const machineLockFile = (lockKey: string) =>
     NodeCrypto.createHash("sha256").update(lockKey).digest("hex").slice(0, 32),
   );
 
-// Other T3 servers on this machine can run the same installation's updater; one replacing its own
-// files makes the other's spawn or capability check fail. Without a usable lock directory, run anyway.
-const withMachineLock = <A, E, R>(
-  lockKey: string,
-  run: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, R> => {
+const acquireMachineLock = (lockKey: string) => {
   const directory = lockDirectory();
   const file = machineLockFile(lockKey);
-  const acquire = Effect.acquireRelease(
+  return Effect.acquireRelease(
     Effect.tryPromise({
       try: async () => {
         await NodeFSP.mkdir(directory, { recursive: true });
@@ -59,18 +55,44 @@ const withMachineLock = <A, E, R>(
     }),
     // A compromised lease rejects on release; the update has already finished by then.
     (release) => Effect.promise(() => release().catch(() => undefined)),
-  ).pipe(
-    // oxlint-disable-next-line t3code/no-unbounded-retry -- lock wait: retries only while another server holds the update lock; ends when it is released or its lease goes stale
-    Effect.retry({ while: (error) => error.held, schedule: Schedule.spaced("1 second") }),
-    Effect.catch((error) =>
-      Effect.logWarning("Could not lock provider update across servers", {
-        lockKey,
-        cause: String(error.cause),
-      }),
+  );
+};
+
+const logUnusableLock = (lockKey: string, error: MachineLockError) =>
+  Effect.logWarning("Could not lock provider update across servers", {
+    lockKey,
+    cause: String(error.cause),
+  });
+
+// Other T3 servers on this machine can run the same installation's updater; one replacing its own
+// files makes the other's spawn or capability check fail. Without a usable lock directory, run anyway.
+const withMachineLock = <A, E, R>(
+  lockKey: string,
+  run: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> =>
+  Effect.scoped(
+    acquireMachineLock(lockKey).pipe(
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- lock wait: retries only while another server holds the update lock; ends when it is released or its lease goes stale
+      Effect.retry({ while: (error) => error.held, schedule: Schedule.spaced("1 second") }),
+      Effect.catch((error) => logUnusableLock(lockKey, error)),
+      Effect.andThen(run),
     ),
   );
-  return Effect.scoped(acquire.pipe(Effect.andThen(run)));
-};
+
+/** Like the update lock, but skips `run` (None) instead of waiting while another server holds it. */
+export const withMachineLockIfFree = <A, E, R>(
+  lockKey: string,
+  run: Effect.Effect<A, E, R>,
+): Effect.Effect<Option.Option<A>, E, R> =>
+  Effect.scoped(
+    acquireMachineLock(lockKey).pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        error.held ? Effect.succeed(false) : logUnusableLock(lockKey, error).pipe(Effect.as(true)),
+      ),
+      Effect.flatMap((free) => (free ? Effect.asSome(run) : Effect.succeedNone)),
+    ),
+  );
 
 export const makeProviderMaintenanceCommandCoordinator = Effect.fn(
   "makeProviderMaintenanceCommandCoordinator",
