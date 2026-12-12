@@ -822,6 +822,13 @@ describe("UsageService", () => {
                 timestamp: "2026-08-01T13:00:00Z",
                 message: { ...parent.message, provider: "openai", responseModel: "another-model" },
               },
+              // Claude Code records the bridge's turns itself, so Pi leaves them out.
+              {
+                ...parent,
+                id: "bridge",
+                timestamp: "2026-08-01T14:00:00Z",
+                message: { ...parent.message, provider: "claude-bridge", model: "claude-opus-5-5" },
+              },
               { type: "get_session_stats", usage: { ...usage, cost: { total: 1000 } } },
             ]
               .map((line) => encodeUnknownJsonString(line))
@@ -2296,7 +2303,7 @@ describe("UsageService", () => {
             60 + 20 * (version === 4 ? 1 : 2),
           );
           yield* upgraded.awaitPersisted;
-          assert.strictEqual(SCAN_CACHE_FILE_NAME, "usage-scan-cache-v18.json");
+          assert.strictEqual(SCAN_CACHE_FILE_NAME, "usage-scan-cache-v19.json");
           assert.deepStrictEqual(
             (yield* Effect.promise(() => NodeFSP.readdir(stateDir)))
               .filter((name) => name.startsWith("usage-scan-cache"))

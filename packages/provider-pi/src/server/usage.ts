@@ -62,6 +62,9 @@ function parseRecord(parsed: unknown, state: typeof PiScanState.Type): readonly 
   const timestampMs = parseTimestampMs(entry.timestamp);
   if (timestampMs === null) return [];
   const source = entry.type === "message" ? entry.message : entry;
+  // pi-claude-bridge runs Claude Code, which writes these turns to its own transcripts, so the
+  // Claude reader already counts them.
+  if ("provider" in source && source.provider === "claude-bridge") return [];
   const usage = source.usage;
   // Auxiliary tool/summary records lack model attribution; match Pi's breakdown.
   const rateModel =
