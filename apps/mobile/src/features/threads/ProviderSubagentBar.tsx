@@ -3,7 +3,7 @@ import {
   type ProviderSubagentStatus,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { isOrchestrationV2WorkActive, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -16,8 +16,6 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 
 export function ProviderSubagentBar(props: {
   readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;
-  /** The named agent it runs as, such as Gentle AI's `gentle-ai-worker`. */
-  readonly agentName: string | null;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
   readonly status: ProviderSubagentStatus | null;
@@ -28,19 +26,11 @@ export function ProviderSubagentBar(props: {
   const gt = useGT();
   const messages = useMessages();
   const [inspecting, setInspecting] = useState(false);
-  const { status } = props;
-  const live = status !== null && isOrchestrationV2WorkActive(status.status);
+  const live = props.status !== null && isOrchestrationV2WorkActive(props.status.status);
   const nowMs = useVisibleSecondClock(live);
-  const visibleStatus = formatProviderSubagentStatus(status, nowMs, messages);
-  const statusLabel = live
-    ? formatProviderSubagentStatus({ ...status, startedAt: null }, 0, messages)
-    : visibleStatus;
-  const modelLabel =
-    props.effortLabel === null ? props.modelLabel : `${props.modelLabel}, ${props.effortLabel}`;
+  const statusLabel = formatProviderSubagentStatus(props.status, nowMs, messages);
   const modelDescription =
-    props.agentName === null
-      ? modelLabel
-      : gt`${{ model: modelLabel }} as ${{ agent: props.agentName }}`;
+    props.effortLabel === null ? props.modelLabel : `${props.modelLabel}, ${props.effortLabel}`;
 
   return (
     <ReadOnlyComposerBar>
@@ -57,15 +47,7 @@ export function ProviderSubagentBar(props: {
               size={16}
             />
           ) : null}
-          {/* The agent's name stays whole; its model shrinks instead. */}
-          <Text
-            numberOfLines={1}
-            className={
-              props.agentName === null
-                ? "min-w-0 shrink font-t3-bold text-sm text-foreground"
-                : "min-w-0 shrink font-sans text-sm text-foreground-secondary"
-            }
-          >
+          <Text numberOfLines={1} className="min-w-0 shrink font-t3-bold text-sm text-foreground">
             {props.modelLabel}
           </Text>
           {props.effortLabel === null ? null : (
@@ -76,18 +58,15 @@ export function ProviderSubagentBar(props: {
               {props.effortLabel}
             </Text>
           )}
-          {props.agentName === null ? null : (
-            <Text numberOfLines={1} className="shrink-0 font-t3-bold text-sm text-foreground">
-              {props.agentName}
-            </Text>
-          )}
         </View>
         <Text
           numberOfLines={1}
           className="font-sans text-xs text-foreground-secondary"
           style={{ fontVariant: ["tabular-nums"] }}
         >
-          {visibleStatus}
+          <T>
+            <Var>{statusLabel}</Var> · Runs on its own
+          </T>
         </Text>
       </View>
       {props.inspect ? (

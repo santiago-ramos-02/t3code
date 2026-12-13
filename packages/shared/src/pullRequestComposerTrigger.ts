@@ -7,7 +7,6 @@ import type {
 } from "@t3tools/contracts";
 
 import { replaceTextRange } from "./composerTrigger.ts";
-import { foldSearchText } from "./path.ts";
 
 export type PullRequestComposerTrigger = {
   readonly query: string;
@@ -102,9 +101,16 @@ export function debouncedPullRequestCompletionSearch(
     : undefined;
 }
 
-/** Search folding plus final sigma "ς", which lowercases apart from "σ". */
+/**
+ * Case-folds completion text into NFC so decomposed accents match precomposed ones; final sigma
+ * "ς" lowercases apart from "σ", so it is merged, and the dot lowercasing "İ" adds is dropped.
+ */
 export function foldPullRequestCompletionSearch(text: string): string {
-  return foldSearchText(text).replace(/ς/g, "σ");
+  return text
+    .toLowerCase()
+    .replace(/(?<=i)\u0307/g, "")
+    .normalize("NFC")
+    .replace(/ς/g, "σ");
 }
 
 export function narrowPullRequestMentions<A extends { login: string; name: string | null }>(

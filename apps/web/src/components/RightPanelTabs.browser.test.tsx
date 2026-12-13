@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -19,15 +19,6 @@ vi.mock(import("../localApi"), async (original) => ({
   readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
 }));
 
-const SIDE_CHAT_TITLE = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
-vi.mock(import("../state/entities"), async (original) => ({
-  ...(await original()),
-  useQuietThreadShell: ((ref: { readonly threadId: string } | null) =>
-    ref?.threadId === "side-chat-1"
-      ? { title: SIDE_CHAT_TITLE, lineage: { sideChat: true }, runtime: null }
-      : null) as never,
-}));
-
 const BROWSER_SURFACE: RightPanelSurface = {
   id: "browser:tab-1",
   kind: "preview",
@@ -35,10 +26,7 @@ const BROWSER_SURFACE: RightPanelSurface = {
 };
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
-function panel(
-  activeSurface: RightPanelSurface,
-  surfaces: RightPanelSurface[] = [BROWSER_SURFACE, DIFF_SURFACE],
-) {
+function panel(activeSurface: RightPanelSurface) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
     mode: "inline",
@@ -51,7 +39,7 @@ function panel(
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces,
+    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -239,24 +227,5 @@ describe("preview file tab context menu", () => {
     });
     const keptItems = showContextMenu.mock.calls[1]?.[0] as Array<{ id: string; label: string }>;
     expect(keptItems.some((item) => item.id === "keep-open")).toBe(false);
-  });
-});
-
-describe("side chat tab", () => {
-  it("lays a right-to-left title out right to left in its tooltip", async () => {
-    const sideChat: RightPanelSurface = {
-      id: "thread:side-chat-1",
-      kind: "thread",
-      threadId: ThreadId.make("side-chat-1"),
-    };
-    await using screen = await render(panel(sideChat, [sideChat, DIFF_SURFACE]));
-    await screen.getByText(SIDE_CHAT_TITLE, { exact: true }).hover();
-    await vi.waitFor(() => {
-      expect(page.getByText(SIDE_CHAT_TITLE, { exact: true }).all()).toHaveLength(2);
-    });
-    const tooltipTitle = page.getByText(SIDE_CHAT_TITLE, { exact: true }).last();
-    await expect.element(tooltipTitle).toBeVisible();
-    expect(tooltipTitle.element().closest("button")).toBeNull();
-    expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
   });
 });

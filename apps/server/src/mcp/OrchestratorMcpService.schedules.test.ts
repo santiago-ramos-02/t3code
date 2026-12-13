@@ -19,9 +19,6 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Secrets from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
-import * as BoatLinks from "../boat/BoatLinks.ts";
-import * as BoatMachines from "../boat/BoatMachines.ts";
-import * as GentleAi from "../gentleAi/GentleAi.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import * as Mcp from "./OrchestratorMcpService.ts";
 
@@ -44,9 +41,6 @@ const dependencies = Layer.mergeAll(
   Layer.mock(Secrets.SecretRequests)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
-  Layer.mock(BoatLinks.BoatLinks)({}),
-  Layer.mock(BoatMachines.BoatMachines)({}),
-  Layer.mock(GentleAi.GentleAi)({ current: Effect.succeed(GentleAi.NOT_INSTALLED) }),
 );
 
 const client: McpInvocationScope = {

@@ -180,10 +180,6 @@
       "types": "./src/schemaYaml.ts",
       "import": "./src/schemaYaml.ts"
     },
-    "./engramTools": {
-      "types": "./src/engramTools.ts",
-      "import": "./src/engramTools.ts"
-    },
     "./grepOutput": {
       "types": "./src/grepOutput.ts",
       "import": "./src/grepOutput.ts"

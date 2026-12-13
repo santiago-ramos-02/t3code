@@ -24,7 +24,6 @@ import {
   deriveThreadActivityRun,
   deriveThreadRuntime,
   isBackgroundWorkStopPending,
-  presentPendingBackgroundWork,
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
 } from "./threadExecution.ts";
@@ -457,17 +456,5 @@ describe("isBackgroundWorkStopPending", () => {
     expect(isBackgroundWorkStopPending(accepted, "env:thread", [{ taskId: "next" }], false)).toBe(
       false,
     );
-  });
-});
-
-describe("presentPendingBackgroundWork", () => {
-  it("counts a workflow as the agents it still runs", () => {
-    const presentation = presentPendingBackgroundWork([
-      { taskId: "workflow-a", kind: "subagent", description: "ODD workflow", agents: 3 },
-      { taskId: "workflow-b", kind: "subagent", description: "ODD workflow", agents: 1 },
-      { taskId: "task-1", kind: "subagent", description: "Map the repo" },
-      { taskId: "call_1", kind: "command", description: "vp run dev" },
-    ]);
-    expect(presentation?.title).toBe("Waiting on 5 subagents and 1 command");
   });
 });

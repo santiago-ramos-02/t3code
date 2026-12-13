@@ -14,7 +14,6 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 - **Legacy Grok Build ACP**: Usage history stays visible for instances previously granted usage access.
 - **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `GROK_HOME`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse). Use absolute or `~/` paths. Set `T3CODE_HOST_ID` to pin a container's host identity.
 - **Exclusions**: Codex and Claude Code 2.0.63+ text-generation runs (titles, commits, PR text, review guides) are not included.
-- **Boat machines**: Agents on a Boat machine save their history on that machine. The environment that started it keeps a copy, updated every 15 minutes while the machine runs and before it stops or is deleted, so the machine's usage still counts in that environment after the machine is gone. While the machine is connected, its own, newer figures are used instead of the copy.
 
 ## Custom model prices and filtering
 

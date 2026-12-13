@@ -46,14 +46,13 @@ export type BinaryWorkerRequest =
   | { type: "open"; kind: "archive" | "sqlite"; name: string; bytes: ArrayBuffer }
   /** Disk images run to gigabytes, so the worker reads only the ranges it needs. */
   | { type: "open"; kind: "archive"; name: string; src: string; fullDownloadLimit?: number }
-  | { type: "entry"; id: number; path: string }
-  | { type: "cancel-entry"; id: number }
+  | { type: "entry"; path: string }
   | { type: "rows"; table: string; page: number };
 
 export type BinaryWorkerResult =
   | PreviewPassword
-  | ({ type: "error"; id?: number } & PreviewFailure)
+  | ({ type: "error" } & PreviewFailure)
   | { type: "archive"; entries: ArchiveEntry[]; volume?: string; sizeBytes?: number }
-  | { type: "entry"; id: number; path: string; bytes: Uint8Array<ArrayBuffer> }
+  | { type: "entry"; path: string; bytes: Uint8Array<ArrayBuffer> }
   | { type: "sqlite"; tables: { name: string; count: number }[] }
   | { type: "rows"; table: string; page: number; columns: string[]; rows: string[][] };

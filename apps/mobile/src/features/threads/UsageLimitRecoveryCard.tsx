@@ -217,7 +217,7 @@ export function UsageLimitRecoveryCard({
           </View>
         ) : null}
         {error ? (
-          <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+          <Text accessibilityRole="alert" className="text-sm text-destructive">
             {error}
           </Text>
         ) : null}

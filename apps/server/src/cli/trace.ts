@@ -43,9 +43,6 @@ export function makeTraceSpanSummary(window?: { nowMs: number; duration: Duratio
     window && Duration.isFinite(window.duration)
       ? BigInt(window.nowMs) * 1_000_000n - Duration.toNanosUnsafe(window.duration)
       : undefined;
-  // The CLI clock has millisecond precision; keep the current millisecond intact.
-  const untilMs = window ? window.nowMs + 1 : Infinity;
-  const untilNanos = window ? BigInt(untilMs) * 1_000_000n : undefined;
   const byName = new Map<string, { durations: number[]; interrupted: number; failures: number }>();
   let spanCount = 0;
   let skippedLineCount = 0;
@@ -71,11 +68,7 @@ export function makeTraceSpanSummary(window?: { nowMs: number; duration: Duratio
       sinceNanos !== undefined && typeof span.endTimeUnixNano === "bigint"
         ? span.endTimeUnixNano < sinceNanos
         : endMs < sinceMs;
-    const afterWindow =
-      untilNanos !== undefined && typeof span.endTimeUnixNano === "bigint"
-        ? span.endTimeUnixNano >= untilNanos
-        : endMs >= untilMs;
-    if (beforeWindow || afterWindow) return;
+    if (beforeWindow) return;
 
     spanCount += 1;
     // Epoch nanoseconds exceed float precision, so rate bounds stay exact until subtracted.

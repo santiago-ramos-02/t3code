@@ -16,7 +16,6 @@ import { cn } from "../../lib/cn";
 import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
 import type { ComposerMediaSource, DraftComposerImageAttachment } from "../../lib/composerImages";
 import { convertPastedImagesToAttachments, pickComposerImages } from "../../lib/composerImages";
-import { loadResizeImageAttachments } from "../../state/preferences";
 import { useNativePaste } from "../../lib/useNativePaste";
 import { scheduleUnusedComposerAttachmentCleanup } from "../../state/use-composer-drafts";
 import { setPendingConnectionError } from "../../state/use-remote-environment-registry";
@@ -127,7 +126,6 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
       const result = await convertPastedImagesToAttachments({
         uris,
         existingCount: attachmentsRef.current.length,
-        resizeImages: await loadResizeImageAttachments(),
       }).catch((error: unknown) => {
         console.error("[review comment] error converting pasted images", error);
         return null;
@@ -142,14 +140,10 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
 
   function handlePickImages(source: ComposerMediaSource): Promise<void> {
     setPickingImages(true);
-    return loadResizeImageAttachments()
-      .then((resizeImages) =>
-        pickComposerImages({
-          source,
-          existingCount: attachmentsRef.current.length,
-          resizeImages,
-        }),
-      )
+    return pickComposerImages({
+      source,
+      existingCount: attachmentsRef.current.length,
+    })
       .then((result) => {
         appendImages(result.images);
         if (result.error && isMountedRef.current) {

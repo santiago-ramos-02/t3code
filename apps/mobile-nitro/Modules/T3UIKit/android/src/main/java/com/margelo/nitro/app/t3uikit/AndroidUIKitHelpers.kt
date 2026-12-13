@@ -41,7 +41,6 @@ import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 internal object AttachmentImporter {
   private const val ATTACHMENTS_REL_DIR = "composer-attachments"
@@ -243,22 +242,14 @@ internal object AttachmentImporter {
     }
 
     val outStream = ByteArrayOutputStream()
-    var encoded = encodeJpegWithinBytes(bitmap, maxBytes, outStream)
-    var shrinks = 0
-    while (encoded.size > maxBytes && shrinks < 3) {
-      val scale = sqrt(maxBytes.toDouble() / encoded.size.toDouble()) * 0.9
-      val nextW = max(1, (bitmap.width * scale).toInt())
-      val nextH = max(1, (bitmap.height * scale).toInt())
-      if (nextW >= bitmap.width && nextH >= bitmap.height) break
-      val scaled = Bitmap.createScaledBitmap(bitmap, nextW, nextH, true)
-      if (scaled !== bitmap) bitmap.recycle()
-      bitmap = scaled
-      encoded = encodeJpegWithinBytes(bitmap, maxBytes, outStream)
-      shrinks += 1
-    }
-    if (encoded.size > maxBytes) {
-      bitmap.recycle()
-      return null
+    var quality = 88
+    var encoded: ByteArray
+    while (true) {
+      outStream.reset()
+      bitmap.compress(Bitmap.CompressFormat.JPEG, quality, outStream)
+      encoded = outStream.toByteArray()
+      if (encoded.size <= maxBytes || quality <= 35) break
+      quality -= 12
     }
 
     val fileName = "${UUID.randomUUID()}.jpg"
@@ -284,21 +275,6 @@ internal object AttachmentImporter {
       height = finalH.toDouble(),
       thumbnailPath = thumbRel,
     )
-  }
-
-  private fun encodeJpegWithinBytes(
-    bitmap: Bitmap,
-    maxBytes: Long,
-    outStream: ByteArrayOutputStream,
-  ): ByteArray {
-    var quality = 88
-    while (true) {
-      outStream.reset()
-      bitmap.compress(Bitmap.CompressFormat.JPEG, quality, outStream)
-      val encoded = outStream.toByteArray()
-      if (encoded.size <= maxBytes || quality <= 35) return encoded
-      quality -= 12
-    }
   }
 
   private fun writeThumbnail(bitmap: Bitmap, outDir: File): String {

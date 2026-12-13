@@ -29,7 +29,6 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { textDirection } from "~/textDirection";
 
 const ARCHIVE_ACTIONS = [
   {
@@ -277,7 +276,7 @@ export function ArchivedThreadsPanel() {
             contextMenuSourceOf(event),
           );
         }}
-        title={<span dir={textDirection(thread.title)}>{thread.title}</span>}
+        title={thread.title}
         description={
           <span className={hasMultipleEnvironments ? "block truncate" : undefined}>
             {hasMultipleEnvironments ? `${thread.environmentLabel} · ` : null}

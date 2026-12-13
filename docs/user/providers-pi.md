@@ -27,15 +27,6 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 
 **Auto** is not supported (behaves as Supervised). Changing modes restarts the Pi session and resumes the same conversation. Note that permissions govern Pi tool calls—not an OS sandbox.
 
-## Gentle AI
-
-Gentle AI reaches Pi through the gentle-pi package. In **Settings > Gentle AI**, Pi's
-gentle-pi section offers **Install** when gentle-pi is missing. T3 Code
-installs its own build of gentle-pi, which carries the settings T3 Code manages, such as
-profiles, the persona, and command rules. When Pi loads gentle-pi from another source,
-such as `npm:gentle-pi`, **Use T3 Code's build** replaces it. On mobile, the same choice
-is in a project's settings. **Update** keeps whichever source is installed current.
-
 ## Troubleshooting
 
 - **Untrusted project folder**: If Pi skips project extensions/skills/MCP, run `pi` in that folder on the server (with the same `PI_CODING_AGENT_DIR` if set), run `/trust`, and start a new thread in that worktree. Add `--no-approve` to launch arguments to keep project files disabled without the notice.

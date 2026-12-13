@@ -49,7 +49,5 @@ node_modules/
 
 # pnpm content-addressable store; never belongs in the repo.
 .pnpm-store/
-# Local Pi runtime state
-.atl/
 
 /packages/ssh/.ssh-launcher-test-*/

@@ -29,8 +29,6 @@ import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
-import { MemoriesPanel } from "../memory/MemoriesPanel";
-import { MemoryPanel } from "../memory/MemoryPanel";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
@@ -264,17 +262,6 @@ export function RightPanelSurfaceContent(props: {
         <Suspense fallback={null}>
           <ThreadPullRequestsPanel threadRef={threadRef} />
         </Suspense>
-      );
-    case "memories":
-      return <MemoriesPanel threadRef={threadRef} />;
-    case "memory":
-      return (
-        <MemoryPanel
-          key={surface.id}
-          threadRef={threadRef}
-          memoryId={surface.memoryId}
-          title={surface.title}
-        />
       );
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;

@@ -1,5 +1,4 @@
 import { Spinner } from "~/components/ui/spinner";
-import { RefreshIcon } from "~/components/ui/refresh-icon";
 
 import {
   AlertTriangleIcon,
@@ -84,9 +83,9 @@ import {
   getProviderReinstallCommand,
   getProviderVersionAdvisoryPresentation,
   PROVIDER_STATUS_STYLES,
-  getProviderReadyMeta,
+  getProviderStatusKey,
+  getProviderSummary,
   getProviderVersionLabel,
-  resolveProviderCardDisplay,
   providerAuthLabel,
 } from "./providerStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -778,8 +777,6 @@ interface ProviderInstanceCardProps {
   readonly headerAction?: ReactNode | undefined;
   readonly setup?: ReactNode;
   readonly runtime?: ReactNode;
-  /** Driver-specific sections, rendered after the shared Runtime, Environment, and Models sections. */
-  readonly integration?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
   readonly modelOrder: ReadonlyArray<string>;
@@ -793,19 +790,6 @@ interface ProviderInstanceCardProps {
   readonly onRunUpdate?: (() => void) | undefined;
   readonly onInstallRecommended?: (() => void) | undefined;
   readonly isUpdating?: boolean | undefined;
-  /**
-   * True while an explicit scoped status refresh is in flight for this
-   * instance. An enabled card with a stale or missing snapshot reads as
-   * Checking until the refresh lands.
-   */
-  readonly isChecking?: boolean | undefined;
-  /**
-   * Explicit scoped status refresh with model discovery for this
-   * instance. Rendered as an inline retry in the editor whenever the
-   * provider needs attention. Pass `undefined` (e.g. read-only views)
-   * to hide the control.
-   */
-  readonly onRefresh?: (() => void) | undefined;
   readonly onAcceptUrlAuth?: ((action: AcpRegistryUrlAuthAction) => void) | undefined;
   readonly environmentId?: EnvironmentId | undefined;
   readonly secretSources?: ReadonlyArray<SecretSource>;
@@ -867,7 +851,6 @@ export function ProviderInstanceCard({
   headerAction,
   setup,
   runtime,
-  integration,
   hiddenModels,
   favoriteModels,
   modelOrder,
@@ -878,8 +861,6 @@ export function ProviderInstanceCard({
   onRunUpdate,
   onInstallRecommended,
   isUpdating = false,
-  isChecking = false,
-  onRefresh,
   onAcceptUrlAuth,
   environmentId,
   acpProjects = EMPTY_ACP_PROJECTS,
@@ -889,27 +870,13 @@ export function ProviderInstanceCard({
   const gt = useGT();
   const m = useMessages();
   const enabled = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
-  // The toggle reads persisted config while the snapshot arrives
-  // asynchronously: an enabled card with a stale disabled (or missing)
-  // snapshot is mid-check, never Disabled. See resolveProviderCardDisplay.
-  // `liveProvider.enabled` is machine-wide; a project override can turn it on.
-  const display = resolveProviderCardDisplay(
-    {
-      enabled,
-      provider: liveProvider && { ...liveProvider, enabled: true },
-      isChecking,
-      driver: String(instance.driver),
-    },
-    m,
-  );
-  const statusKey = display.statusKey;
+  const effectiveProvider = liveProvider && { ...liveProvider, enabled };
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;
+  const statusKey = enabled ? getProviderStatusKey(effectiveProvider) : "disabled";
   const statusStyle = PROVIDER_STATUS_STYLES[statusKey];
-  const summary = { headline: display.headline, detail: display.detail };
-  // Ready providers name their detected version and model count next to the
-  // status line so a successful check is visibly complete, not just silent.
-  const readyMeta =
-    statusKey === "ready" && !isChecking ? getProviderReadyMeta(liveProvider, m) : null;
+  const summary = enabled
+    ? getProviderSummary(effectiveProvider, m)
+    : { headline: gt({ context: "provider status" })`Disabled`, detail: null };
   const authEmail = liveProvider?.auth.email?.trim();
   const isAuthenticated = enabled && liveProvider?.auth.status === "authenticated";
   const authLabel =
@@ -1155,7 +1122,6 @@ export function ProviderInstanceCard({
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}
-        {readyMeta ? <span className="min-w-0 [overflow-wrap:anywhere]">· {readyMeta}</span> : null}
       </>
     ) : (
       <>
@@ -1164,40 +1130,8 @@ export function ProviderInstanceCard({
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}
-        {readyMeta ? <span className="min-w-0 [overflow-wrap:anywhere]">· {readyMeta}</span> : null}
       </>
     );
-  // Inline retry for a check that is running or left the provider needing
-  // attention. Scoped to this instance so one slow probe never blocks the
-  // rest of the list; hidden in read-only views via `onRefresh`. Unavailable
-  // shadows have no live instance to refresh, so they never offer the button.
-  const isUnavailable = liveProvider?.availability === "unavailable";
-  const statusCheckRow =
-    enabled && !isUnavailable && onRefresh !== undefined && (isChecking || needsAttention) ? (
-      <SettingsRow
-        title={gt`Status check`}
-        description={
-          <span>
-            {isChecking
-              ? gt`Verifying installation, version, and models.`
-              : (summary.detail ?? gt`Refresh to re-check installation and models.`)}
-          </span>
-        }
-        control={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={isChecking}
-            aria-busy={isChecking}
-            onClick={onRefresh}
-          >
-            <RefreshIcon refreshing={isChecking} />
-            {isChecking ? gt`Checking` : gt`Refresh status`}
-          </Button>
-        }
-      />
-    ) : null;
   const versionAdvisoryNode = versionAdvisory ? (
     <Popover>
       <SharedTooltipTrigger
@@ -1318,9 +1252,7 @@ export function ProviderInstanceCard({
           {titleIconNode}
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span dir="auto" className="truncate text-sm font-medium text-foreground">
-                {displayName}
-              </span>
+              <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
               {versionLabel ? (
                 <code className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
                   {versionLabel}
@@ -1523,8 +1455,6 @@ export function ProviderInstanceCard({
               />
               <DraftInput
                 id={`provider-instance-${instanceId}-display-name`}
-                aria-label={gt`Display name`}
-                dir="auto"
                 size="sm"
                 className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                 value={instance.displayName ?? ""}
@@ -1535,7 +1465,6 @@ export function ProviderInstanceCard({
             </div>
           }
         />
-        {statusCheckRow}
         {readsUsage ? (
           <SettingsRow
             title={gt`Usage access`}
@@ -1673,8 +1602,6 @@ export function ProviderInstanceCard({
           </div>
         </SettingsSection>
       ) : null}
-
-      {integration}
     </>
   );
 }

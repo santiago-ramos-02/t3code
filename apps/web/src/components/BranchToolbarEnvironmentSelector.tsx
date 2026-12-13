@@ -14,15 +14,8 @@ import {
   useSetEnvironmentPinned,
 } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
-import {
-  ADD_TO_MACHINE_LABEL_CLASS,
-  BOAT_LABEL,
-  BOAT_VALUE,
-  type BoatEnvironmentOption,
-  type EnvironmentOption,
-} from "./BranchToolbar.logic";
+import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { BoatIcon } from "./Icons";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
@@ -39,7 +32,6 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
-  boatEnvironment?: BoatEnvironmentOption | undefined;
   envLocked: boolean;
   environmentId: EnvironmentId;
   availableEnvironments: readonly EnvironmentOption[];
@@ -55,7 +47,6 @@ const environmentValue = (id: EnvironmentId) => `env:${id}`;
 export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
   autoEnvironmentLabel,
   onAutoEnvironment,
-  boatEnvironment,
   envLocked,
   environmentId,
   availableEnvironments,
@@ -76,7 +67,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   );
   const activeEnvironment =
     availableEnvironments.find((env) => env.environmentId === environmentId) ?? null;
-  const boatSelected = boatEnvironment?.selected === true;
 
   const environmentItems = [
     ...(onAutoEnvironment
@@ -86,18 +76,12 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       value: environmentValue(env.environmentId),
       label: env.label,
     })),
-    ...(boatEnvironment ? [{ value: BOAT_VALUE, label: BOAT_LABEL }] : []),
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
 
   // Match the xs control's height and padding: the composer strip has no min-height,
   // and its glass seam assumes that height even when this label is the only control.
-  if (
-    envLocked ||
-    (onEnvironmentChange === undefined &&
-      onAddToMachine === undefined &&
-      boatEnvironment === undefined)
-  ) {
+  if (envLocked || (onEnvironmentChange === undefined && onAddToMachine === undefined)) {
     const lockedRow = (
       <span
         className="inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
@@ -120,23 +104,13 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       modal={false}
       open={open}
       onOpenChange={setOpen}
-      value={
-        boatSelected
-          ? BOAT_VALUE
-          : autoEnvironmentLabel
-            ? AUTO_VALUE
-            : environmentValue(environmentId)
-      }
+      value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
       onValueChange={(value) => {
         if (value === ADD_MACHINE_VALUE) {
           onAddToMachine?.();
-        } else if (value === BOAT_VALUE) {
-          boatEnvironment?.onSelect();
         } else if (value === AUTO_VALUE) {
-          if (boatSelected) boatEnvironment?.onLeave();
           onAutoEnvironment?.();
         } else if (value?.startsWith("env:")) {
-          if (boatSelected) boatEnvironment?.onLeave();
           onEnvironmentChange?.(value.slice(4) as EnvironmentId);
         }
       }}
@@ -154,16 +128,12 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {boatSelected
-              ? BOAT_LABEL
-              : (autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`)}
+            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
-        {boatSelected ? (
-          <BoatIcon className="size-3 shrink-0" aria-hidden="true" />
-        ) : autoEnvironmentLabel ? (
+        {autoEnvironmentLabel ? (
           <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
         ) : (
           <EnvironmentMachineIcon
@@ -235,14 +205,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
               </Fragment>
             );
           })}
-          {boatEnvironment ? (
-            <SelectItem value={BOAT_VALUE} disabled={envLocked}>
-              <span className="inline-flex items-center gap-1.5">
-                <BoatIcon className="size-3" aria-hidden="true" />
-                {BOAT_LABEL}
-              </span>
-            </SelectItem>
-          ) : null}
           {onAddToMachine ? (
             <SelectItem value={ADD_MACHINE_VALUE}>
               <span className={ADD_TO_MACHINE_LABEL_CLASS}>

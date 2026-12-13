@@ -1,4 +1,3 @@
-import { GENTLE_AI_OPTION_ID } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
@@ -1439,11 +1438,7 @@ function updateComposerDrafts(
 }
 
 export function setStickyComposerModelSelection(modelSelection: ModelSelection): void {
-  const options = modelSelection.options?.filter((option) => option.id !== GENTLE_AI_OPTION_ID);
-  appAtomRegistry.set(stickyComposerModelSelectionAtom, {
-    ...modelSelection,
-    ...(options && options.length > 0 ? { options } : { options: undefined }),
-  });
+  appAtomRegistry.set(stickyComposerModelSelectionAtom, modelSelection);
   schedulePersistComposerState();
 }
 
@@ -2137,12 +2132,7 @@ export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | und
 export function retargetNewTaskDraft(
   draftKey: string,
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
-  options?: {
-    readonly keepPullRequestWorkspace?: boolean;
-    readonly keepWorktreeBase?: boolean;
-    /** Keeps the mode and branch for a fresh checkout of the same repository, such as a Boat machine. */
-    readonly keepBranch?: boolean;
-  },
+  options?: { readonly keepPullRequestWorkspace?: boolean; readonly keepWorktreeBase?: boolean },
 ): void {
   updateComposerDrafts((current) => {
     const existing = current[draftKey];
@@ -2158,10 +2148,7 @@ export function retargetNewTaskDraft(
     // The PR checkout is recreated on the target machine, so only the old local path is dropped.
     const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
     const keptWorkspaceSelection =
-      workspaceSelection !== undefined &&
-      (options?.keepBranch ||
-        (options?.keepPullRequestWorkspace &&
-          workspaceSelection.pullRequestReference !== undefined))
+      options?.keepPullRequestWorkspace && workspaceSelection?.pullRequestReference !== undefined
         ? { ...workspaceSelection, worktreePath: null }
         : base !== null
           ? // Tracked repositories are paths on the old machine, so only the base goes along.

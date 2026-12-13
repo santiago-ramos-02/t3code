@@ -1,4 +1,3 @@
-import type { GentleOddThreadTrail } from "@t3tools/client-runtime/gentle-ai";
 import { copySnapshot } from "./copySnapshot";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
@@ -52,7 +51,6 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import {
-  gentleAiEnabled,
   EnvironmentRequestInvalidError,
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
@@ -65,14 +63,13 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
-import { resourcesForGentle } from "@t3tools/client-runtime/piGentleComposer";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isTriggerAtPromptStart, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
   type FolderDropTarget,
@@ -168,7 +165,6 @@ import {
   readComposerImageBytes,
   clipboardImageNotReady,
 } from "./composerAttachmentFiles";
-import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
 import { prepareImageForAttachment } from "../../lib/imageCompression";
 import {
   releaseAttachmentUpload,
@@ -255,8 +251,6 @@ import {
   ComposerCommandMenu,
   composerSuggestionOptionId,
 } from "./ComposerCommandMenu";
-import { GentleComposerSlot } from "./GentleComposerActions";
-import { useWorkspacePiModels, workspaceProviderStatuses } from "./useWorkspaceProviderStatuses";
 import {
   ComposerAttachButton,
   ComposerAttachInput,
@@ -317,7 +311,6 @@ import {
   resolveComposerDispatchMode,
   type ComposerDispatchMode,
 } from "@t3tools/client-runtime/state/composer-dispatch";
-import type { PromptCacheSnapshot } from "../../lib/promptCache";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
 import {
   resolveProviderSkillsForCwd,
@@ -480,7 +473,6 @@ export interface ChatComposerProps {
 
   activeThreadId: ThreadId | null;
   activeThread: Thread | undefined;
-  isLocalDraftThread: boolean;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
@@ -529,9 +521,6 @@ export interface ChatComposerProps {
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
-  activePromptCache: PromptCacheSnapshot | null;
-  /** What the next request sends; the prompt cache readout shows what it costs once the cache expires. */
-  activeContextTokens: number | null;
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
 
@@ -541,10 +530,6 @@ export interface ChatComposerProps {
   getShortcutContext: (eventTarget: EventTarget | null) => ShortcutMatchContext;
   terminalOpen: boolean;
   gitCwd: string | null;
-  /** Opens a new draft in this project for a Gentle AI step (see GentleComposerActions). */
-  onStartGentleThread: (prompt: string, modelSelection: ModelSelection) => void;
-  /** The thread's text so far, read when Gentle AI's feature menu opens. */
-  readGentleThreadTrail: () => GentleOddThreadTrail | null;
   pullRequestProjectId: ProjectId | null;
   pullRequestRepository: string | null;
   threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
@@ -613,7 +598,7 @@ export interface ChatComposerProps {
     model: string,
     options?: { focusComposer?: boolean },
   ) => void;
-  onOpenProviderSetup: (instanceId: ProviderInstanceId, projectCwd?: string) => void;
+  onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
 
@@ -703,7 +688,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const {
     composerDraftTarget,
     environmentId,
-    isLocalDraftThread,
     canOperateThread,
     attachmentUploadsCapabilityKnown,
     supportsAttachmentUploads,
@@ -744,8 +728,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadModelSelection,
     reportedModelSelection,
     activeProjectId,
-    activePromptCache,
-    activeContextTokens,
     projectName,
     compactThreadUnavailable,
     compactDisabled,
@@ -755,8 +737,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     getShortcutContext,
     terminalOpen,
     gitCwd,
-    onStartGentleThread,
-    readGentleThreadTrail,
     pullRequestProjectId,
     pullRequestRepository,
     threadPullRequests,
@@ -1165,7 +1145,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsAttachmentUploads,
   ]);
 
-  const scopedProviderStatuses = workspaceProviderStatuses(providerStatuses, gitCwd, m);
   const {
     providerInstanceEntries,
     selectedProviderEntry,
@@ -1178,7 +1157,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     composerProviderState,
   } = useComposerProviderModel({
-    providerStatuses: scopedProviderStatuses,
+    providerStatuses,
     settings,
     activeProjectId,
     threadRef: composerDraftTarget,
@@ -1262,18 +1241,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         (multipleModelSelections === null ? providerSendBlockReason : null)));
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
+  const selectedProviderSkills = selectedProviderStatus
+    ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd)
+    : NO_PROVIDER_SKILLS;
+  const selectedProviderSlashCommands = selectedProviderStatus
+    ? resolveProviderSlashCommandsForCwd(selectedProviderStatus, gitCwd)
+    : NO_PROVIDER_SLASH_COMMANDS;
   const { refresh: refreshWorkspaceSnapshotOnTyping, scanning: workspaceSkillsScanning } =
     useProviderWorkspaceSnapshotRefresh({
       environmentId,
       gitCwd,
       instanceId: selectedProviderEntry?.instanceId,
     });
-  useWorkspacePiModels({
-    environmentId,
-    providers: providerStatuses,
-    cwd: gitCwd,
-    selectedInstanceId: selectedProviderEntry?.instanceId,
-  });
 
   const selectedPromptEffort = composerProviderState.promptEffort;
   const selectedModelOptionsForDispatch = composerProviderState.modelOptionsForDispatch;
@@ -1282,20 +1261,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     selectedModelOptionsForDispatch,
   );
-  // Gentle AI off hides its resources.
-  const selectedGentleEnabled = gentleAiEnabled(selectedModelSelection.options);
-  const selectedProviderSkills = selectedProviderStatus
-    ? resourcesForGentle(
-        resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd),
-        selectedGentleEnabled,
-      )
-    : NO_PROVIDER_SKILLS;
-  const selectedProviderSlashCommands = selectedProviderStatus
-    ? resourcesForGentle(
-        resolveProviderSlashCommandsForCwd(selectedProviderStatus, gitCwd),
-        selectedGentleEnabled,
-      )
-    : NO_PROVIDER_SLASH_COMMANDS;
   const selectedModelForPicker = selectedModel;
   const modelOptionsByInstance = new Map<ProviderInstanceId, ReadonlyArray<AppModelOption>>();
   for (const entry of providerInstanceEntries) {
@@ -1454,14 +1419,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerEnvironmentContexts.length,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const slashCommandAtPromptStart =
-    composerTrigger?.kind === "slash-command" &&
-    isTriggerAtPromptStart(
-      activePendingProgress ? activePendingProgress.customAnswer : prompt,
-      composerTrigger,
-    );
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
+    prompt.slice(0, composerTrigger.rangeStart).trim() === "" &&
     !compactThreadUnavailable &&
     prompt.slice(composerTrigger.rangeEnd).trim() === "" &&
     composerImages.length + composerFiles.length === 0 &&
@@ -1487,7 +1447,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
-    slashCommandAtPromptStart,
     selectedProvider,
     selectedProviderSkills,
     selectedProviderSlashCommands,
@@ -1724,9 +1683,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const copyComposerSnapshotStable = useStableCallback(copyComposerSnapshot);
   const saveComposerImageEdit = async (imageId: string, file: File) => {
     if (questionAttachmentTarget && activePendingIsResponding) return null;
-    const prepared = await prepareImageForAttachment(file, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES, {
-      resize: readResizeImageAttachments(),
-    }).catch(() => null);
+    const prepared = await prepareImageForAttachment(
+      file,
+      PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+    ).catch(() => null);
     if (!prepared?.ok) return null;
     await readComposerImageBytes(prepared.file);
     // The edited bytes replace the old ones under the same id, so its finished upload is stale.
@@ -2292,7 +2252,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     label: activeThread?.title ?? null,
     presented: !hiddenThread,
     readsActivity: false,
-    offerSetup: false,
     inlineSetup: true,
     persistentDraft: questionAttachmentTarget
       ? questionVoicePersistentDraft
@@ -2804,11 +2763,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
       return false;
     }
-    // The prop, not a fresh grant read: a sleeping Boat machine has no grant until the send wakes it.
     if (
       (activePendingProgress?.isLastQuestion && otherQuestionVoiceActive) ||
       submissionBlocked ||
-      !canOperateThread
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
     ) {
       event?.preventDefault();
       return false;
@@ -4583,36 +4541,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </ComposerBanner.Attachment>
           ) : null}
         </ComposerBanner.Column>
-        <div className="ml-auto flex min-w-0 items-end gap-1">
-          <ComposerStashBadge
-            count={stashQueue.length}
-            menuOpen={isStashMenuOpen}
-            pulseKey={stashPulseKey}
-            onToggleMenu={toggleStashMenuStable}
-          />
-          <GentleComposerSlot
-            resetKey={`${routeKind}:${activeThreadId ?? draftId ?? "new"}:${activeThread?.latestRun?.runId ?? ""}:${activeThread?.latestRun?.completedAt ?? ""}:${selectedInstanceId}:${gitCwd}`}
-            gentleAi={selectedProviderStatus?.gentleAi === true}
-            cwd={gitCwd}
-            draftTarget={composerDraftTarget}
-            isDraft={isLocalDraftThread}
-            multipleModels={multipleModelSelections !== null}
-            environmentId={environmentId}
-            pi={selectedProvider === "pi"}
-            modelSelection={selectedModelSelection}
-            models={selectedProviderModels}
-            modelLocked={providerCatalogPending || isSendBusy}
-            readThreadTrail={readGentleThreadTrail}
-            onStartThread={onStartGentleThread}
-            onWritePrompt={(request) => {
-              // Added after whatever is already written, never in place of it.
-              editPromptFromTraits((prompt) => {
-                const current = prompt.trimEnd();
-                return current === "" ? request : `${current}\n\n${request}`;
-              });
-            }}
-          />
-        </div>
+        <ComposerStashBadge
+          count={stashQueue.length}
+          menuOpen={isStashMenuOpen}
+          pulseKey={stashPulseKey}
+          onToggleMenu={toggleStashMenuStable}
+        />
       </ComposerBanner.Dock>
       {showComposerAttachAction ? (
         <ComposerAttachInput
@@ -4989,8 +4923,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     key={`${environmentId}:${activeThreadId ?? "new"}`}
                     compact={isComposerPrimaryActionsCompact}
                     canOperateThread={canOperateThread}
-                    promptCache={activePromptCache}
-                    contextTokens={activeContextTokens}
                     pendingAction={pendingPrimaryAction}
                     isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
                     canInterrupt={canInterrupt}

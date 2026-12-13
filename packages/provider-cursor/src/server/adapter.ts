@@ -14,7 +14,6 @@ import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
-  gentleAiEnabled,
   isOrchestrationV2WorkActive,
   defaultInstanceIdForDriver,
   type ChatAttachment,
@@ -365,14 +364,9 @@ export function makeCursorAgentOptions(input: {
         ? {}
         : { dirs: [...input.runtimePolicy.workspace.extraRoots] }),
       autoReview: policy.autoReview,
-      // gentle-ai installs its Cursor rules, skills, and MCP servers in the user and plugin layers;
-      // the SDK loads layers whole, so a thread with Gentle AI off skips both.
-      settingSources: CURSOR_AGENT_SETTING_SOURCES.filter(
-        (source) =>
-          (source !== "project" || cursorLoadsProjectConfig(input.runtimePolicy, input.platform)) &&
-          (gentleAiEnabled(input.modelSelection.options) ||
-            (source !== "user" && source !== "plugins")),
-      ),
+      settingSources: cursorLoadsProjectConfig(input.runtimePolicy, input.platform)
+        ? [...CURSOR_AGENT_SETTING_SOURCES]
+        : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
       sandboxOptions: {
         enabled: policy.sandboxEnabled,
       },

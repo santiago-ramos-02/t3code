@@ -41,7 +41,6 @@ import {
   NodeId,
   type OrchestrationV2AppThread,
   type OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2ProviderGoal,
   OrchestrationV2ProviderThread,
   ProjectId,
   ProviderInstanceId,
@@ -94,7 +93,6 @@ import { PreviewControlsToolkit } from "../../mcp/toolkits/previewControls/tools
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
-import { BoatToolkit } from "../../mcp/toolkits/boat/tools.ts";
 import { ThemeToolkit } from "../../mcp/toolkits/theme/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import { WorktreeToolkit } from "../../mcp/toolkits/worktree/tools.ts";
@@ -482,45 +480,6 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
   });
 });
 
-describe("ClaudeAdapterV2 session launch", () => {
-  it("loads a Gentle AI off launch beside T3 Code's own MCP server", () => {
-    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
-      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
-      nativeThreadId: "gentle-off-thread",
-      resume: false,
-      cwd: "/workspace",
-      mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1:1/mcp" } },
-      launch: {
-        settingSources: ["project", "local"],
-        appendSystemPrompt: "# User instructions\n\nPrefer small diffs.",
-        strictMcpConfig: true,
-        mcpServers: { own: { command: "own-mcp" } },
-      },
-    });
-    assert.deepEqual(options.settingSources, ["project", "local"]);
-    assert.isTrue(options.strictMcpConfig);
-    assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["own", "t3-code"]);
-    const append = options.systemPrompt;
-    assert.isTrue(
-      typeof append === "object" &&
-        append !== null &&
-        "append" in append &&
-        String(append.append).endsWith("# User instructions\n\nPrefer small diffs."),
-    );
-  });
-
-  it("keeps every settings source without a launch", () => {
-    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
-      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
-      nativeThreadId: "plain-thread",
-      resume: false,
-      cwd: "/workspace",
-    });
-    assert.isUndefined(options.settingSources);
-    assert.isUndefined(options.strictMcpConfig);
-  });
-});
-
 describe("ClaudeAdapterV2 MCP query overrides", () => {
   const T3_MCP_SERVERS = {
     "t3-code": {
@@ -699,7 +658,6 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       ...Object.values(WorktreeToolkit.tools),
       ...Object.values(ProjectToolkit.tools),
       ...Object.values(EnvironmentToolkit.tools),
-      ...Object.values(BoatToolkit.tools),
       ...Object.values(ThemeToolkit.tools),
       ...Object.values(PreviewControlsToolkit.tools),
       ...Object.values(HtmlToolkit.tools),
@@ -1090,7 +1048,6 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
               };
             }),
           forkSession: () => Effect.die("unused"),
-          clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
           assertComplete: Effect.void,
@@ -1212,7 +1169,6 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
             };
           }),
         forkSession: () => Effect.die("unused"),
-        clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
         subagentLaunchToolUseId: () => Effect.succeed(null),
         subagentModel: () => Effect.succeed(null),
         assertComplete: Effect.void,
@@ -1390,7 +1346,6 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
               Effect.ensuring(Effect.sync(() => log.push("exit"))),
             ),
           update: () => Effect.die("unused"),
-          updateIfIdle: () => Effect.die("unused"),
         }),
         queryRunner: {
           allocateSessionId: Effect.succeed("native-thread-claude-gate"),
@@ -1419,7 +1374,6 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
               } satisfies ClaudeAdapterV2.ClaudeAgentSdkQuerySession;
             }),
           forkSession: () => Effect.die("unused"),
-          clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
           assertComplete: Effect.void,
@@ -1528,7 +1482,6 @@ describe("ClaudeAdapterV2 user tools", () => {
                 };
               }),
             forkSession: () => Effect.die("unused"),
-            clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
             subagentLaunchToolUseId: () => Effect.succeed(null),
             subagentModel: () => Effect.succeed(null),
             assertComplete: Effect.void,
@@ -1682,7 +1635,6 @@ const captureSdkExecutablePaths = Effect.fn("captureSdkExecutablePaths")(functio
           };
         }),
       forkSession: () => Effect.die("unused"),
-      clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
       subagentLaunchToolUseId: () => Effect.succeed(null),
       subagentModel: () => Effect.succeed(null),
       assertComplete: Effect.void,
@@ -1776,7 +1728,6 @@ describe("ClaudeAdapterV2 resumeThread", () => {
             allocateSessionId: Effect.succeed("native-thread-empty"),
             open: () => Effect.die("unused"),
             forkSession: () => Effect.die("unused"),
-            clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
             subagentLaunchToolUseId: () => Effect.succeed(null),
             subagentModel: () => Effect.succeed(null),
             assertComplete: Effect.void,
@@ -1879,7 +1830,6 @@ describe("ClaudeAdapterV2 resume compaction", () => {
               };
             }),
           forkSession: () => Effect.die("unused"),
-          clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
           assertComplete: Effect.void,
@@ -2237,7 +2187,6 @@ describe("ClaudeAdapterV2 attachments", () => {
                 };
               }),
             forkSession: () => Effect.die("unused forkSession"),
-            clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
             subagentLaunchToolUseId: () => Effect.succeed(null),
             subagentModel: () => Effect.succeed(null),
             assertComplete: Effect.void,
@@ -2785,7 +2734,6 @@ describe("ClaudeAdapterV2 native fork", () => {
               forkCalls.push(input);
               return yield* realRunner.forkSession(input);
             }),
-          clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
           assertComplete: Effect.void,
@@ -3204,7 +3152,6 @@ describe("ClaudeAdapterV2 background compaction", () => {
           idAllocator,
           queryRunner: {
             allocateSessionId: Effect.succeed(sourceSessionId),
-            clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
             open: (input) =>
               Effect.gen(function* () {
                 openedQueries.push(input);
@@ -3710,7 +3657,6 @@ describe("ClaudeAdapterV2 native session identity", () => {
                 };
               }),
             forkSession: () => Effect.die("unused forkSession"),
-            clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
             subagentLaunchToolUseId: () => Effect.succeed(null),
             subagentModel: () => Effect.succeed(null),
             assertComplete: Effect.void,
@@ -4049,7 +3995,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly modelCatalog?: Effect.Effect<ClaudeModelCatalog>;
     readonly freshQueueOnReopen?: boolean;
     readonly forkSession?: ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerShape["forkSession"];
-    readonly clearSessionGoal?: ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerShape["clearSessionGoal"];
     readonly allocateSessionId?: Effect.Effect<string>;
     readonly offer?: (message: SDKUserMessage) => Effect.Effect<void>;
     readonly promptSuggestions?: boolean;
@@ -4236,8 +4181,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               };
             }),
           forkSession: options?.forkSession ?? (() => Effect.die("unused forkSession")),
-          clearSessionGoal:
-            options?.clearSessionGoal ?? (() => Effect.die("unused clearSessionGoal")),
           subagentLaunchToolUseId: () => Effect.succeed(options?.subagentLaunchToolUseId ?? null),
           subagentModel: () => Effect.succeed(options?.subagentModel ?? null),
           assertComplete: Effect.void,
@@ -5221,104 +5164,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             "local",
           ]);
         }).pipe(Effect.provide(layerAdapterTest)),
-    );
-
-    it.effect(
-      "defaults Claude in Chrome on only with the extension, browser access, and no opt-out",
-      () =>
-        Effect.gen(function* () {
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-chrome-" });
-          const cwd = path.join(home, "project");
-          // Claude Code ignores a project's attempt to turn Chrome on, so T3 must not read it.
-          yield* fileSystem.makeDirectory(path.join(cwd, ".claude"), { recursive: true });
-          yield* fileSystem.writeFileString(
-            path.join(cwd, ".claude/settings.json"),
-            '{"env":{"CLAUDE_CODE_ENABLE_CFC":"1"}}',
-          );
-          const sharedEnvironment = { PATH: "/usr/bin" };
-          const opened = (options?: {
-            readonly environment?: NodeJS.ProcessEnv;
-            readonly launchArgs?: string;
-            readonly browserAccess?: boolean;
-          }) =>
-            Effect.gen(function* () {
-              const harness = yield* makeWakeHarnessWithOptions({
-                environment: options?.environment ?? sharedEnvironment,
-                settings: { ...DEFAULT_CLAUDE_SETTINGS, launchArgs: options?.launchArgs ?? "" },
-              }).pipe(
-                Effect.provideService(HostProcess.HomeDirectory, home),
-                Effect.provideService(HostProcess.Platform, "linux"),
-                Effect.provideService(HostProcess.Environment, {}),
-              );
-              const browserAccess = options?.browserAccess ?? true;
-              yield* (yield* McpProviderSessions.McpProviderSessions).set({
-                environmentId: EnvironmentId.make("environment-claude-chrome"),
-                threadId: harness.threadId,
-                providerSessionId: "mcp-session-claude-chrome",
-                providerInstanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
-                endpoint: "http://127.0.0.1:43123/mcp",
-                authorizationHeader: "Bearer secret-claude-token",
-                browserToolsAvailable: browserAccess,
-                capabilities: new Set(
-                  browserAccess ? ["orchestration", "preview"] : ["orchestration"],
-                ),
-              });
-              yield* harness.runtime.startTurn(
-                makeClaudeTestTurnInput({
-                  threadId: harness.threadId,
-                  providerThread: harness.providerThread,
-                  now: yield* DateTime.now,
-                  attemptId: RunAttemptId.make("attempt-chrome"),
-                  text: "Open my dashboard.",
-                  attachments: [],
-                  runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-                    runtimeMode: "full-access",
-                    interactionMode: "default",
-                    cwd,
-                  }),
-                }),
-              );
-              const options_ = harness.getOpenedOptions();
-              assert.notProperty(options_?.extraArgs ?? {}, "chrome");
-              return { env: options_?.env, extraArgs: options_?.extraArgs ?? {} };
-            }).pipe(Effect.scoped);
-
-          assert.isUndefined((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC);
-          yield* fileSystem.makeDirectory(
-            path.join(
-              home,
-              ".config/google-chrome/Profile 1/Extensions/fcoeoabgfenejglbffodgkkbkcdhcgfn",
-            ),
-            { recursive: true },
-          );
-          assert.deepStrictEqual((yield* opened()).env, {
-            PATH: "/usr/bin",
-            CLAUDE_CODE_ENABLE_CFC: "1",
-          });
-          assert.deepStrictEqual(sharedEnvironment, { PATH: "/usr/bin" });
-          assert.isUndefined((yield* opened({ browserAccess: false })).env?.CLAUDE_CODE_ENABLE_CFC);
-          const optedOut = yield* opened({ launchArgs: "--no-chrome" });
-          assert.isUndefined(optedOut.env?.CLAUDE_CODE_ENABLE_CFC);
-          assert.isNull(optedOut.extraArgs["no-chrome"]);
-          assert.strictEqual(
-            (yield* opened({ environment: { CLAUDE_CODE_ENABLE_CFC: "0" } })).env
-              ?.CLAUDE_CODE_ENABLE_CFC,
-            "0",
-          );
-          yield* fileSystem.writeFileString(
-            path.join(home, ".claude.json"),
-            '{"claudeInChromeDefaultEnabled":false}',
-          );
-          assert.isUndefined((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC);
-        }).pipe(
-          Effect.provide(
-            Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
-              Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-            ),
-          ),
-        ),
     );
 
     // regression: #21806 only a missing custom settings file is benign; bad policy fails
@@ -6594,7 +6439,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("reports a configured MCP server in Settings and skips claude.ai connectors", () =>
+  it.effect("asks to sign in to a configured MCP server, but not to a claude.ai connector", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarnessWithOptions({
         mcp: {
@@ -6643,16 +6488,11 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ? [event.turnItem.mcpSignIn.server]
           : [],
       );
-      assert.deepEqual(signIns, []);
-      const failures = yield* (yield* McpProviderSessions.McpProviderSessions).startupFailures;
-      assert.deepEqual(
-        failures.map(({ name, signIn }) => [name, signIn !== undefined]),
-        [["linear", true]],
-      );
+      assert.deepEqual(signIns, ["linear"]);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("distinguishes a gateway sign-in from other MCP startup failures", () =>
+  it.effect("asks to sign in to a server T3 relays when it failed for want of T3's sign-in", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarnessWithOptions({
         mcp: {
@@ -6709,25 +6549,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ? [event.turnItem.mcpSignIn.server]
           : [],
       );
-      assert.deepEqual(signIns, []);
-      const failures = yield* (yield* McpProviderSessions.McpProviderSessions).startupFailures;
-      assert.deepEqual(
-        failures.map(({ name, signIn }) => [name, signIn !== undefined]),
-        [
-          ["logs", true],
-          ["other", false],
-        ],
-      );
+      assert.deepEqual(signIns, ["logs"]);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect(
-    "keeps only current MCP startup failures after an idle release reopens a Claude session",
+    "asks to sign in to an MCP server once per lost sign-in, even after an idle release reopens Claude",
     () =>
       Effect.gen(function* () {
         let linearStatus: "needs-auth" | "connected" = "needs-auth";
-        const failuresAfterTurn: Array<number> = [];
-        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        const noticesAfterTurn: Array<number> = [];
         const harness = yield* makeWakeHarnessWithOptions({
           freshQueueOnReopen: true,
           mcp: {
@@ -6766,7 +6597,14 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             makeResultFrame({ uuid: `mcp-sign-in-once-result-${ordinal}`, result: "Planned" }),
           );
           yield* Queue.take(harness.terminalReceipts);
-          failuresAfterTurn.push((yield* sessions.startupFailures).length);
+          noticesAfterTurn.push(
+            harness.events.filter(
+              (event) =>
+                event.type === "turn_item.updated" &&
+                event.turnItem.type === "system_notice" &&
+                event.turnItem.mcpSignIn !== undefined,
+            ).length,
+          );
         });
 
         yield* runTurn(harness.runtime, harness.providerThread, 1);
@@ -6803,7 +6641,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         linearStatus = "needs-auth";
         yield* runTurn(reopened, resumed, 4);
 
-        assert.deepEqual(failuresAfterTurn, [1, 1, 0, 1]);
+        assert.deepEqual(noticesAfterTurn, [1, 1, 1, 2]);
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -13504,7 +13342,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             };
           }),
         forkSession: () => Effect.die("unused forkSession"),
-        clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
         subagentLaunchToolUseId: () => Effect.succeed(null),
         subagentModel: () => Effect.succeed(null),
         assertComplete: Effect.void,
@@ -13704,7 +13541,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             };
           }),
         forkSession: () => Effect.die("unused forkSession"),
-        clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
         subagentLaunchToolUseId: () => Effect.succeed(null),
         subagentModel: () => Effect.succeed(null),
         assertComplete: Effect.void,
@@ -15517,7 +15353,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               };
             }),
           forkSession: () => Effect.die("unused forkSession"),
-          clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
           assertComplete: Effect.void,
@@ -17048,121 +16883,118 @@ describe("ClaudeAdapterV2 background wake turns", () => {
   );
 
   // Frame order captured from Claude Code 2.1.332: the fork's work arrives only after task_notification.
-  // A reply that repeats the skill's name is still the report.
-  it.effect.each(["FORK-REPORT greetings", "/fork-probe"])(
-    "shows a forked skill's commands and reply %s in its subagent thread",
-    (reply) =>
-      Effect.gen(function* () {
-        const harness = yield* makeWakeHarness;
-        yield* harness.runtime.startTurn(
-          makeClaudeTestTurnInput({
-            threadId: harness.threadId,
-            providerThread: harness.providerThread,
-            now: yield* DateTime.now,
-            attemptId: RunAttemptId.make("attempt-forked-skill-activity"),
-            text: "/fork-probe go",
-            attachments: [],
-          }),
-        );
-        const forkParent = "forked-command-fork-probe";
-        for (const frame of [
-          claudeSdkFrame({
-            type: "system",
-            subtype: "task_started",
-            task_id: "task-forked-activity",
-            description: "/fork-probe",
-            prompt: "go",
-            subagent_type: "general-purpose",
-            task_type: "local_agent",
-            skip_transcript: true,
-            ambient: true,
-            uuid: "00000000-0000-4000-8000-000000000a01",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          claudeSdkFrame({
-            type: "system",
-            subtype: "task_notification",
-            task_id: "task-forked-activity",
-            status: "completed",
-            summary: "/fork-probe",
-            output_file: "",
-            uuid: "00000000-0000-4000-8000-000000000a02",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          claudeSdkFrame({
-            type: "user",
-            parent_tool_use_id: forkParent,
-            message: { role: "user", content: [{ type: "text", text: "go" }] },
-            uuid: "00000000-0000-4000-8000-000000000a03",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          claudeSdkFrame({
-            type: "assistant",
-            parent_tool_use_id: forkParent,
-            message: {
-              model: "claude-haiku-5-5",
-              id: "msg_fork_bash",
-              type: "message",
-              role: "assistant",
-              content: [
-                {
-                  type: "tool_use",
-                  id: "toolu-fork-bash",
-                  name: "Bash",
-                  input: { command: "cat hello.txt", description: "Read hello.txt" },
-                },
-              ],
-            },
-            uuid: "00000000-0000-4000-8000-000000000a04",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          claudeSdkFrame({
-            type: "user",
-            parent_tool_use_id: forkParent,
-            message: {
-              role: "user",
-              content: [
-                { type: "tool_result", tool_use_id: "toolu-fork-bash", content: "greetings" },
-              ],
-            },
-            uuid: "00000000-0000-4000-8000-000000000a05",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          claudeSdkFrame({
-            type: "assistant",
-            parent_tool_use_id: forkParent,
-            message: {
-              model: "claude-haiku-5-5",
-              id: "msg_fork_reply",
-              type: "message",
-              role: "assistant",
-              content: [{ type: "text", text: reply }],
-            },
-            uuid: "00000000-0000-4000-8000-000000000a06",
-            session_id: WAKE_NATIVE_SESSION,
-          }),
-          makeResultFrame({
-            uuid: "00000000-0000-4000-8000-000000000a07",
-            result: reply,
-          }),
-        ]) {
-          yield* Queue.offer(harness.sdkMessages, frame);
-        }
-        yield* Queue.take(harness.terminalReceipts);
+  it.effect("shows a forked skill's commands and reply in its subagent thread", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarness;
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-forked-skill-activity"),
+          text: "/fork-probe go",
+          attachments: [],
+        }),
+      );
+      const forkParent = "forked-command-fork-probe";
+      for (const frame of [
+        claudeSdkFrame({
+          type: "system",
+          subtype: "task_started",
+          task_id: "task-forked-activity",
+          description: "/fork-probe",
+          prompt: "go",
+          subagent_type: "general-purpose",
+          task_type: "local_agent",
+          skip_transcript: true,
+          ambient: true,
+          uuid: "00000000-0000-4000-8000-000000000a01",
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+        claudeSdkFrame({
+          type: "system",
+          subtype: "task_notification",
+          task_id: "task-forked-activity",
+          status: "completed",
+          summary: "/fork-probe",
+          output_file: "",
+          uuid: "00000000-0000-4000-8000-000000000a02",
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+        claudeSdkFrame({
+          type: "user",
+          parent_tool_use_id: forkParent,
+          message: { role: "user", content: [{ type: "text", text: "go" }] },
+          uuid: "00000000-0000-4000-8000-000000000a03",
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+        claudeSdkFrame({
+          type: "assistant",
+          parent_tool_use_id: forkParent,
+          message: {
+            model: "claude-haiku-5-5",
+            id: "msg_fork_bash",
+            type: "message",
+            role: "assistant",
+            content: [
+              {
+                type: "tool_use",
+                id: "toolu-fork-bash",
+                name: "Bash",
+                input: { command: "cat hello.txt", description: "Read hello.txt" },
+              },
+            ],
+          },
+          uuid: "00000000-0000-4000-8000-000000000a04",
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+        claudeSdkFrame({
+          type: "user",
+          parent_tool_use_id: forkParent,
+          message: {
+            role: "user",
+            content: [
+              { type: "tool_result", tool_use_id: "toolu-fork-bash", content: "greetings" },
+            ],
+          },
+          uuid: "00000000-0000-4000-8000-000000000a05",
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+        claudeSdkFrame({
+          type: "assistant",
+          parent_tool_use_id: forkParent,
+          message: {
+            model: "claude-haiku-5-5",
+            id: "msg_fork_reply",
+            type: "message",
+            role: "assistant",
+            content: [{ type: "text", text: "FORK-REPORT greetings" }],
+          },
+          uuid: "00000000-0000-4000-8000-000000000a06",
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+        makeResultFrame({
+          uuid: "00000000-0000-4000-8000-000000000a07",
+          result: "FORK-REPORT greetings",
+        }),
+      ]) {
+        yield* Queue.offer(harness.sdkMessages, frame);
+      }
+      yield* Queue.take(harness.terminalReceipts);
 
-        const routing = subagentRouting(harness.events, ["toolu-fork-bash"]);
-        assert.isDefined(routing.childThreadId);
-        assert.deepEqual(
-          [...(routing.toolThreadIds.get("toolu-fork-bash") ?? [])],
-          [routing.childThreadId],
-          "the fork's Bash call never reached its subagent thread",
-        );
-        assert.include(routing.assistantTexts(routing.childThreadId), reply);
-        const subagent = harness.events
-          .filter((event) => event.type === "subagent.updated")
-          .at(-1)?.subagent;
-        assert.equal(subagent?.result, reply);
-      }).pipe(Effect.provide(layerAdapterTest)),
+      const routing = subagentRouting(harness.events, ["toolu-fork-bash"]);
+      assert.isDefined(routing.childThreadId);
+      assert.deepEqual(
+        [...(routing.toolThreadIds.get("toolu-fork-bash") ?? [])],
+        [routing.childThreadId],
+        "the fork's Bash call never reached its subagent thread",
+      );
+      assert.include(routing.assistantTexts(routing.childThreadId), "FORK-REPORT greetings");
+      const subagent = harness.events
+        .filter((event) => event.type === "subagent.updated")
+        .at(-1)?.subagent;
+      assert.notEqual(subagent?.result, "/fork-probe", "the skill's name became its result");
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect.each([
@@ -17342,11 +17174,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       expected: "First line.\nSecond line.",
     },
     {
-      label: "keeps a direct subagent result that matches the task title",
-      content: [{ type: "text", text: "Delegated task" }],
-      expected: "Delegated task",
-    },
-    {
       label: "unwraps Claude Code's hand-back frame and trailer from a subagent result",
       content: [
         {
@@ -17431,118 +17258,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
       yield* harness.awaitTerminal(1);
     }).pipe(Effect.provide(layerAdapterTest)),
-  );
-
-  it.effect("takes a forked skill's result from its Skill call, not the notification", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        for (const [id, notificationFirst, outcome, background] of [
-          ["a", true, "completed", false],
-          ["b", false, "completed", false],
-          ["c", true, "stopped", false],
-          // A background fork's Skill result only acknowledges the launch.
-          ["d", false, "completed", true],
-        ] as const) {
-          const harness = yield* makeWakeHarness;
-          const subagents = () =>
-            harness.events.flatMap((event) =>
-              event.type === "subagent.updated" ? [event.subagent] : [],
-            );
-          const subagentResults = () => subagents().map((subagent) => subagent.result);
-          yield* harness.runtime.startTurn(
-            makeClaudeTestTurnInput({
-              threadId: harness.threadId,
-              providerThread: harness.providerThread,
-              now: yield* DateTime.now,
-              attemptId: RunAttemptId.make(`attempt-claude-forked-skill-${id}`),
-              text: "/code-review",
-              attachments: [],
-            }),
-          );
-          yield* harness.offerAndWait(
-            claudeSdkFrame({
-              type: "assistant",
-              uuid: `00000000-0000-4000-8000-0000000009${id}1`,
-              session_id: WAKE_NATIVE_SESSION,
-              parent_tool_use_id: null,
-              message: {
-                id: `forked-skill-message-${id}`,
-                type: "message",
-                role: "assistant",
-                model: "claude-sonnet-4-6",
-                content: [
-                  {
-                    type: "tool_use",
-                    id: `toolu-skill-${id}`,
-                    name: "Skill",
-                    input: { skill: "code-review" },
-                  },
-                ],
-              },
-            }),
-          );
-          yield* harness.offerAndWait(
-            claudeSdkFrame({
-              ...makeSubagentTaskStartedFrame({
-                taskId: `agent-forked-skill-${id}`,
-                toolUseId: `toolu-skill-${id}`,
-                uuid: `00000000-0000-4000-8000-0000000009${id}2`,
-              }),
-              description: "/code-review",
-              is_backgrounded: false,
-            }),
-          );
-          const notification = claudeSdkFrame({
-            ...makeSubagentNotificationFrame({
-              taskId: `agent-forked-skill-${id}`,
-              toolUseId: `toolu-skill-${id}`,
-              summary: "/code-review",
-              uuid: `00000000-0000-4000-8000-0000000009${id}3`,
-            }),
-            status: outcome,
-          });
-          const skillResult = claudeSdkFrame({
-            type: "user",
-            message: {
-              role: "user",
-              content: [
-                {
-                  type: "tool_result",
-                  tool_use_id: `toolu-skill-${id}`,
-                  content:
-                    'Skill "code-review" completed (forked execution).\n\nResult:\nNo findings.',
-                },
-              ],
-            },
-            tool_use_result: {
-              success: true,
-              commandName: "code-review",
-              status: "forked",
-              agentId: `agent-forked-skill-${id}`,
-              ...(background
-                ? { background, result: "Running in the background as @code-review" }
-                : { result: "No findings." }),
-            },
-            parent_tool_use_id: null,
-            uuid: `00000000-0000-4000-8000-0000000009${id}4`,
-            session_id: WAKE_NATIVE_SESSION,
-          });
-          for (const frame of notificationFirst
-            ? [notification, skillResult]
-            : [skillResult, notification]) {
-            yield* harness.offerAndWait(frame);
-          }
-          yield* harness.until(() => subagents().length === (background ? 2 : 3));
-          if (background) {
-            assert.notInclude(subagentResults(), "Running in the background as @code-review");
-          } else {
-            assert.equal(subagentResults().at(-1), "No findings.");
-          }
-          assert.notInclude(subagentResults(), "/code-review");
-          assert.equal(subagents().at(-1)?.status, outcome === "stopped" ? "cancelled" : outcome);
-        }
-      }).pipe(Effect.provide(layerAdapterTest)),
-    ),
   );
 
   it.effect("releases the idle pin when a post-settle subagent stops without completing", () =>
@@ -17685,7 +17400,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               };
             }),
           forkSession: () => Effect.die("unused forkSession"),
-          clearSessionGoal: () => Effect.die("unused clearSessionGoal"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
           assertComplete: Effect.void,
@@ -19232,122 +18946,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           },
           { objective: condition, status: "complete", checks: 1 },
         ]);
-      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
-    );
-
-    // A native fork copies the source transcript, which still carries the source's /goal Stop hook.
-    it.effect("clears an active goal a fork inherits, and only an active one", () =>
-      Effect.gen(function* () {
-        const forkedSessionId = "forked-goal-session";
-        const clearCalls: Array<ClaudeAdapterV2.ClaudeAgentSdkSessionGoalClearInput> = [];
-        const harness = yield* makeWakeHarnessWithOptions({
-          forkSession: () =>
-            Effect.succeed({ sessionId: forkedSessionId, headMessageId: "fork-head" }),
-          clearSessionGoal: (input) =>
-            Effect.sync(() => {
-              clearCalls.push(input);
-              return "cleared-head";
-            }),
-        });
-        const targetThreadId = ThreadId.make("thread-claude-goal-fork");
-        const forkWith = (goal: OrchestrationV2ProviderGoal | undefined) =>
-          harness.runtime.forkThread({
-            sourceProviderThread: {
-              ...harness.providerThread,
-              ...(goal === undefined ? {} : { goal }),
-            },
-            targetThreadId,
-          });
-
-        yield* forkWith(undefined);
-        yield* forkWith({ objective: "all tests pass", status: "complete", checks: 1 });
-        assert.deepEqual(clearCalls, []);
-
-        const forked = yield* forkWith({
-          objective: "all tests pass",
-          status: "active",
-          checks: 2,
-        });
-        assert.deepEqual(
-          clearCalls.map(({ sessionId, threadId }) => ({ sessionId, threadId })),
-          [{ sessionId: forkedSessionId, threadId: targetThreadId }],
-        );
-        assert.isUndefined(forked.goal);
-        assert.equal(forked.nativeMetadata?.forkHeadMessageId, "cleared-head");
-      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
-    );
-
-    it.effect("trusts the goal the live session tracked over a stale stored one", () =>
-      Effect.gen(function* () {
-        const clearCalls: Array<string> = [];
-        const harness = yield* makeWakeHarnessWithOptions({
-          close: (sdkMessages) => Queue.shutdown(sdkMessages),
-          forkSession: () => Effect.succeed({ sessionId: "forked-live-goal-session" }),
-          clearSessionGoal: (input) =>
-            Effect.sync(() => {
-              clearCalls.push(input.sessionId);
-              return undefined;
-            }),
-        });
-        const condition = "all tests pass";
-        yield* harness.runtime.startTurn(
-          makeClaudeTestTurnInput({
-            threadId: harness.threadId,
-            providerThread: harness.providerThread,
-            now: yield* DateTime.now,
-            attemptId: RunAttemptId.make("goal-fork-attempt"),
-            text: `/goal ${condition}`,
-            attachments: [],
-          }),
-        );
-        for (const frame of [
-          syntheticFrame("goal-fork-set", `Goal set: ${condition}`),
-          makeAssistantTextFrame({ uuid: "goal-fork-work-1", text: "Fixing the first test." }),
-          stopHookFeedback("goal-fork-check", condition, "One test still fails."),
-          makeAssistantTextFrame({ uuid: "goal-fork-work-2", text: "All tests pass now." }),
-          makeResultFrame({ uuid: "goal-fork-result", result: "All tests pass now." }),
-        ]) {
-          yield* Queue.offer(harness.sdkMessages, frame);
-        }
-        assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "completed");
-        assert.equal(goalStatuses(harness.events).at(-1)?.status, "complete");
-
-        yield* harness.runtime.forkThread({
-          sourceProviderThread: {
-            ...harness.providerThread,
-            goal: { objective: condition, status: "active", checks: 0 },
-          },
-          targetThreadId: ThreadId.make("thread-claude-live-goal-fork"),
-        });
-        assert.deepEqual(clearCalls, []);
-      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
-    );
-
-    it.effect("still forks when clearing the inherited goal fails", () =>
-      Effect.gen(function* () {
-        const harness = yield* makeWakeHarnessWithOptions({
-          forkSession: () =>
-            Effect.succeed({
-              sessionId: "forked-failed-clear-session",
-              headMessageId: "fork-head",
-            }),
-          clearSessionGoal: () =>
-            Effect.fail(
-              new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
-                cause: "No conversation found",
-                method: "clearSessionGoal",
-              }),
-            ),
-        });
-        const forked = yield* harness.runtime.forkThread({
-          sourceProviderThread: {
-            ...harness.providerThread,
-            goal: { objective: "all tests pass", status: "active", checks: 0 },
-          },
-          targetThreadId: ThreadId.make("thread-claude-failed-clear-fork"),
-        });
-        assert.equal(forked.nativeThreadRef?.nativeId, "forked-failed-clear-session");
-        assert.equal(forked.nativeMetadata?.forkHeadMessageId, "fork-head");
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
     );
 

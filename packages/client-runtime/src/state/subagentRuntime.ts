@@ -43,10 +43,6 @@ export interface SubagentActivityEntry {
 export interface SubagentWorkflowPhase {
   readonly index: number;
   readonly title: string;
-  /** Each stretch the coordinator itself worked in the phase, in epoch milliseconds. */
-  readonly spans?:
-    | ReadonlyArray<{ readonly startedAt: number; readonly completedAt?: number | undefined }>
-    | undefined;
 }
 
 export interface SubagentRunHandles {
@@ -60,7 +56,6 @@ export interface RuntimeSubagent {
   readonly id: string;
   readonly kind: "subagent" | "subagent_batch" | "workflow" | "workflow_agent";
   readonly title: string;
-  /** The named agent it runs as, such as Gentle AI's odd-explorer. */
   readonly role: string | null;
   readonly model: string | null;
   readonly effort: string | null;
@@ -158,8 +153,6 @@ export interface SubagentWorkflowGroup {
     readonly members: ReadonlyArray<RuntimeSubagent>;
     readonly state: "pending" | "running" | "done";
     readonly settledCount: number;
-    /** Each stretch the coordinator itself worked in the phase; only an open one has no end. */
-    readonly ownSpans: ReadonlyArray<WorkSpan>;
   }>;
   readonly unphasedMembers: ReadonlyArray<RuntimeSubagent>;
 }
@@ -261,7 +254,6 @@ export function projectedSubagentsToRuntime(
   subagents: ReadonlyArray<{
     readonly id: string;
     readonly title: string | null;
-    readonly agentName?: string | undefined;
     readonly prompt: string;
     readonly model: string | null;
     readonly status: OrchestrationV2Subagent["status"];
@@ -284,7 +276,7 @@ export function projectedSubagentsToRuntime(
       id: subagent.id,
       kind: workflow === undefined ? "subagent" : "workflow",
       title: subagent.title ?? promptTitle(subagent.prompt),
-      role: subagent.agentName ?? null,
+      role: null,
       model: subagent.model,
       effort: null,
       status: subagent.status,
@@ -344,19 +336,11 @@ export function deriveWorkflowGroups(
       );
     }
     for (const phase of workflow.phases) phaseTitles.set(phase.index, phase.title);
-    const declared = new Map(workflow.phases.map((phase) => [phase.index, phase]));
     const knownPhases = Array.from(phaseTitles.entries())
       .map(([index, title]) => ({ index, title }))
       .sort((a, b) => a.index - b.index);
-    const workflowActive = isActiveSubagentStatus(workflow.status);
 
     const phases = knownPhases.map((phase) => {
-      const ownSpans = (declared.get(phase.index)?.spans ?? []).map((span) => ({
-        startedAt: span.startedAt,
-        // A coordinator that stopped mid-phase never closes it, so only a live workflow keeps it open.
-        completedAt: span.completedAt ?? (workflowActive ? null : Date.parse(workflow.updatedAt)),
-      }));
-      const own = elapsedAcross(ownSpans);
       const phaseMembers = workflowMembers
         .filter((member) => member.phaseIndex === phase.index)
         .sort((a, b) => (a.agentIndex ?? 0) - (b.agentIndex ?? 0));
@@ -369,18 +353,13 @@ export function deriveWorkflowGroups(
         isTerminalSubagentStatus(member.status),
       ).length;
       const state: "pending" | "running" | "done" =
-        hasActiveMember || own?.status === "running"
-          ? "running"
-          : phaseMembers.length === 0 && own === null
-            ? "pending"
-            : "done";
+        phaseMembers.length === 0 ? "pending" : hasActiveMember ? "running" : "done";
       return {
         index: phase.index,
         title: phase.title,
         members: phaseMembers,
         state,
         settledCount,
-        ownSpans,
       };
     });
 
@@ -390,77 +369,6 @@ export function deriveWorkflowGroups(
 
     return { workflow, phases, unphasedMembers };
   });
-}
-
-type WorkflowGroupPhase = SubagentWorkflowGroup["phases"][number];
-
-/** Whether a phase has anything to show: members, or the coordinator's own work. */
-export function isWorkflowPhaseStarted(phase: WorkflowGroupPhase): boolean {
-  return phase.members.length > 0 || phase.ownSpans.length > 0;
-}
-
-/** A stretch of work in epoch milliseconds; an open one has no end yet. */
-interface WorkSpan {
-  readonly startedAt: number;
-  readonly completedAt: number | null;
-}
-
-type Elapsed = Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt">;
-
-/**
- * The time spent across spans, counting overlap once, shaped for an elapsed label: the start is
- * moved forward by the gaps between them, so start to end (or to now, while open) reads the total.
- */
-function elapsedAcross(spans: ReadonlyArray<WorkSpan>): Elapsed | null {
-  let gapsMs = 0;
-  let run: { readonly startedAt: number; endsAt: number } | null = null;
-  for (const span of [...spans].sort((a, b) => a.startedAt - b.startedAt)) {
-    const endsAt = span.completedAt ?? Number.POSITIVE_INFINITY;
-    if (run === null) run = { startedAt: span.startedAt, endsAt };
-    else if (span.startedAt > run.endsAt) {
-      gapsMs += span.startedAt - run.endsAt;
-      run.endsAt = endsAt;
-    } else run.endsAt = Math.max(run.endsAt, endsAt);
-  }
-  if (run === null) return null;
-  const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
-  const startedAt = iso(run.startedAt + gapsMs);
-  return run.endsAt === Number.POSITIVE_INFINITY
-    ? { status: "running", startedAt, completedAt: null }
-    : { status: "completed", startedAt, completedAt: iso(run.endsAt) };
-}
-
-/** A phase's elapsed time across its members and the coordinator's own work. */
-export function workflowPhaseSpan(phase: WorkflowGroupPhase): Elapsed {
-  if (phase.ownSpans.length > 0) {
-    // The coordinator can leave a phase and come back, so only the time spent in it counts.
-    const memberSpans = phase.members.flatMap((member) => {
-      if (member.startedAt === null) return [];
-      const startedAt = Date.parse(member.startedAt);
-      const completedAt =
-        member.completedAt !== null
-          ? Date.parse(member.completedAt)
-          : isTerminalSubagentStatus(member.status)
-            ? startedAt
-            : null;
-      return [{ startedAt, completedAt }];
-    });
-    const elapsed = elapsedAcross([...phase.ownSpans, ...memberSpans]);
-    if (elapsed !== null) return elapsed;
-  }
-  const instants = (key: "startedAt" | "completedAt") =>
-    phase.members
-      .map((member) => member[key])
-      .filter((value) => value !== null)
-      .sort();
-  const running = phase.state === "running";
-  const startedAt = instants("startedAt")[0] ?? null;
-  const completedAt = running ? null : (instants("completedAt").at(-1) ?? null);
-  return {
-    status: running ? "running" : "completed",
-    startedAt: running || completedAt !== null ? startedAt : null,
-    completedAt,
-  };
 }
 
 // Workflow scripts open with their `meta` export, after any leading comments.
@@ -488,8 +396,6 @@ type ProjectedSubagent = Parameters<typeof projectedSubagentsToRuntime>[0][numbe
 export interface WorkflowOpening {
   readonly messageId: string;
   readonly script: string;
-  /** Claude's workflows open with the script they run; gentle-pi's with the request they carry out. */
-  readonly scriptKind: "script" | "request";
   readonly name: string | null;
   readonly description: string | null;
   readonly driver: OrchestrationV2Subagent["driver"] | null;
@@ -527,7 +433,6 @@ export function resolveWorkflowOpening(
   return {
     messageId: first.id,
     script: first.text,
-    scriptKind: WORKFLOW_SCRIPT_START.test(first.text) ? "script" : "request",
     name: coordinator?.workflow?.name ?? null,
     description: coordinator?.title ?? null,
     driver: coordinator?.driver ?? null,

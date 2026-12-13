@@ -75,8 +75,6 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as BoatMachines from "../boat/BoatMachines.ts";
-import * as GitHubCredentials from "@t3tools/source-control-github/server/GitHubCredentials";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
@@ -199,8 +197,6 @@ const layerSourceControlProviderRegistryTest = SourceControlProviderRegistry.lay
   Layer.provide(NodeServices.layer),
 );
 
-const layerTestGitHubCredentials = Layer.mock(GitHubCredentials.GitHubCredentials)({});
-
 const layerPlatformTest = Layer.mergeAll(
   layerProjectSetupScriptRunnerNoScript,
   layerSourceControlProviderRegistryTest,
@@ -216,7 +212,6 @@ const layerPlatformTest = Layer.mergeAll(
       SourceControlRepositoryService.layer.pipe(
         Layer.provide(layerGitVcsDriverTest),
         Layer.provide(layerSourceControlProviderRegistryTest),
-        Layer.provide(layerTestGitHubCredentials),
         Layer.provide(NodeServices.layer),
       ),
     ),
@@ -279,7 +274,6 @@ const claudeProviderInstance = {
   },
 } satisfies ProviderInstance;
 
-const layerTestBoatMachines = Layer.mock(BoatMachines.BoatMachines)({});
 const antigravityInstanceId = ProviderInstanceId.make("antigravity_test");
 const antigravityDriver = ProviderDriverKind.make("antigravity");
 const antigravityProviderInstance = {
@@ -417,7 +411,6 @@ const layerTest = Layer.mergeAll(
   Layer.provide(layerServerConfig),
   Layer.provideMerge(ServerSettings.layerTest()),
   Layer.provide(layerTestProviderInstanceRegistry),
-  Layer.provide(layerTestBoatMachines),
   Layer.provide(layerPlatformTest),
 );
 
@@ -431,7 +424,6 @@ const layerLegacyImportTest = Layer.merge(RuntimeLayer.layer, layerProjectionRep
   Layer.provide(layerServerConfig),
   Layer.provide(ServerSettings.layerTest()),
   Layer.provide(layerTestProviderInstanceRegistry),
-  Layer.provide(layerTestBoatMachines),
   Layer.provide(layerPlatformTest),
 );
 
@@ -560,7 +552,6 @@ const layerProjectDeletionTest = Layer.mergeAll(
   Layer.provideMerge(layerServerConfig),
   Layer.provide(ServerSettings.layerTest()),
   Layer.provide(layerTestProviderInstanceRegistry),
-  Layer.provide(layerTestBoatMachines),
   Layer.provideMerge(layerPlatformTest),
 );
 
@@ -1199,7 +1190,6 @@ const layerSharedApplicationDataPlaneTest = Layer.mergeAll(
   Layer.provide(layerServerConfig),
   Layer.provide(ServerSettings.layerTest()),
   Layer.provide(layerTestProviderInstanceRegistry),
-  Layer.provide(layerTestBoatMachines),
   Layer.provide(layerPlatformTest),
 );
 
@@ -3699,7 +3689,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
   );
 
   // An unsettle on an already active thread keeps its unsettledAt, so only its event shows it.
-  it.effect("archive keeps preparing and queued runs cancelled through disposal and replay", () =>
+  it.effect("cancels preparing work on archive and keeps it cancelled through replay", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const maintenance = yield* ProjectionReplay.ProjectionReplay;
@@ -3718,7 +3708,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const prepare = {
+      yield* orchestrator.dispatch({
         type: "message.dispatch",
         createdBy: "user",
         creationSource: "web",
@@ -3729,39 +3719,16 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         attachments: [],
         modelSelection,
         dispatchMode: { type: "defer_start" },
-      } as const;
-      yield* orchestrator.dispatch(prepare);
-      yield* orchestrator.dispatch({
-        ...prepare,
-        commandId: CommandId.make("archive-queued-message"),
-        messageId: MessageId.make("archive-queued-message"),
-        dispatchMode: { type: "queue_after_active" },
       });
       const before = yield* orchestrator.getThreadProjection(threadId);
-      assert.lengthOf(before.runs, 2);
+      assert.lengthOf(before.runs, 1);
       assert.isEmpty(before.subagents);
       const run = before.runs[0]!;
       assert.equal(run.status, "preparing");
-      assert.equal(before.runs[1]?.status, "queued");
       const preparation = before.turnItems.find((item) => item.type === "command_execution")!;
       assert.equal(preparation.status, "running");
       assert.isEmpty((yield* orchestrator.getThreadShell(threadId))!.pendingBackgroundTasks);
 
-      // Disposing a cohort writes its owner again after archive cancels it.
-      const now = yield* DateTime.now;
-      yield* (yield* EventSink.EventSinkV2).write({
-        events: before.runs.map((owner) => ({
-          id: EventId.make(`archive-cohort:${owner.id}`),
-          type: "run.updated",
-          threadId,
-          runId: owner.id,
-          occurredAt: now,
-          payload: {
-            ...owner,
-            delegatedCompletion: { disposition: "open", nextGeneration: 1, delivery: null },
-          },
-        })),
-      });
       const archive = {
         type: "thread.archive" as const,
         commandId: CommandId.make("archive-preparing-archive"),
@@ -3772,24 +3739,19 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
 
       const assertCancelled = Effect.gen(function* () {
         const projection = yield* orchestrator.getThreadProjection(threadId);
-        assert.lengthOf(projection.runs, 2);
-        for (const cancelled of projection.runs) {
-          assert.equal(cancelled.status, "cancelled");
-          assert.equal(cancelled.delegatedCompletion?.disposition, "disposed");
-          assert.isNull(cancelled.queuePosition);
-          assert.isNotNull(cancelled.completedAt);
-          const attempt = projection.attempts.find((row) => row.id === cancelled.activeAttemptId);
-          assert.equal(attempt?.status, "cancelled");
-          assert.isNotNull(attempt?.completedAt);
-          const node = projection.nodes.find((row) => row.id === cancelled.rootNodeId);
-          assert.equal(node?.status, "cancelled");
-          assert.isNotNull(node?.completedAt);
-        }
+        const cancelledRun = projection.runs.find((candidate) => candidate.id === run.id)!;
+        assert.equal(cancelledRun.status, "cancelled");
+        assert.isNull(cancelledRun.queuePosition);
+        assert.isNotNull(cancelledRun.completedAt);
+        assert.equal(projection.attempts[0]?.status, "cancelled");
+        assert.isNotNull(projection.attempts[0]?.completedAt);
+        assert.equal(projection.nodes[0]?.status, "cancelled");
+        assert.isNotNull(projection.nodes[0]?.completedAt);
         const item = projection.turnItems.find((candidate) => candidate.id === preparation.id)!;
         assert.equal(item.status, "cancelled");
         assert.equal(item.title, "Workspace preparation cancelled");
-        assert.deepEqual(item.completedAt, projection.runs[0]!.completedAt);
-        assert.deepEqual(item.updatedAt, projection.runs[0]!.completedAt);
+        assert.deepEqual(item.completedAt, cancelledRun.completedAt);
+        assert.deepEqual(item.updatedAt, cancelledRun.completedAt);
         assert.isEmpty((yield* orchestrator.getThreadShell(threadId))!.pendingBackgroundTasks);
         assert.equal(yield* orchestrator.resumeQueuedRuns, 0);
       });
@@ -4026,118 +3988,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         .pipe(Effect.flip);
       assert.include(String(resume.cause), "Retry worktree setup");
       assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
-    }),
-  );
-
-  it.effect("queues a provider wake behind a usage limit instead of starting it", () =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const eventSink = yield* EventSink.EventSinkV2;
-      const threadId = ThreadId.make("runtime-layer-wake-after-limit");
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        commandId: CommandId.make(`${threadId}:create`),
-        threadId,
-        createdBy: "user",
-        creationSource: "web",
-        projectId: ProjectId.make(`${threadId}:project`),
-        title: "Wake after a limit",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: process.cwd(),
-      });
-      const send = (index: number, source: "web" | "provider") =>
-        orchestrator.dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make(`${threadId}:${index}`),
-          threadId,
-          messageId: MessageId.make(`${threadId}:${index}`),
-          text: source === "web" ? `Prompt ${index}` : "Background agents failed.",
-          attachments: [],
-          createdBy: source === "web" ? "user" : "agent",
-          creationSource: source,
-          modelSelection,
-          dispatchMode: { type: index === 0 ? "start_immediately" : "queue_after_active" },
-        });
-      yield* send(0, "web");
-      const [limited] = (yield* orchestrator.getThreadProjection(threadId)).runs;
-      assert.isDefined(limited);
-      const now = yield* DateTime.now;
-      yield* eventSink.write({
-        events: [
-          {
-            id: EventId.make(`${threadId}:error`),
-            type: "turn-item.updated",
-            threadId,
-            runId: limited.id,
-            nodeId: limited.rootNodeId!,
-            providerInstanceId: limited.providerInstanceId,
-            occurredAt: now,
-            payload: {
-              id: TurnItemId.make(`${threadId}:error`),
-              type: "error",
-              threadId,
-              runId: limited.id,
-              nodeId: limited.rootNodeId!,
-              providerThreadId: limited.providerThreadId,
-              providerTurnId: null,
-              nativeItemRef: null,
-              parentItemId: null,
-              ordinal: 2,
-              status: "failed",
-              title: "Usage limit reached",
-              startedAt: now,
-              completedAt: now,
-              updatedAt: now,
-              failure: {
-                class: "usage_limit",
-                message: "Claude API rate limit reached. Try again later.",
-                code: "api_error_429",
-                retryable: true,
-                resetAt: DateTime.formatIso(DateTime.add(now, { hours: 1 })),
-              },
-            },
-          },
-          {
-            id: EventId.make(`${threadId}:failed`),
-            type: "run.updated",
-            threadId,
-            runId: limited.id,
-            providerInstanceId: limited.providerInstanceId,
-            occurredAt: now,
-            payload: { ...limited, status: "failed", completedAt: now },
-          },
-        ],
-      });
-
-      // Starting it would end with no API call, and that completed run would clear the limit.
-      yield* send(1, "provider");
-      yield* orchestrator.resumeQueuedRuns;
-      const held = yield* orchestrator.getThreadProjection(threadId);
-      const wake = held.runs.find((run) => run.userMessageId === `${threadId}:1`);
-      assert.equal(wake?.status, "queued");
-      assert.notEqual(wake?.queueHeld, true);
-      assert.equal(held.runs.find((run) => run.id === limited.id)?.status, "failed");
-      const shell = (yield* orchestrator.getShellSnapshot()).threads.find(
-        (thread) => thread.id === threadId,
-      )!;
-      yield* orchestrator.dispatch(limitRecoveryCommand(shell, true, DateTime.toEpochMillis(now))!);
-      const armed = (yield* orchestrator.getShellSnapshot()).threads.find(
-        (thread) => thread.id === threadId,
-      )!;
-      const resetMs = DateTime.toEpochMillis(DateTime.add(now, { hours: 1 }));
-      assert.equal(limitRecoveryCommand(armed, true, resetMs)?.type, "message.dispatch");
-
-      // The user's own send still starts at once, and the wake follows it.
-      yield* send(2, "web");
-      const sent = yield* orchestrator.getThreadProjection(threadId);
-      assert.equal(
-        sent.runs.find((run) => run.userMessageId === `${threadId}:2`)?.status,
-        "starting",
-      );
-      assert.equal(sent.runs.find((run) => run.id === wake?.id)?.status, "queued");
     }),
   );
 
@@ -5524,7 +5374,6 @@ const layerQueueResumeDisabledInstanceTest = Layer.mergeAll(
     }),
   ),
   Layer.provide(layerTestProviderInstanceRegistry),
-  Layer.provide(layerTestBoatMachines),
   Layer.provide(layerPlatformTest),
 );
 

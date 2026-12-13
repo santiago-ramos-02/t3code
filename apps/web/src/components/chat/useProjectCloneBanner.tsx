@@ -1,6 +1,6 @@
 import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { m } from "~/i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
   isAtomCommandInterrupted,
@@ -12,22 +12,9 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useRemoveClonedProject } from "../../hooks/useRemoveClonedProject";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useProjectClone } from "../../state/projectClones";
-import {
-  projectCloneDisplayName,
-  type ProjectCloneSnapshot,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import { projectCloneDisplayName, type ScopedProjectRef } from "@t3tools/contracts";
 import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
-import {
-  dismissMachineStart,
-  dismissProjectFileCopy,
-  retryMachineStart,
-  useMachineStartJob,
-  useProjectFileCopy,
-  type MachineStartJob,
-} from "../../lib/addProjectToMachine";
-import { machineStartRows } from "../../lib/machineStartSteps";
-import { BoatMachineStartSteps } from "./BoatMachineStartSteps";
+import { dismissProjectFileCopy, useProjectFileCopy } from "../../lib/addProjectToMachine";
 import { type ComposerBannerStackItem } from "./ComposerBannerStack";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -72,9 +59,7 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
         : activeProjectFileCopy?.phase === "copying"
           ? gt`Copying files`
           : null;
-  const startJob = useMachineStartJob(activeProjectRef);
-  const startJobClone = useProjectClone(startJob?.destination ?? null);
-  const cloneBannerItem = (() => {
+  const projectCloneBannerItem = (() => {
     if (activeProjectFileCopy?.phase === "failed" && activeProjectRef) {
       return {
         id: `project-file-copy:${activeProjectRef.projectId}`,
@@ -143,65 +128,8 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
       ),
     };
   })() as ComposerBannerStackItem | null;
-  // A project being added to another machine shows the machine's start steps ahead of the clone,
-  // in the clone's own banner once the user is on the new project.
-  const projectCloneBannerItem = startJob
-    ? machineStartBannerItem(startJob, startJobClone, cloneBannerItem, messages)
-    : cloneBannerItem;
   return {
     projectCloneBannerItem,
     projectCloneSendBlockReason,
-  };
-}
-
-function machineStartBannerItem(
-  job: MachineStartJob,
-  clone: ProjectCloneSnapshot | null,
-  cloneItem: ComposerBannerStackItem | null,
-  resolve: MessageResolver,
-): ComposerBannerStackItem {
-  const rows = machineStartRows(
-    {
-      steps: job.steps,
-      phase: job.phase,
-      failed: job.error !== null,
-      clone,
-    },
-    resolve,
-  );
-  const children = <BoatMachineStartSteps rows={rows} />;
-  if (cloneItem) {
-    return {
-      ...cloneItem,
-      description: cloneItem.variant === "info" ? undefined : cloneItem.description,
-      children,
-    };
-  }
-  if (job.error === null) {
-    return {
-      id: `machine-start:${job.id}`,
-      variant: "info",
-      icon: <DownloadIcon />,
-      title: resolve(msg`Adding ${{ title: job.title }} to ${{ target: job.targetLabel }}`),
-      children,
-    };
-  }
-  return {
-    id: `machine-start:${job.id}`,
-    variant: "error",
-    icon: <DownloadIcon />,
-    title: resolve(msg`Could not add ${{ title: job.title }} to ${{ target: job.targetLabel }}`),
-    description: job.error,
-    children,
-    actions: (
-      <>
-        <Button size="xs" variant="ghost" onClick={() => dismissMachineStart(job.id)}>
-          <T>Dismiss</T>
-        </Button>
-        <Button size="xs" variant="ghost" onClick={() => retryMachineStart(job.id)}>
-          <T>Retry</T>
-        </Button>
-      </>
-    ),
   };
 }

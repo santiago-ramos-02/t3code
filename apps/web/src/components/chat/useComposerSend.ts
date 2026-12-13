@@ -266,8 +266,6 @@ interface ComposerSendInput {
   readonly isRevertingCheckpoint: boolean;
   readonly threadDetailLoading: boolean;
   readonly activeEnvironmentUnavailable: boolean;
-  /** Resumes a stopped Boat machine; resolves true once it is connected. */
-  readonly wakeStoppedEnvironment: (() => Promise<boolean>) | null;
   readonly isSendBusy: boolean;
   readonly sendQueuesBehindSetup: boolean;
   readonly isDraftHeroState: boolean;
@@ -284,7 +282,6 @@ interface ComposerSendInput {
   readonly needsLoadBalancing: boolean;
   readonly loadBalancing: DraftEnvironmentRouting["loadBalancing"];
   readonly refreshBeforeSend: DraftEnvironmentRouting["refreshBeforeSend"];
-  readonly onRoutedSendDispatched: DraftEnvironmentRouting["onRoutedSendDispatched"];
   readonly readPendingEnvironmentChange: DraftEnvironmentRouting["readPendingEnvironmentChange"];
   readonly pendingApprovals: PendingThreadRequests["pendingApprovals"];
   readonly respondingRequestIds: PendingThreadRequests["respondingRequestIds"];
@@ -369,7 +366,6 @@ export function useComposerSend(input: ComposerSendInput) {
     isRevertingCheckpoint,
     threadDetailLoading,
     activeEnvironmentUnavailable,
-    wakeStoppedEnvironment,
     isSendBusy,
     sendQueuesBehindSetup,
     isDraftHeroState,
@@ -385,7 +381,6 @@ export function useComposerSend(input: ComposerSendInput) {
     needsLoadBalancing,
     loadBalancing,
     refreshBeforeSend,
-    onRoutedSendDispatched,
     readPendingEnvironmentChange,
     pendingApprovals,
     respondingRequestIds,
@@ -455,9 +450,7 @@ export function useComposerSend(input: ComposerSendInput) {
     respondingRequestIdsRef.current = respondingRequestIds;
   }, [pendingApprovals, respondingRequestIds]);
 
-  // The send that runs once a resumed machine connects reads that render's state, not this one's.
-  const latestSend = useStableCallback(onSend);
-  async function onSend(
+  const onSend = async (
     e?: { preventDefault: () => void },
     dispatchMode: ComposerDispatchMode = "auto",
     submissionIntent: ComposerSubmissionIntent = "foreground",
@@ -469,7 +462,7 @@ export function useComposerSend(input: ComposerSendInput) {
       readonly prompt: string;
       readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
     },
-  ) {
+  ) => {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
@@ -492,16 +485,6 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
 
-    if (activeEnvironmentUnavailable && wakeStoppedEnvironment) {
-      // Sending to a stopped Boat machine resumes it, and the message goes once it is connected.
-      // This comes before the checks below, which a disconnected thread fails without a word.
-      void wakeStoppedEnvironment().then((connected) => {
-        if (connected) {
-          void latestSend(undefined, dispatchMode, submissionIntent, directAnnotation);
-        }
-      });
-      return;
-    }
     // Read before any wait; the composer on screen may belong to another thread after it.
     let sendCtx = detachedOverride
       ? detachedOverride.sendContext
@@ -1963,7 +1946,7 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       if (!sendQueuesBehindSetup && isCurrentRouteThread()) resetLocalDispatch();
     }
-  }
+  };
 
   const onSendLatest = useStableCallback(onSend);
   const reportDraftChangedBeforeSend = () => {
@@ -2003,9 +1986,7 @@ export function useComposerSend(input: ComposerSendInput) {
         : refreshBeforeSend();
     if (refresh === null) return onSend(...args);
     const { result: ready, draftReady } = await waitBeforeSend(refresh);
-    if (!ready || !draftReady) return;
-    await onSendLatest(...args);
-    onRoutedSendDispatched();
+    if (ready && draftReady) return onSendLatest(...args);
   };
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {

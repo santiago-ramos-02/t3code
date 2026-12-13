@@ -378,7 +378,7 @@ describe("desktop-local bearer cache", () => {
     expect(
       secondaryRegistrationsToRetainAfterTopologyRead(
         previous,
-        { _tag: "Success", primary: null, secondaries: [] },
+        { _tag: "Success", bootstraps: [] },
         10_000,
       ),
     ).toEqual(new Map());

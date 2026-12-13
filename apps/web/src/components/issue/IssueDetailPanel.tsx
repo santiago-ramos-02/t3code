@@ -755,7 +755,6 @@ export function IssueDetailPanel({
               <Input
                 autoFocus
                 aria-label={gt`Issue title`}
-                dir={textDirection(titleDraft) ?? "auto"}
                 value={titleDraft}
                 disabled={saving}
                 onChange={(event) => setTitleDraft(event.target.value)}

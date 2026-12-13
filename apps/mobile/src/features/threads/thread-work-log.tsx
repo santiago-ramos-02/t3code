@@ -1,5 +1,6 @@
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
+import { ThreadSubagentGroup } from "./thread-subagent-group";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import {
   WorkLogLabel,
@@ -12,7 +13,8 @@ import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
 import { McpSignInSheet, type McpSignInTarget } from "./McpSignInSheet";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import {
-  getQuestionAnswerHistory,
+  getQuestionAnswerPreview,
+  hasQuestionAnswer,
   userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
@@ -553,6 +555,10 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
         renderMarkdown={(text) => props.renderReasoning(text, MessageId.make(plan.id))}
       />
     );
+  }
+
+  if (props.activities[0]?.projectedItem.item.type === "subagent") {
+    return <ThreadSubagentGroup {...props} />;
   }
 
   if (
@@ -1260,13 +1266,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       </Text>
     );
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
-  const answer = row.workEntry.questionAnswer;
   const previewText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
-  const history = answer
-    ? getQuestionAnswerHistory(answer, userInputRequestQuestions(row.projectedItem.item), messages)
+  const answerPreview = row.workEntry.questionAnswer
+    ? getQuestionAnswerPreview(
+        row.workEntry.questionAnswer,
+        userInputRequestQuestions(row.projectedItem.item),
+      )
     : null;
-  const answerPreview = history?.preview;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const displayText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
@@ -1394,28 +1401,22 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 />
               )}
             </WorkLogIconSlot>
-            {answerPreview ? (
-              <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
-                <Text numberOfLines={1} className="shrink text-sm text-foreground-muted">
-                  {displayText}
-                </Text>
+            <WorkLogLabel
+              tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
+            >
+              {displayText}
+              {answerPreview ? (
                 <Text
-                  numberOfLines={1}
-                  className={cn(
-                    "max-w-[50%] text-sm",
-                    expanded ? "text-foreground-muted" : "text-foreground",
-                  )}
-                >
-                  {answerPreview}
-                </Text>
-              </View>
-            ) : (
-              <WorkLogLabel
-                tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
-              >
-                {displayText}
-              </WorkLogLabel>
-            )}
+                  className={
+                    !expanded &&
+                    row.workEntry.questionAnswer &&
+                    hasQuestionAnswer(row.workEntry.questionAnswer)
+                      ? "text-foreground"
+                      : "text-foreground-muted"
+                  }
+                >{`  ${answerPreview}`}</Text>
+              ) : null}
+            </WorkLogLabel>
           </>
         )}
 
@@ -1486,8 +1487,12 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           layout={WORK_LOG_LAYOUT_TRANSITION}
           className={reasoning ? "ml-7 py-1" : "pb-1 pt-0.5"}
         >
-          {history ? (
-            <QuestionAnswerHistory environmentId={props.environmentId} entries={history.entries} />
+          {row.workEntry.questionAnswer ? (
+            <QuestionAnswerHistory
+              environmentId={props.environmentId}
+              answer={row.workEntry.questionAnswer}
+              questions={userInputRequestQuestions(row.projectedItem.item)}
+            />
           ) : null}
           {viewedImagePath ? (
             <View className="pb-1.5">

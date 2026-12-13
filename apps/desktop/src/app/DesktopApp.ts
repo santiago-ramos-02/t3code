@@ -1,6 +1,5 @@
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -424,16 +423,7 @@ const startup = Effect.gen(function* () {
 
   yield* appIdentity.configure;
   yield* lifecycle.register;
-  const languageReady = yield* Deferred.make<void>();
-  const lifecycleContext =
-    yield* Effect.context<DesktopLifecycle.DesktopLifecycleRuntimeServices>();
-  yield* clerk.configure({
-    relaunch: (reason, execPath, reportFailure) =>
-      lifecycle
-        .relaunch(reason, { execPath, reportFailure })
-        .pipe(Effect.provideContext(lifecycleContext)),
-    awaitLanguageReady: Deferred.await(languageReady),
-  });
+  yield* clerk.configure;
 
   yield* electronApp.whenReady.pipe(
     Effect.withSpan("desktop.electron.whenReady"),
@@ -461,9 +451,7 @@ const startup = Effect.gen(function* () {
   );
   yield* previewPasskeys.configure;
   yield* Fiber.join(frontendStarted);
-  yield* applicationMenu.configure.pipe(
-    Effect.ensuring(Deferred.succeed(languageReady, undefined)),
-  );
+  yield* applicationMenu.configure;
   // Portal identity is prepared pre-ready; MIME helpers must not gate the backend or window.
   yield* linuxUrlHandler.register.pipe(Effect.forkScoped);
   yield* bootstrap(backendStarted).pipe(

@@ -5,7 +5,6 @@ import {
   idleCompactionOf,
   isProviderAvailable,
   MessageId,
-  type BoatError,
   type ModelSelection,
   NodeId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
@@ -64,8 +63,6 @@ import {
   type ScheduledTaskUpsertInput,
   scheduledTaskThreadMode,
   type ServerProvider,
-  gentleAiEnabled,
-  type GentleAiStatus,
   type ServerProviderModel,
   ThreadId,
   isOrchestrationV2WorkActive,
@@ -99,9 +96,6 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import * as BoatLinks from "../boat/BoatLinks.ts";
-import * as BoatMachines from "../boat/BoatMachines.ts";
-import * as GentleAi from "../gentleAi/GentleAi.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -351,25 +345,6 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
       : { webhookSignature: task.webhook.hasSecret ? "set" : "none" }),
     ...(task.blockedByPolicy === undefined ? {} : { blockedByPolicy: task.blockedByPolicy }),
   };
-}
-
-const GENTLE_AI_DELEGATION =
-  "Gentle AI orchestrates this thread, so its own subagents run delegated work. Turn Gentle AI off for this thread to delegate through T3 Code. Tasks on a Boat machine (delegate_task with machine) still run.";
-
-/**
- * Whether the Gentle AI orchestrator runs this thread, on any harness Gentle AI set up, where its
- * own subagents own delegated work and T3 Code starts no child tasks. Gentle AI is on unless the
- * thread turns it off.
- */
-function gentleAiOwnsDelegation(
-  thread: Pick<OrchestrationV2ThreadProjection["thread"], "modelSelection">,
-  providers: ReadonlyArray<ServerProvider>,
-  gentleAi: GentleAiStatus,
-) {
-  const provider = GentleAi.withGentleAi(providers, gentleAi).find(
-    (entry) => entry.instanceId === thread.modelSelection.instanceId,
-  );
-  return provider?.gentleAi === true && gentleAiEnabled(thread.modelSelection.options);
 }
 
 /**
@@ -1472,25 +1447,6 @@ function timelineItem(input: {
   };
 }
 
-// The URL is stored on the child thread and sent to the machine, so it must carry no secret. An
-// https login is dropped (the machine gets its own GitHub access); a URL that embeds a password
-// for any other scheme, or that does not parse, has no safe form and gives undefined. A scp-style
-// or ssh URL without a password only names a login, such as `git@`, and is kept.
-const originUrlWithoutCredentials = (remoteUrl: string): string | undefined => {
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(remoteUrl)) return remoteUrl;
-  if (!URL.canParse(remoteUrl)) return undefined;
-  const parsed = new URL(remoteUrl);
-  if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-    parsed.username = "";
-    parsed.password = "";
-    return parsed.toString();
-  }
-  return parsed.password === "" ? remoteUrl : undefined;
-};
-
-// `git ls-remote --exit-code` exits 2 when the remote has no matching ref.
-const LS_REMOTE_NO_MATCH = 2;
-
 const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
 
 /** The longest prefix length in [low, high] that `fits`, or `low - 1`. */
@@ -1569,14 +1525,11 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
-  const gentleAi = yield* GentleAi.GentleAi;
   const projects = yield* ProjectService.ProjectService;
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
-  const boat = yield* BoatMachines.BoatMachines;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
-  const boatLinks = yield* BoatLinks.BoatLinks;
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -1591,82 +1544,6 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
-
-  // A machine task runs in a worktree of the project's origin branch on the machine, so the
-  // parent's checkout must have both before anything is created.
-  const resolveMachineCheckout = Effect.fn("OrchestratorMcpService.resolveMachineCheckout")(
-    function* (input: {
-      readonly parentThread: {
-        readonly projectId: ProjectId;
-        readonly worktreePath: string | null;
-      };
-      readonly sandboxId: string;
-    }) {
-      const status = yield* boat.current;
-      const machine = status.machines.find((entry) => entry.sandboxId === input.sandboxId);
-      if (machine === undefined || machine.state === "deleting") {
-        return yield* failure(
-          "invalid_request",
-          `Boat machine ${input.sandboxId} does not exist or was deleted. Use an id from t3_boat_machine_list.`,
-        );
-      }
-      const project = yield* requireProject(input.parentThread.projectId);
-      const cwd = input.parentThread.worktreePath ?? project.workspaceRoot;
-      const readFailure = () =>
-        failure("invalid_request", "Unable to read the parent checkout's git state.");
-      const remoteUrl = (yield* gitDriver
-        .readConfigValue(cwd, "remote.origin.url")
-        .pipe(Effect.mapError(readFailure)))?.trim();
-      if (!remoteUrl) {
-        return yield* failure(
-          "invalid_request",
-          "The parent project has no origin remote, so a Boat machine cannot clone it. Add an origin remote and push the branch first.",
-        );
-      }
-      const { branch } = yield* gitDriver
-        .statusDetailsLocal(cwd)
-        .pipe(Effect.mapError(readFailure));
-      if (branch === null) {
-        return yield* failure(
-          "invalid_request",
-          "The parent checkout is on a detached HEAD, so a Boat machine has no branch to start from. Check out a branch and push it first.",
-        );
-      }
-      // The tracking ref only moves on fetch, so a branch pushed elsewhere is confirmed with origin
-      // itself. Only a definite "no such branch" rejects: if origin cannot be reached, the machine
-      // makes the same check at turn time.
-      const onOrigin =
-        (yield* gitDriver
-          .remoteBranchExists({ cwd, remoteName: "origin", refName: branch })
-          .pipe(Effect.mapError(readFailure))) ||
-        (yield* gitDriver
-          .execute({
-            operation: "OrchestratorMcpService.delegateTask.originBranch",
-            cwd,
-            args: ["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${branch}`],
-            allowNonZeroExit: true,
-            timeoutMs: 15_000,
-          })
-          .pipe(
-            Effect.map((result) => result.exitCode !== LS_REMOTE_NO_MATCH),
-            Effect.orElseSucceed(() => true),
-          ));
-      if (!onOrigin) {
-        return yield* failure(
-          "invalid_request",
-          `The branch "${branch}" is not on origin, so the Boat machine cannot work from it. Push it with \`git push -u origin ${branch}\` first, then delegate again.`,
-        );
-      }
-      const cloneUrl = originUrlWithoutCredentials(remoteUrl);
-      if (cloneUrl === undefined) {
-        return yield* failure(
-          "invalid_request",
-          "The parent project's origin remote embeds credentials, which are not passed to a Boat machine. Set origin to a URL without credentials and try again.",
-        );
-      }
-      return { remoteUrl: cloneUrl, branch };
-    },
-  );
 
   const projectDefaultModelSelection = Effect.fn(
     "OrchestratorMcpService.projectDefaultModelSelection",
@@ -2605,7 +2482,7 @@ const make = Effect.gen(function* () {
       latestTerminalStatus: terminal
         ? (status as OrchestratorMcpDelegateTaskResult["latestTerminalStatus"])
         : null,
-      latestTerminalSummary: null,
+      latestTerminalSummary: terminal ? task.result : null,
       latestTerminalResultContextTransferId: null,
       // Its questions and approvals are answered in the environment it runs in.
       hasPendingQuestion: false,
@@ -3240,10 +3117,6 @@ const make = Effect.gen(function* () {
         unscanned.length > 0 ? yield* loadProviders : machineProviders,
         cwd,
       );
-      // A client caller has no thread, so no Gentle AI owns its delegation.
-      const gentleAiDelegation =
-        parent !== undefined &&
-        gentleAiOwnsDelegation(parent.thread, providers, yield* gentleAi.current);
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
@@ -3263,13 +3136,10 @@ const make = Effect.gen(function* () {
         interactionMode: limits.interactionMode,
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
-          const constraints = [
-            ...providerConstraints(
-              enabledForCaller(provider) ? provider : { ...provider, enabled: false },
-              orchestrationCapableInstanceIds.has(provider.instanceId),
-            ),
-            ...(gentleAiDelegation ? [GENTLE_AI_DELEGATION] : []),
-          ];
+          const constraints = providerConstraints(
+            enabledForCaller(provider) ? provider : { ...provider, enabled: false },
+            orchestrationCapableInstanceIds.has(provider.instanceId),
+          );
           const isFavorite = (model: ServerProviderModel) =>
             (settings.favorites ?? []).some(
               (favorite) =>
@@ -3311,7 +3181,7 @@ const make = Effect.gen(function* () {
           };
         }),
         features: {
-          appOwnedSubagents: !gentleAiDelegation,
+          appOwnedSubagents: true,
           asyncPolling: true,
           cancellation: true,
           batchThreadCreation: true,
@@ -3324,39 +3194,6 @@ const make = Effect.gen(function* () {
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
-      if (input.machine !== undefined) {
-        const { machine, isolation: _isolation, ...task } = input;
-        if (PeerForwarding.remoteTarget(callerScope, input.target?.environmentId) !== undefined) {
-          return yield* failure(
-            "invalid_request",
-            "Pass either machine or target.environmentId, not both.",
-          );
-        }
-        const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
-        const checkout = yield* resolveMachineCheckout({
-          parentThread: parent.thread,
-          sandboxId: machine,
-        });
-        const asFailure = (error: BoatError) => failure("invalid_request", error.detail);
-        const project = yield* boat
-          .ensureProject({ sandboxId: machine, ...checkout })
-          .pipe(Effect.mapError(asFailure));
-        const environmentId = yield* boatLinks.link(machine).pipe(Effect.mapError(asFailure));
-        // The task runs as an ordinary thread in the machine's environment, in a worktree of the
-        // branch on origin, which the checks above confirmed.
-        const { taskId } = yield* remoteDelegation.delegate(
-          scope,
-          {
-            ...task,
-            ...(title === undefined ? {} : { title }),
-            target: { ...input.target, environmentId, projectId: project.projectId },
-          },
-          { type: "worktree", baseRef: checkout.branch, startFromOrigin: true },
-        );
-        return yield* input.mode === "wait"
-          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
-          : readTask(scope, taskId, false, true);
-      }
       const environmentId =
         input.target === undefined
           ? undefined
@@ -3398,9 +3235,6 @@ const make = Effect.gen(function* () {
         );
       }
       const providers = yield* loadProviders;
-      if (gentleAiOwnsDelegation(parent.thread, providers, yield* gentleAi.current)) {
-        return yield* failure("delegation_owned_by_gentle_ai", GENTLE_AI_DELEGATION);
-      }
       const key = yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({
         scope,
@@ -4521,12 +4355,9 @@ export const layer: Layer.Layer<
   OrchestratorMcpService,
   never,
   | SecureRandom.SecureRandom
-  | GentleAi.GentleAi
   | ThreadManagementService.ThreadManagementService
   | ThreadLaunchService.ThreadLaunchService
   | GitVcsDriver.GitVcsDriver
-  | BoatMachines.BoatMachines
-  | BoatLinks.BoatLinks
   | ProviderRegistry.ProviderRegistry
   | ProviderAdapterRegistry.ProviderAdapterRegistryV2
   | ScheduledTaskService.ScheduledTaskService

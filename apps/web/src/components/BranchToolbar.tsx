@@ -38,14 +38,10 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { BoatIcon } from "./Icons";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
 import {
   ADD_TO_MACHINE_LABEL_CLASS,
-  BOAT_LABEL,
-  BOAT_VALUE,
-  type BoatEnvironmentOption,
   type EnvMode,
   type EnvironmentOption,
   resolveContextStripLabelsCompact,
@@ -63,8 +59,6 @@ import {
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
-import { useBoatMachineOf } from "../hooks/useBoat";
-import { BoatMachineMenuSection } from "./BoatMachineMenuSection";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
@@ -129,7 +123,6 @@ interface BranchToolbarProps {
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
-  boatEnvironment?: BoatEnvironmentOption | undefined;
   envLocked: boolean;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
@@ -182,7 +175,6 @@ interface RunContextSelectorProps {
   offersWorkspaceModes: boolean;
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
-  boatEnvironment?: BoatEnvironmentOption | undefined;
   envLocked: boolean;
   envModeLocked: boolean;
   environmentId: EnvironmentId;
@@ -207,7 +199,6 @@ const RunContextSelector = memo(function RunContextSelector({
   offersWorkspaceModes,
   autoEnvironmentLabel,
   onAutoEnvironment,
-  boatEnvironment,
   envLocked,
   envModeLocked,
   environmentId,
@@ -224,8 +215,6 @@ const RunContextSelector = memo(function RunContextSelector({
   addTargets,
   onAddToMachine,
 }: RunContextSelectorProps) {
-  const canAddToMachine = addTargets.length > 0;
-  const boatSelected = boatEnvironment?.selected === true;
   const gt = useGT();
   const m = useMessages();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -240,9 +229,6 @@ const RunContextSelector = memo(function RunContextSelector({
   );
   const activeEnvironment =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
-  const machineLabel = boatSelected
-    ? BOAT_LABEL
-    : (autoEnvironmentLabel ?? activeEnvironment?.label);
   // A folder no worktree can come from runs threads in place, whatever mode was requested.
   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
@@ -260,11 +246,6 @@ const RunContextSelector = memo(function RunContextSelector({
         ? resolveEnvModeLabel("worktree", m)
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = displayMode === "panel";
-  const boat = useBoatMachineOf(environmentId);
-  const boatSection =
-    boat && showEnvironmentIndicator ? (
-      <BoatMachineMenuSection hostEnvironmentId={boat.hostEnvironmentId} machine={boat.machine} />
-    ) : null;
   const workspaceModesLocked = envModeLocked || !offersWorkspaceModes;
   const isLocked = envLocked || (workspaceModesLocked && (!isPanel || !showEnvironmentPicker));
   const workspacePath =
@@ -293,14 +274,9 @@ const RunContextSelector = memo(function RunContextSelector({
   const environmentIcon = (
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}
-      label={machineLabel ?? gt`Run on`}
+      label={autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
     >
-      {boatSelected ? (
-        <BoatIcon
-          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
-          aria-hidden="true"
-        />
-      ) : autoEnvironmentLabel ? (
+      {autoEnvironmentLabel ? (
         <ScaleIcon
           className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
           aria-hidden="true"
@@ -321,39 +297,13 @@ const RunContextSelector = memo(function RunContextSelector({
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
-        {boatSelected
-          ? BOAT_LABEL
-          : (autoEnvironmentLabel ??
-            (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel))}
+        {autoEnvironmentLabel ??
+          (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
       {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
     </>
   );
-
-  // A started thread's machine cannot change, but a Boat machine still has details and actions.
-  if (isLocked && boatSection) {
-    return (
-      <Menu>
-        <MenuTrigger
-          render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
-          className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
-          onContextMenu={handleContextMenu}
-          aria-label={isPanel ? gt`Run context` : undefined}
-          data-composer-context-control
-        >
-          {triggerContent}
-        </MenuTrigger>
-        <MenuPopup
-          align="start"
-          side={isPanel ? "bottom" : "top"}
-          {...(!isPanel ? composerFloatingLayerProps : {})}
-        >
-          {boatSection}
-        </MenuPopup>
-      </Menu>
-    );
-  }
 
   if (isLocked) {
     return (
@@ -367,7 +317,9 @@ const RunContextSelector = memo(function RunContextSelector({
         aria-label={
           isPanel
             ? gt`Run context: ${{
-                context: [machineLabel, workspaceLabel].filter(Boolean).join(", "),
+                context: [autoEnvironmentLabel ?? activeEnvironment?.label, workspaceLabel]
+                  .filter(Boolean)
+                  .join(", "),
               }}`
             : undefined
         }
@@ -394,7 +346,9 @@ const RunContextSelector = memo(function RunContextSelector({
         aria-label={
           isPanel
             ? gt`Run context: ${{
-                context: [machineLabel, workspaceLabel].filter(Boolean).join(", "),
+                context: [autoEnvironmentLabel ?? activeEnvironment?.label, workspaceLabel]
+                  .filter(Boolean)
+                  .join(", "),
               }}`
             : undefined
         }
@@ -428,22 +382,19 @@ const RunContextSelector = memo(function RunContextSelector({
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
         {availableEnvironments &&
-        ((showEnvironmentPicker && onEnvironmentChange) ||
-          canAddToMachine ||
-          boatEnvironment !== undefined) ? (
+        ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
           <>
             <MenuGroup>
               <MenuGroupLabel>
                 <T>Run on</T>
               </MenuGroupLabel>
               <MenuRadioGroup
-                value={boatSelected ? BOAT_VALUE : autoEnvironmentLabel ? "auto" : environmentId}
-                onValueChange={(value) => {
-                  if (value === BOAT_VALUE) return boatEnvironment?.onSelect();
-                  if (boatSelected) boatEnvironment?.onLeave();
-                  if (value === "auto") onAutoEnvironment?.();
-                  else onEnvironmentChange?.(value as EnvironmentId);
-                }}
+                value={autoEnvironmentLabel ? "auto" : environmentId}
+                onValueChange={(value) =>
+                  value === "auto"
+                    ? onAutoEnvironment?.()
+                    : onEnvironmentChange?.(value as EnvironmentId)
+                }
               >
                 {onAutoEnvironment && (
                   <MenuRadioItem
@@ -493,16 +444,8 @@ const RunContextSelector = memo(function RunContextSelector({
                     </Fragment>
                   );
                 })}
-                {boatEnvironment ? (
-                  <MenuRadioItem value={BOAT_VALUE} disabled={envLocked} closeOnClick>
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <BoatIcon className="size-3 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 truncate">{BOAT_LABEL}</span>
-                    </span>
-                  </MenuRadioItem>
-                ) : null}
               </MenuRadioGroup>
-              {canAddToMachine ? (
+              {addTargets.length > 0 ? (
                 <MenuSub>
                   <MenuSubTrigger>
                     <span className={ADD_TO_MACHINE_LABEL_CLASS}>
@@ -528,12 +471,6 @@ const RunContextSelector = memo(function RunContextSelector({
                 </MenuSub>
               ) : null}
             </MenuGroup>
-            {offersWorkspaceModes || boatSection ? <MenuSeparator /> : null}
-          </>
-        ) : null}
-        {boatSection ? (
-          <>
-            {boatSection}
             {offersWorkspaceModes ? <MenuSeparator /> : null}
           </>
         ) : null}
@@ -749,7 +686,7 @@ function useLabelsOverflow(): readonly [
 export const BranchToolbar = memo(function BranchToolbar({
   layout = "composer",
   panelSection = "all",
-  forceNewWorktree: forceNewWorktreeProp = false,
+  forceNewWorktree = false,
   ref,
   environmentId,
   threadId,
@@ -767,7 +704,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   onStartFromOriginChange,
   autoEnvironmentLabel,
   onAutoEnvironment,
-  boatEnvironment,
   envLocked,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
@@ -782,8 +718,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   // The composer retains resolved thread details while bootstrap cleanup can remove its shell.
   const activeProjectRef = scopeProjectRef(environmentId, projectId);
   const activeProject = useProject(activeProjectRef);
-  // A Boat thread always starts in a new worktree on its machine; only the base branch is a choice.
-  const forceNewWorktree = forceNewWorktreeProp || boatEnvironment?.selected === true;
   const activeWorktreePath = forceNewWorktree ? null : worktreePath;
   const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
@@ -832,11 +766,8 @@ export const BranchToolbar = memo(function BranchToolbar({
   const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
-  // A project on one machine still gets the picker when it can be added to another or run on Boat.
-  const hasMultipleEnvironments =
-    (availableEnvironments?.length ?? 0) > 1 ||
-    addTargets.length > 0 ||
-    boatEnvironment !== undefined;
+  // A project on one machine still gets the picker when it can be added to another.
+  const hasMultipleEnvironments = (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0;
   const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChange !== undefined;
   const activeEnvironmentOption =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
@@ -870,7 +801,6 @@ export const BranchToolbar = memo(function BranchToolbar({
             offersWorkspaceModes={showGitControls}
             autoEnvironmentLabel={autoEnvironmentLabel}
             onAutoEnvironment={onAutoEnvironment}
-            boatEnvironment={boatEnvironment}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
@@ -923,7 +853,6 @@ export const BranchToolbar = memo(function BranchToolbar({
             offersWorkspaceModes={showGitControls}
             autoEnvironmentLabel={autoEnvironmentLabel}
             onAutoEnvironment={onAutoEnvironment}
-            boatEnvironment={boatEnvironment}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
@@ -955,7 +884,6 @@ export const BranchToolbar = memo(function BranchToolbar({
               <BranchToolbarEnvironmentSelector
                 autoEnvironmentLabel={autoEnvironmentLabel}
                 onAutoEnvironment={onAutoEnvironment}
-                boatEnvironment={boatEnvironment}
                 envLocked={envLocked}
                 environmentId={environmentId}
                 availableEnvironments={availableEnvironments}

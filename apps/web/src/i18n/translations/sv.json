@@ -6636,7 +6636,6 @@
   "518bcedca1107e81": "Fäst projekt",
   "48ac658eee08010e": "Projektinställningar",
   "7bb1f03cc97c271a": "Det gick inte att lägga till projektet",
-  "49bebc42afdc9546": "Mappnamnet slutar med ett blanktecken som inte kan bevaras i en projektsökväg. Byt namn på mappen och välj den igen.",
   "26e917e1e9996511": "Sökvägar i Windows-stil stöds bara i Windows.",
   "2f2d2f8df1924538": "Relativa sökvägar kräver ett aktivt projekt.",
   "d147f1131d17866e": "Det gick inte att avarkivera projektet",
@@ -8998,18 +8997,6 @@
   "a480b18658a30b68": "Öppna länk",
   "012159ac7b90ba7c": "Det gick inte att öppna länken till pull requesten",
   "de1be67854b45646": "Ogiltigt kortkommando.",
-  "444fb0685829af34": "Agentens nästa förfrågan återanvänder cachen",
-  "efcb422b1b31e8f5": ["Agentens nästa förfrågan återanvänder ", ["tokens"], " tokens"],
-  "25c8fb3ffb9e4c77": "Nästa meddelande återanvänder cachen",
-  "d504ef5790c40d76": ["Nästa meddelande återanvänder ", ["tokens"], " tokens"],
-  "db5e7851e3dc6ff9": "Agentens nästa förfrågan bygger om cachen",
-  "a7326e29ce9faa54": ["Agentens nästa förfrågan bygger om ", ["tokens"], " tokens"],
-  "23b23d8eaafd2c1b": "Nästa meddelande bygger om cachen",
-  "f3327add7b75ba43": ["Nästa meddelande bygger om ", ["tokens"], " tokens"],
-  "5a481364a5ff0c3f": "Den här leverantören anger inte hur länge den behåller cachen",
-  "1b1c8ba9f0b18bf9": ["Cachen byggdes om: den gick ut efter ", ["duration"], " inaktivitet"],
-  "82ad96a2864cc726": "Cachen byggdes om: modellen ändrades",
-  "c4a3de833b841aab": "Cachen byggdes om",
   "d8c1d99f74954d77": "Ingen miljö är vald.",
   "68a71b09cb86bb87": "Den här anslutningen kan inte starta om resursövervakaren.",
   "1a7617a039b685ae": ["Stäng terminalen ”", ["label"], "”?"],
@@ -11014,16 +11001,6 @@
   "3a02a2fef4bc8115": "Aktivitet",
   "2e3883e61e916493": "bild",
   "ba2e438fdf4bed98": "Verktygsanrop",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv agent"],
-        "other": [["count"], " aktiva agenter"]
-      }
-    ]
-  ],
   "f4863adc6ba72b82": "Konfigurationsskript",
   "573cc24c455d486e": [
     "Konfigurationen i bakgrunden körs fortfarande: ",
@@ -14535,8 +14512,18 @@
   "0bfeccb3889fefd7": "Kommentar",
   "c92c71007261fb79": "Granskningen skickades",
   "1549a5d96bbb3b25": "Godkänn",
-  "f398801cdffd7c63": "Du godkände",
-  "7a05b13179a956f4": "Utan skrivbehörighet syns ditt godkännande, men det räknas inte till de obligatoriska granskningarna.",
+  "30f9faf608c0b074": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Ändringsbegäran",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " godkänd"
+  ],
   "0521b5748d7f17ca": "Begär ändringar",
   "3b15f9504d621ef8": "Granskningen kunde inte skickas",
   "796008d45d7ae861": "Värden nekade granskningen. Ditt utkast finns kvar så att du kan försöka igen.",
@@ -18304,30 +18291,6 @@
     ]
   ],
   "5fe784fb6801ba4f": "Läsning",
-  "96c58d156554275f": "Skrivet",
-  "0475363ab0dea4b0": "Nytt",
-  "ebc1e612ba0bc5bc": ["gick ut för ", ["duration"], " sedan"],
-  "04438faa722c149b": ["användes för ", ["duration"], " sedan"],
-  "e14200995474dbaa": [
-    "Promptcache: senaste vändan ",
-    ["share"],
-    " cachat",
-    ["clock"],
-    ". ",
-    ["next"]
-  ],
-  "796b5070b7a18005": "Återstående cachetid",
-  "3507e8994d72ecce": ["Andel cachat under de senaste ", ["count"], " vändorna: ", ["shares"]],
-  "54bad36d9f31f591": "Promptcache",
-  "2eb06895f94cd8f2": "Senaste vändan",
-  "923094ef99b9bb38": [
-    "Senaste ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " vändorna"
-  ],
   "5a79186d58d2f394": "Skrivning",
   "bfbd9339bbb8bc6f": "Tillgängligt när sidan körs i skrivbordsappen.",
   "7c2af1631c00a70c": "Inga rapporterade fel",
@@ -19346,12 +19309,6 @@
   "be82bbfef472ab44": "Inga inställningar hittades",
   "6dc60d2bf74253b3": "Visa alla navigeringsposter",
   "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
-  "7c3c678178e421ba": "Startar maskinen",
-  "45a94db1bfc7b16d": "Installerar T3 Code",
-  "cbf6859d52b4b422": "Loggar in på GitHub",
-  "4a5814b3b5570f2f": "Klona repository",
-  "b86bdcbd968f1803": ["Lägger till ", ["title"], " på ", ["target"]],
-  "dc32bc936457dd5a": ["Det gick inte att lägga till ", ["title"], " på ", ["target"]],
   "e164e8883d084536": "Välj länkarna i sidofältet. Inställningar visas alltid. Sparas på den här enheten.",
   "7d79f3ae32610465": [
     {
@@ -20577,21 +20534,8 @@
   "e63d54d19bfab6c5": [["server"], " togs bort"],
   "3945df5ce3096fc9": ["Logga ut från ", ["server"]],
   "ca1bdac0c5379462": ["Kontrollera ", ["server"], " igen"],
+  "4f9386d0bebc066a": ["Mer för ", ["server"]],
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
-  "88159ef0732ea254": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " MCP-server kräver åtgärd"],
-        "other": [["count"], " MCP-servrar kräver åtgärd"]
-      }
-    ]
-  ],
-  "7acaee18e3a7470e": ["Inloggning krävs för ", ["provider"]],
-  "30a9a76e5bc07697": ["Kunde inte starta i ", ["provider"]],
-  "961326a902d7b9df": ["Ta bort ", ["server"], " från T3 Code"],
-  "84f36e855a325b37": "Agenter i T3 Code slutar läsa in den här servern. Den ursprungliga konfigurationen finns kvar. Du kan aktivera servern igen under Hittade i dina agenter.",
   "ed16b7112186fcee": "Hittade i dina agenter",
   "ac0e43322ffe0fa7": "Visa servrar från",
   "79a8700babd53540": "Redan i T3 Code.",
@@ -20626,7 +20570,7 @@
   "09699211838572a5": "Kräver inloggning",
   "4cfc9c05b5b568d7": "Andra servrar",
   "ce3e67b64d87bb9c": "Loggar ut …",
-  "1982fcdabf3508e7": "T3 Code loggar ut dig om ingen annan konfiguration använder inloggningen.",
+  "b8754f7527d78d38": "Agenterna slutar få den från T3 Code, och T3 Code loggar ut från den.",
   "e1c877654d08f0ac": "Agenterna slutar få den från T3 Code.",
   "871c4d2ef9412bb1": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till T3 Code utan att ändra deras filer.",
   "7d15dc75ec276b91": "Läser dina agenters konfigurationer …",
@@ -22317,185 +22261,6 @@
       }
     ]
   ],
-  "ad3e06248e7bc2de": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " modellleverantör i det här projektet."],
-        "other": [["count"], " modellleverantörer i det här projektet."]
-      }
-    ]
-  ],
-  "7d82c275476a1dc5": "Pi hittade inga tillgängliga modeller i det här projektet. Anslut en modellleverantör i Pi och uppdatera sedan statusen.",
-  "9c7c8155b3d62058": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listade Boat-maskiner ", ["count"], " gång"],
-        "other": ["Listade Boat-maskiner ", ["count"], " gånger"]
-      }
-    ]
-  ],
-  "d34aebd1bdd1d17e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte lista Boat-maskiner ", ["count"], " gång"],
-        "other": ["Försökte lista Boat-maskiner ", ["count"], " gånger"]
-      }
-    ]
-  ],
-  "004bb38f5c5abd1e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Startade ", ["count"], " Boat-maskin"],
-        "other": ["Startade ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "4414ffdb020566a4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte starta ", ["count"], " Boat-maskin"],
-        "other": ["Försökte starta ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "8fa422a3d79db3f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Stoppade ", ["count"], " Boat-maskin"],
-        "other": ["Stoppade ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "6b6efd053e26bd21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte stoppa ", ["count"], " Boat-maskin"],
-        "other": ["Försökte stoppa ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "360726c47935f931": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Återupptog ", ["count"], " Boat-maskin"],
-        "other": ["Återupptog ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "8f5f3b10c79a7de3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte återuppta ", ["count"], " Boat-maskin"],
-        "other": ["Försökte återuppta ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "4e8d3f532789d503": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tog bort ", ["count"], " Boat-maskin"],
-        "other": ["Tog bort ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "ad116149f26995ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte ta bort ", ["count"], " Boat-maskin"],
-        "other": ["Försökte ta bort ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "dbfd8410b1a161f6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ändrade ", ["count"], " Boat-maskin"],
-        "other": ["Ändrade ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "a8ea1cfe19815795": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte ändra ", ["count"], " Boat-maskin"],
-        "other": ["Försökte ändra ", ["count"], " Boat-maskiner"]
-      }
-    ]
-  ],
-  "685d634c8b336927": "Välj en mapp på Boat-maskinen.",
-  "b5e5e3f9814822b8": ["Välj en mapp på ", ["machine"], "."],
-  "8c2ca0f025da85be": "Ny Boat-maskin",
-  "4f2c826f0616900c": "Maskinstorlek",
-  "fd38f980e99f8062": [
-    ["summary"],
-    " medan den körs. Den stoppas efter ",
-    [
-      "minutes",
-      "plural",
-      {
-        "one": [["minutes"], " minuts inaktivitet"],
-        "other": [["minutes"], " minuters inaktivitet"]
-      }
-    ],
-    " och startar igen när du öppnar dess tråd."
-  ],
-  "89a6123d60c50156": "Mapp på Boat-maskinen",
-  "4e413b763855a6cf": ["Starta ", ["size"], "-maskin"],
-  "7ed2b350d1ae7fd9": "Körkontext",
-  "5c7acb8921c446ff": "Ny Boat-tråd",
-  "e6ed2d60342d8ba9": "Öppna minne",
-  "c3e8360312c00a21": "Minnen kräver att Engram är installerat i den här trådens miljö.",
-  "4a78c6e6e8ee3fa7": "Tillgängligt när Engram är installerat i den här miljön.",
-  "e337050f764eaf8a": "Minnen",
-  "25cb9b33ac151c15": "Det gick inte att lägga till projektet.",
-  "e4961eca91c0a2e4": "Funktion",
-  "fbe29a5912cbfb77": ["Fas ", ["title"], ", ", ["status"]],
-  "d76ebc29e6b566bc": "Visa hela begäran",
-  "ed60a889d71d45ef": "Konfigurerad. Ändra nyckeln eller hur nya maskiner startar.",
-  "afecdf6e14cf12bc": "Starta en molnmaskin för varje tråd, faktureras bara medan den körs.",
-  "c851e7f328d471f3": "Gentle AI",
-  "4180c594da17fa3f": "Granskning, Pi-profil och verktyg för det här projektet.",
-  "8b79c1d09682f127": "Statuskontroll",
-  "bf3b0949a4df002e": "Verifierar installation, version och modeller.",
-  "879f1e75401557f1": "Uppdatera för att kontrollera installation och modeller igen.",
-  "851798a4c85015c2": "Kontrollerar",
-  "44ad75ab8645e4bf": "Uppdatera status",
-  "a8a527c01eb55cac": "Kunde inte uppdatera leverantörens status",
-  "f5c5cefcda9c4c4b": "Leverantörens statuskontroll kunde inte slutföras.",
-  "7c390b5531bfa4df": ["Kunde inte installera ", ["provider"]],
-  "9fdd063390d56721": "Uppdaterar detaljer om installation, version och modeller.",
-  "2750ac3331e54be1": "Väntar på uppdaterad status efter aktivering.",
-  "3a5103e0beec1836": "Leverantören är redo men inga modeller hittades.",
-  "510ec4e3ab574c85": "CLIProxyAPI",
-  "624e5ab766ad6f2d": ["Väcker ", ["environment"]],
-  "849039a019a7e530": [["environment"], " sover"],
-  "9d37437e37f01b37": "Skicka ett meddelande för att väcka den.",
   "ca238566fb4e2e4a": "Kortkommandon",
   "cae5c3205c01d062": [
     {
@@ -23383,10 +23148,6 @@
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
   "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
-  "291741e84bb0c0fd": "Ändra storlek på bifogade bilder",
-  "0385e3e3daecde0e": "Skala bifogade bilder till högst 2000px på den längsta sidan. Stäng av för att behålla originalmåtten upp till 10 MB; vissa leverantörer avvisar för stora bilder i långa trådar. Sparas på den här enheten.",
-  "1665f300c7036112": "Återställ storleksändring av bifogade bilder till standard",
-  "299583213d216715": "skala förminska 2000px original full upplösning foto skärmdump uppladdning redigerare",
   "ade31d8f3cd4a6ba": [
     "Kopiera ",
     [
@@ -23501,6 +23262,5 @@
   "020d18c320e5dd3f": "Flytta ned",
   "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Inget valt"
+  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]]
 }

@@ -12,14 +12,6 @@ export interface ProviderMaintenanceCapabilities {
    * `latestVersion`, then npm.
    */
   readonly lookupLatestVersion?: Effect.Effect<string | null>;
-  /**
-   * Fetches the installer metadata `lookupLatestVersion` reads. It writes to the host, so only an
-   * explicit update check runs it, once per `key` for lookups that share an installation.
-   */
-  readonly refreshLatestVersionSource?: {
-    readonly key: string;
-    readonly run: Effect.Effect<void>;
-  };
   /** Separates installer release channels that share an update command. */
   readonly latestVersionCacheKey?: string;
   /** Fail closed when the live version lookup cannot verify what an unpinned updater would install. */
@@ -31,17 +23,6 @@ export interface ProviderMaintenanceCapabilities {
   readonly manualCommand?: string;
   /** Updates a runtime T3 Code installed itself, used when there is no `update` command. */
   readonly managedUpdate?: ProviderMaintenanceManagedAction;
-  /**
-   * Runs after `update` succeeds, while the provider's work is still drained: what the provider
-   * loads beside itself (Pi's extensions) and must move with it. Its failure keeps the update.
-   */
-  readonly afterUpdate?: ProviderMaintenanceFollowUp;
-}
-
-export interface ProviderMaintenanceFollowUp {
-  readonly action: ProviderMaintenanceCommandAction;
-  /** What it updates, in a sentence: "Updating {label}", "{label} could not be updated". */
-  readonly label: string;
 }
 
 export interface ProviderMaintenanceManagedAction {
@@ -59,6 +40,4 @@ export interface ProviderMaintenanceCommandAction {
   readonly lockKey: string;
   /** The provider's environment, including its PATH and custom home. */
   readonly env?: NodeJS.ProcessEnv;
-  /** Installs a provider that is missing, rather than updating one that is installed. */
-  readonly installs?: true;
 }

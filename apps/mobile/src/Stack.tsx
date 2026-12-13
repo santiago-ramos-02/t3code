@@ -136,8 +136,6 @@ import {
   ScheduledTaskThreadPickerRouteScreen,
 } from "./features/settings/ScheduledTaskPickerScreens";
 import { SettingsKeyboardRouteScreen } from "./features/settings/SettingsKeyboardRouteScreen";
-import { SettingsGentleAiRouteScreen } from "./features/settings/SettingsGentleAiRouteScreen";
-import { SettingsCliProxyRouteScreen } from "./features/settings/SettingsCliProxyRouteScreen";
 import { SettingsLegalRouteScreen } from "./features/settings/SettingsLegalRouteScreen";
 import {
   SettingsVoiceAdvancedRouteScreen,
@@ -193,8 +191,6 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsLabs: msg("Labs"),
   SettingsProviderAccounts: msg("Providers"),
   SettingsEnvironmentMaintenance: msg("Maintenance"),
-  SettingsGentleAi: msg("Gentle AI"),
-  SettingsCliProxy: msg("CLIProxyAPI"),
   SettingsNotifications: msg("Notifications"),
   SettingsThreads: msg("Threads"),
   SettingsAbout: msg("About"),
@@ -310,16 +306,6 @@ const SETTINGS_SCREENS = {
   SettingsEnvironmentMaintenance: createNativeStackScreen({
     screen: SettingsEnvironmentMaintenanceRouteScreen,
     linking: "settings/maintenance",
-    options: settingsPage(),
-  }),
-  SettingsGentleAi: createNativeStackScreen({
-    screen: SettingsGentleAiRouteScreen,
-    linking: "settings/gentle-ai",
-    options: settingsPage(),
-  }),
-  SettingsCliProxy: createNativeStackScreen({
-    screen: SettingsCliProxyRouteScreen,
-    linking: "settings/cli-proxy",
     options: settingsPage(),
   }),
   SettingsNotifications: createNativeStackScreen({

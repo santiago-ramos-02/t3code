@@ -2,7 +2,6 @@ import type { ProviderInstanceId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 
 // Executions share `room` and an update drains it. A Semaphore lets a smaller request overtake a
@@ -27,11 +26,6 @@ export class ProviderInstallationGate extends Context.Service<
       instanceIds: ReadonlyArray<ProviderInstanceId>,
       effect: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>;
-    /** Like `update`, but only when the instances have no work at all; none otherwise. */
-    readonly updateIfIdle: <A, E, R>(
-      instanceIds: ReadonlyArray<ProviderInstanceId>,
-      effect: Effect.Effect<A, E, R>,
-    ) => Effect.Effect<Option.Option<A>, E, R>;
   }
 >()("t3/provider/ProviderInstallationGate") {}
 
@@ -75,22 +69,5 @@ export const layer = Layer.sync(ProviderInstallationGate, () => {
     );
   });
 
-  const updateIfIdle = Effect.fn("ProviderInstallationGate.updateIfIdle")(function* <A, E, R>(
-    instanceIds: ReadonlyArray<ProviderInstanceId>,
-    effect: Effect.Effect<A, E, R>,
-  ) {
-    const instanceGates = yield* Effect.forEach(Array.from(new Set(instanceIds)).sort(), gateFor);
-    return yield* instanceGates.reduceRight(
-      (inner, gate) =>
-        gate.room
-          .withPermitsIfAvailable(ROOM_PERMITS)(inner)
-          .pipe(
-            gate.turnstile.withPermitsIfAvailable(1),
-            Effect.map((held) => Option.flatten(Option.flatten(held))),
-          ),
-      Effect.asSome(effect),
-    );
-  });
-
-  return ProviderInstallationGate.of({ execute, update, updateIfIdle });
+  return ProviderInstallationGate.of({ execute, update });
 });

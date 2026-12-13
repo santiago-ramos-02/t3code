@@ -725,10 +725,6 @@ describe("planComposerTurn", () => {
     expect(planComposerTurn({ ...running, dispatchMode: "queue" }).shouldQueueBehindActiveRun).toBe(
       true,
     );
-    expect(
-      planComposerTurn({ ...running, phase: "connecting", dispatchMode: "queue" })
-        .shouldQueueBehindActiveRun,
-    ).toBe(true);
     expect(planComposerTurn({ ...running, dispatchMode: "steer" })).toMatchObject({
       shouldQueueBehindActiveRun: false,
       baseBranchForWorktree: null,

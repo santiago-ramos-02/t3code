@@ -1,6 +1,5 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { useBoatMachineSleep } from "../boat/boat";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -99,7 +98,7 @@ import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./T
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
-import { ThreadAgentsSheet } from "./ThreadAgentsSheet";
+import { ThreadAgentsSheet, useThreadHasSubagents } from "./ThreadAgentsSheet";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
@@ -898,7 +897,6 @@ function ThreadRouteContent(
   const routeConnectionError = routeEnvironmentRuntime
     ? runtimeConnectionErrorText(routeEnvironmentRuntime, m)
     : null;
-  const boatSleep = useBoatMachineSleep(environmentId, routeConnectionState);
   const selectedThreadWithDraftSettings = selectedThread
     ? {
         ...selectedThread,
@@ -960,6 +958,9 @@ function ThreadRouteContent(
       : { environmentId: selectedThread.environmentId, threadId: selectedThread.id };
   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
+  const hasSubagents = useThreadHasSubagents(
+    props.inspectorPresentation ? null : selectedThreadDetailRef,
+  );
   const handleOpenGitInspector = () => {
     navigation.setParams({ inspector: undefined });
     setChosenInspectorMode("git");
@@ -1382,6 +1383,7 @@ function ThreadRouteContent(
         branch: null,
         worktreePath: null,
         startFromOrigin: false,
+        worktreeBranchName: "",
       }),
     });
     localResendBusy.current = false;
@@ -1526,6 +1528,8 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
+              hasSubagents={hasSubagents}
+              onOpenAgentsInspector={handleOpenAgentsInspector}
               onReturnToThread={props.onReturnToThread}
             />
           )
@@ -1613,16 +1617,7 @@ function ThreadRouteContent(
         onStopThread={handleRequestStopThread}
         missingWorkspace={missingWorkspace}
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
-        onSendMessage={
-          boatSleep
-            ? (...args) => {
-                // The message waits in the queue until the machine it wakes is connected.
-                boatSleep.wake();
-                return composer.onSendMessage(...args);
-              }
-            : composer.onSendMessage
-        }
-        boatSleep={boatSleep?.state ?? null}
+        onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}
         onReconnectEnvironment={handleReconnectEnvironment}

@@ -101,7 +101,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
 import { cn } from "~/lib/utils";
-import { textDirection } from "~/textDirection";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -270,9 +269,7 @@ function relationshipThreadTitle(input: {
 function LineageTooltipContent(props: { readonly title: string; readonly hint: string }) {
   return (
     <>
-      <span className="block font-medium" dir={textDirection(props.title)}>
-        {props.title}
-      </span>
+      <span className="block font-medium">{props.title}</span>
       <span className="block text-muted-foreground">{props.hint}</span>
     </>
   );
@@ -715,15 +712,6 @@ export function ThreadRelationshipsPanel(props: {
       })),
     ({ remote }) => (isFinishedAgentStatus(remote.status) ? "remotePrevious" : "remoteActive"),
   );
-  // A workflow counts as its running members, not as one agent.
-  const runningAgents = ({ threadId, edge }: (typeof active)[number]) => {
-    const agent = subagentsByThreadId.get(threadId);
-    const group = agent === undefined ? undefined : workflowGroupsById.get(agent.id);
-    if (group === undefined) return edge.status === "running" ? 1 : 0;
-    return [...group.phases.flatMap((phase) => phase.members), ...group.unphasedMembers].filter(
-      (member) => member.status === "running",
-    ).length;
-  };
   const groups: ReadonlyArray<{
     id: string;
     label: string | null;
@@ -743,7 +731,7 @@ export function ThreadRelationshipsPanel(props: {
     (projection?.subagents.filter(
       (agent) => agent.childThreadId === null && agent.status === "running",
     ).length ?? 0) +
-    active.reduce((count, row) => count + runningAgents(row), 0) +
+    active.filter(({ edge }) => edge.status === "running").length +
     reopened.size;
 
   // A linked environment's agent may have delegated this thread from there.
@@ -956,7 +944,6 @@ export function ThreadRelationshipsPanel(props: {
       <LineageSubagentTooltip
         childRef={scopeThreadRef(props.environmentId, threadId)}
         title={threadTitle}
-        agentName={agent.role ?? undefined}
         model={agent.model}
         providerInstanceId={agent.providerInstanceId}
         origin={agent.origin}
@@ -985,10 +972,7 @@ export function ThreadRelationshipsPanel(props: {
           status={rowStatus}
         />
         <span className="min-w-0 flex-1">
-          <span
-            className="block truncate text-left text-sm font-medium leading-4 text-foreground/85"
-            dir={textDirection(threadTitle)}
-          >
+          <span className="block truncate text-left text-sm font-medium leading-4 text-foreground/85">
             {threadTitle}
           </span>
         </span>

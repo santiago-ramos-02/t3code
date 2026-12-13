@@ -25,8 +25,7 @@ export function UsageDailyChart({ days, daily, metric, height }: UsageDailyChart
   );
 
   return (
-    // SwiftUI would push the fixed-height chart down by any safe area the host overlaps (the header).
-    <Host ignoreSafeArea="all" style={{ height, width: "100%" }}>
+    <Host style={{ height, width: "100%" }}>
       <Chart
         type="bar"
         data={data}

@@ -6563,7 +6563,6 @@
   "518bcedca1107e81": "Pin project",
   "48ac658eee08010e": "Project settings",
   "7bb1f03cc97c271a": "Failed to add project",
-  "49bebc42afdc9546": "This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.",
   "26e917e1e9996511": "Windows-style paths are only supported on Windows.",
   "2f2d2f8df1924538": "Relative paths require an active project.",
   "d147f1131d17866e": "Failed to unarchive project",
@@ -8899,18 +8898,6 @@
   "a480b18658a30b68": "Open link",
   "012159ac7b90ba7c": "Unable to open pull request link",
   "de1be67854b45646": "Invalid keybinding.",
-  "444fb0685829af34": "The agent's next request reuses the cache",
-  "efcb422b1b31e8f5": ["The agent's next request reuses ", ["tokens"], " tokens"],
-  "25c8fb3ffb9e4c77": "Next message reuses the cache",
-  "d504ef5790c40d76": ["Next message reuses ", ["tokens"], " tokens"],
-  "db5e7851e3dc6ff9": "The agent's next request rebuilds the cache",
-  "a7326e29ce9faa54": ["The agent's next request rebuilds ", ["tokens"], " tokens"],
-  "23b23d8eaafd2c1b": "Next message rebuilds the cache",
-  "f3327add7b75ba43": ["Next message rebuilds ", ["tokens"], " tokens"],
-  "5a481364a5ff0c3f": "This provider doesn't say how long it keeps the cache",
-  "1b1c8ba9f0b18bf9": ["Rebuilt the cache: it expired after ", ["duration"], " idle"],
-  "82ad96a2864cc726": "Rebuilt the cache: the model changed",
-  "c4a3de833b841aab": "Rebuilt the cache",
   "d8c1d99f74954d77": "No environment is selected.",
   "68a71b09cb86bb87": "This connection cannot restart the resource monitor.",
   "1a7617a039b685ae": ["Close terminal \"", ["label"], "\"?"],
@@ -10888,16 +10875,6 @@
   "3a02a2fef4bc8115": "Activity",
   "2e3883e61e916493": "image",
   "ba2e438fdf4bed98": "Tool calls",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " active agent"],
-        "other": [["count"], " active agents"]
-      }
-    ]
-  ],
   "f4863adc6ba72b82": "Setup script",
   "573cc24c455d486e": [
     "Background setup is still running: ",
@@ -14410,8 +14387,18 @@
   "0bfeccb3889fefd7": "Comment",
   "c92c71007261fb79": "Review submitted",
   "1549a5d96bbb3b25": "Approve",
-  "f398801cdffd7c63": "You approved",
-  "7a05b13179a956f4": "Without write access, your approval is visible but doesn't count toward required reviews.",
+  "30f9faf608c0b074": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " approved"
+  ],
   "0521b5748d7f17ca": "Request changes",
   "3b15f9504d621ef8": "The review could not be submitted",
   "796008d45d7ae861": "The host refused the review. Your draft is still here to try again.",
@@ -18187,23 +18174,6 @@
     ]
   ],
   "5fe784fb6801ba4f": "Read",
-  "96c58d156554275f": "Wrote",
-  "0475363ab0dea4b0": "New",
-  "ebc1e612ba0bc5bc": ["expired ", ["duration"], " ago"],
-  "04438faa722c149b": ["used ", ["duration"], " ago"],
-  "e14200995474dbaa": ["Prompt cache: last turn ", ["share"], " cached", ["clock"], ". ", ["next"]],
-  "796b5070b7a18005": "Cache life left",
-  "3507e8994d72ecce": ["Share cached in the last ", ["count"], " turns: ", ["shares"]],
-  "54bad36d9f31f591": "Prompt cache",
-  "2eb06895f94cd8f2": "Last turn",
-  "923094ef99b9bb38": [
-    "Last ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " turns"
-  ],
   "5a79186d58d2f394": "Write",
   "bfbd9339bbb8bc6f": "Available when this page runs inside the desktop app.",
   "7c2af1631c00a70c": "No reported errors",
@@ -19225,12 +19195,6 @@
   "be82bbfef472ab44": "No settings found",
   "6dc60d2bf74253b3": "Show all navigation entries",
   "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
-  "7c3c678178e421ba": "Starting machine",
-  "45a94db1bfc7b16d": "Installing T3 Code",
-  "cbf6859d52b4b422": "Signing in to GitHub",
-  "4a5814b3b5570f2f": "Clone repository",
-  "b86bdcbd968f1803": ["Adding ", ["title"], " to ", ["target"]],
-  "dc32bc936457dd5a": ["Could not add ", ["title"], " to ", ["target"]],
   "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
   "7d79f3ae32610465": [
     {
@@ -20432,21 +20396,8 @@
   "e63d54d19bfab6c5": ["Removed ", ["server"]],
   "3945df5ce3096fc9": ["Sign out of ", ["server"]],
   "ca1bdac0c5379462": ["Check ", ["server"], " again"],
+  "4f9386d0bebc066a": ["More for ", ["server"]],
   "68175de4e6df4d1d": ["Remove ", ["server"], "?"],
-  "88159ef0732ea254": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " MCP server needs attention"],
-        "other": [["count"], " MCP servers need attention"]
-      }
-    ]
-  ],
-  "7acaee18e3a7470e": [["provider"], " needs a sign-in"],
-  "30a9a76e5bc07697": ["Failed to start in ", ["provider"]],
-  "961326a902d7b9df": ["Remove ", ["server"], " from T3 Code"],
-  "84f36e855a325b37": "Agents in T3 Code will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
   "ed16b7112186fcee": "Found in your agents",
   "ac0e43322ffe0fa7": "Show servers from",
   "79a8700babd53540": "Already in T3 Code.",
@@ -20481,7 +20432,7 @@
   "09699211838572a5": "Needs sign-in",
   "4cfc9c05b5b568d7": "Other servers",
   "ce3e67b64d87bb9c": "Signing out…",
-  "1982fcdabf3508e7": "T3 Code signs out unless another configuration uses this sign-in.",
+  "b8754f7527d78d38": "Agents stop getting it from T3 Code, and T3 Code signs out of it.",
   "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
   "871c4d2ef9412bb1": "Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.",
   "7d15dc75ec276b91": "Reading your agents' configs…",
@@ -22174,185 +22125,6 @@
       }
     ]
   ],
-  "ad3e06248e7bc2de": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " model provider in this project."],
-        "other": [["count"], " model providers in this project."]
-      }
-    ]
-  ],
-  "7d82c275476a1dc5": "Pi found no available models in this project. Connect a model provider in Pi, then refresh status.",
-  "9c7c8155b3d62058": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listed Boat machines ", ["count"], " time"],
-        "other": ["Listed Boat machines ", ["count"], " times"]
-      }
-    ]
-  ],
-  "d34aebd1bdd1d17e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to list Boat machines ", ["count"], " time"],
-        "other": ["Tried to list Boat machines ", ["count"], " times"]
-      }
-    ]
-  ],
-  "004bb38f5c5abd1e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Started ", ["count"], " Boat machine"],
-        "other": ["Started ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "4414ffdb020566a4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to start ", ["count"], " Boat machine"],
-        "other": ["Tried to start ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "8fa422a3d79db3f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Stopped ", ["count"], " Boat machine"],
-        "other": ["Stopped ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "6b6efd053e26bd21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to stop ", ["count"], " Boat machine"],
-        "other": ["Tried to stop ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "360726c47935f931": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Resumed ", ["count"], " Boat machine"],
-        "other": ["Resumed ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "8f5f3b10c79a7de3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to resume ", ["count"], " Boat machine"],
-        "other": ["Tried to resume ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "4e8d3f532789d503": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Deleted ", ["count"], " Boat machine"],
-        "other": ["Deleted ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "ad116149f26995ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to delete ", ["count"], " Boat machine"],
-        "other": ["Tried to delete ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "dbfd8410b1a161f6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Changed ", ["count"], " Boat machine"],
-        "other": ["Changed ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "a8ea1cfe19815795": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to change ", ["count"], " Boat machine"],
-        "other": ["Tried to change ", ["count"], " Boat machines"]
-      }
-    ]
-  ],
-  "685d634c8b336927": "Choose a folder on the Boat machine.",
-  "b5e5e3f9814822b8": ["Choose a folder on ", ["machine"], "."],
-  "8c2ca0f025da85be": "New Boat machine",
-  "4f2c826f0616900c": "Machine size",
-  "fd38f980e99f8062": [
-    ["summary"],
-    " while it runs. It stops after ",
-    [
-      "minutes",
-      "plural",
-      {
-        "one": [["minutes"], " idle minute"],
-        "other": [["minutes"], " idle minutes"]
-      }
-    ],
-    " and wakes when you open its thread."
-  ],
-  "89a6123d60c50156": "Folder on the Boat machine",
-  "4e413b763855a6cf": ["Start ", ["size"], " machine"],
-  "7ed2b350d1ae7fd9": "Run context",
-  "5c7acb8921c446ff": "New Boat thread",
-  "e6ed2d60342d8ba9": "Open memory",
-  "c3e8360312c00a21": "Memories need Engram installed on this thread's environment.",
-  "4a78c6e6e8ee3fa7": "Available when Engram is installed on this environment.",
-  "e337050f764eaf8a": "Memories",
-  "25cb9b33ac151c15": "Could not add the project.",
-  "e4961eca91c0a2e4": "Feature",
-  "fbe29a5912cbfb77": [["title"], " phase, ", ["status"]],
-  "d76ebc29e6b566bc": "Show full request",
-  "ed60a889d71d45ef": "Set up. Change the key or how new machines start.",
-  "afecdf6e14cf12bc": "Start a cloud machine for each thread, billed only while it runs.",
-  "c851e7f328d471f3": "Gentle AI",
-  "4180c594da17fa3f": "Review, Pi profile, and tools for this project.",
-  "8b79c1d09682f127": "Status check",
-  "bf3b0949a4df002e": "Verifying installation, version, and models.",
-  "879f1e75401557f1": "Refresh to re-check installation and models.",
-  "851798a4c85015c2": "Checking",
-  "44ad75ab8645e4bf": "Refresh status",
-  "a8a527c01eb55cac": "Could not refresh provider status",
-  "f5c5cefcda9c4c4b": "The provider status check could not be completed.",
-  "7c390b5531bfa4df": ["Could not install ", ["provider"]],
-  "9fdd063390d56721": "Refreshing installation, version, and model details.",
-  "2750ac3331e54be1": "Waiting for refreshed status after enabling.",
-  "3a5103e0beec1836": "The provider is ready but no models were discovered.",
-  "510ec4e3ab574c85": "CLIProxyAPI",
-  "624e5ab766ad6f2d": ["Waking ", ["environment"]],
-  "849039a019a7e530": [["environment"], " is sleeping"],
-  "9d37437e37f01b37": "Send a message to wake it.",
   "ca238566fb4e2e4a": "Keyboard shortcuts",
   "cae5c3205c01d062": [
     {
@@ -23235,10 +23007,6 @@
   "39b83a62239554fc": "Reset usage limit bar direction to default",
   "1d28859f957f9a4b": "Used",
   "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
-  "291741e84bb0c0fd": "Resize image attachments",
-  "0385e3e3daecde0e": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads. Saved on this device.",
-  "1665f300c7036112": "Reset image attachment resizing to default",
-  "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
   "ade31d8f3cd4a6ba": [
     "Copy ",
     [
@@ -23353,6 +23121,5 @@
   "020d18c320e5dd3f": "Move down",
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
-  "eaf3beb8101eccd9": "None selected"
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]]
 }

@@ -15,7 +15,7 @@ import {
   type ProjectGroupUpdate,
 } from "../../hooks/useProjectGroupUpdate";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
-import { ChevronRightIcon, InfoIcon, Trash2Icon } from "lucide-react";
+import { InfoIcon, Trash2Icon } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 
@@ -583,7 +583,6 @@ function ProjectDetail({
                 key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
                 className="w-full sm:w-64"
-                dir="auto"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}
                 defaultValue={group.displayName}
@@ -646,31 +645,6 @@ function ProjectDetail({
                   <T>Choose file</T>
                 </Button>
               </div>
-            }
-          />
-          <SettingsRow
-            title={gt`Gentle AI`}
-            description={gt`Review, Pi profile, and tools for this project.`}
-            control={
-              <Button
-                size="sm"
-                variant="outline"
-                type="button"
-                // The project stays chosen, so the page opens on this project's settings.
-                onClick={() =>
-                  void navigate({
-                    to: "/settings/gentle-ai",
-                    search: (previous) => ({
-                      project: previous.project,
-                      machine: previous.machine,
-                      checkout: previous.checkout,
-                    }),
-                  })
-                }
-              >
-                <T>Open</T>
-                <ChevronRightIcon aria-hidden />
-              </Button>
             }
           />
           {canOrganize ? (

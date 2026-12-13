@@ -235,10 +235,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
         commandId: CommandId.make("command:archive:records"),
         threadId: parent.threadId,
       });
-      const archived = yield* orchestrator.getThreadProjection(parent.threadId);
-      assert.isNotNull(archived.thread.archivedAt);
-      assert.equal(archived.runs[0]?.delegatedCompletion?.disposition, "disposed");
-      assert.equal(archived.subagents[0]?.completionDelivery?.state, "disposed");
+      assert.isNotNull((yield* orchestrator.getThreadShell(parent.threadId))?.archivedAt);
     }),
   );
 
@@ -306,17 +303,6 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       const offered = yield* Ref.get(offers);
       assert.equal(offered.length, 1);
       assert.equal(offered[0]?.threadId, parent.threadId);
-
-      // The task has finished, but the parent has not acknowledged its result yet.
-      yield* orchestrator.dispatch({
-        type: "thread.archive",
-        commandId: CommandId.make("command:archive:completes"),
-        threadId: parent.threadId,
-      });
-      const archived = yield* orchestrator.getThreadProjection(parent.threadId);
-      assert.equal(archived.subagents[0]?.result, task?.result);
-      assert.equal(archived.subagents[0]?.completionDelivery?.state, "disposed");
-      assert.isNull(archived.runs[0]?.delegatedCompletion?.delivery);
     }),
   );
 });

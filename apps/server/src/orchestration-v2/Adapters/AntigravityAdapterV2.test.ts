@@ -417,10 +417,6 @@ describe("AntigravityAdapterV2 profile MCP wait", () => {
         const runtime = yield* flavor.makeRuntime({
           cwd: profileDirectory,
           mcpServers: [],
-          modelSelection: {
-            instanceId: ProviderInstanceId.make("antigravity-mcp-wait-test"),
-            model: "gemini-test-low",
-          },
         } as unknown as Parameters<typeof flavor.makeRuntime>[0]);
         const dispatched = yield* Deferred.make<void>();
         const prompt = yield* Effect.forkChild(runtime.prompt({ prompt: [] }, { dispatched }), {
@@ -581,10 +577,6 @@ describe("AntigravityAdapterV2 plugin MCP wait", () => {
       const runtime = yield* flavor.makeRuntime({
         cwd: profileDirectory,
         mcpServers: [],
-        modelSelection: {
-          instanceId: ProviderInstanceId.make("antigravity-mcp-wait-test"),
-          model: "gemini-test-low",
-        },
       } as unknown as Parameters<typeof flavor.makeRuntime>[0]);
       const prompt = yield* Effect.forkChild(runtime.prompt({ prompt: [] }), {
         startImmediately: true,

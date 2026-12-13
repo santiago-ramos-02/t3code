@@ -9,22 +9,15 @@ import {
 } from "@t3tools/contracts";
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import {
-  CommandResolutionCache,
-  resolveCommandPath,
-  resolveSpawnCommand,
-} from "@t3tools/shared/shell";
+import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -36,11 +29,7 @@ import * as NodeUtil from "node:util";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import {
-  makeProviderMaintenanceCommandCoordinator,
-  withMachineLockIfFree,
-} from "./providerMaintenanceCommandCoordinator.ts";
+import { makeProviderMaintenanceCommandCoordinator } from "./providerMaintenanceCommandCoordinator.ts";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
   HOMEBREW_UPDATE_LOCK_KEY,
@@ -58,8 +47,6 @@ const isServerProviderUpdateError = Schema.is(ServerProviderUpdateError);
 const UPDATE_OUTPUT_MAX_BYTES = 10_000;
 // Sample installer output because every progress update resends the provider list to all clients.
 const UPDATE_PROGRESS_INTERVAL = Duration.seconds(1);
-const FOLLOW_UP_CHECK_INTERVAL = Duration.hours(1);
-const FOLLOW_UP_INTERVAL = Duration.hours(24);
 const UPDATE_PROGRESS_MAX_LENGTH = 200;
 // An installer may write for minutes without a line ending; only its tail matters.
 const UPDATE_PARTIAL_LINE_MAX_LENGTH = 4_096;
@@ -82,8 +69,6 @@ export interface ProviderMaintenanceRunnerShape {
           readonly targetVersion?: string | undefined;
         },
   ) => Effect.Effect<ServerProviderUpdatedPayload, ServerProviderUpdateError>;
-  /** Updates what idle providers load beside them (Pi's extensions), each at most once a day. */
-  readonly updateFollowUps: Effect.Effect<void>;
 }
 
 export class ProviderMaintenanceRunner extends Context.Service<
@@ -333,14 +318,11 @@ function failureReason(result: ProviderMaintenanceCommandResult): string | null 
   );
 }
 
-function failureMessage(
-  result: ProviderMaintenanceCommandResult,
-  verb: "Install" | "Update",
-): string {
+function failureMessage(result: ProviderMaintenanceCommandResult): string {
   const summary =
     result.exitCode !== null && result.exitCode !== 0
-      ? `${verb} command exited with code ${result.exitCode}`
-      : `${verb} command failed`;
+      ? `Update command exited with code ${result.exitCode}`
+      : "Update command failed";
   const reason = failureReason(result);
   return reason ? `${summary}: ${reason}` : `${summary}.`;
 }
@@ -376,11 +358,9 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
   const manifestService = yield* ModelManifest.ModelManifest;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const httpClient = yield* HttpClient.HttpClient;
-  const path = yield* Path.Path;
   const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
   const serviceScope = yield* Effect.scope;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
-  const settingsService = yield* ServerSettings.ServerSettingsService;
   const runMaintenanceCommand = (
     update: ProviderMaintenanceCommandAction,
     onProgress: (line: string) => Effect.Effect<void>,
@@ -514,23 +494,6 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
       return yield* new ServerProviderUpdateError({
         provider,
         reason: "This provider does not support one-click updates.",
-      });
-    }
-    // A missing provider is installed with the same pipeline; only the wording differs.
-    const installs = capabilities.update?.installs === true;
-    const verb = installs ? "Install" : "Update";
-    if (
-      installs &&
-      (yield* resolveCommandPath("npm").pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provideService(Path.Path, path),
-        Effect.orElseSucceed(() => null),
-      )) === null
-    ) {
-      return yield* new ServerProviderUpdateError({
-        provider,
-        reason:
-          "Installing it needs npm on this environment. Install Node.js, which includes npm, then try again.",
       });
     }
     // Enabled siblings on the same installation show this update's progress; disabled ones are
@@ -715,7 +678,6 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
             }
 
             let postDrainFailure: string | null = null;
-            let followUpFailure: string | null = null;
             const result = yield* command
               ? setRunningMessage("Waiting for running provider work to finish.").pipe(
                   Effect.andThen(instancesSharingInstallation(instanceId, provider, lockKey)),
@@ -761,26 +723,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                         }
                         yield* providerRegistry.prepareUpdate(sharingInstances);
                         yield* setRunningMessage(`Running ${describeCommand(command)}`);
-                        const updated = yield* runMaintenanceCommand(command, setRunningMessage);
-                        const followUp = current.afterUpdate;
-                        if (updated.exitCode === 0 && followUp !== undefined) {
-                          yield* setRunningMessage(`Updating ${followUp.label}`);
-                          const followed = yield* runMaintenanceCommand(
-                            followUp.action,
-                            setRunningMessage,
-                          ).pipe(Effect.result);
-                          if (followed._tag === "Failure" || followed.success.exitCode !== 0) {
-                            followUpFailure = followUp.label;
-                            yield* Effect.logWarning("Provider follow-up update failed", {
-                              provider,
-                              command: describeCommand(followUp.action),
-                              ...(followed._tag === "Success"
-                                ? { output: commandOutput(followed.success) }
-                                : {}),
-                            });
-                          }
-                        }
-                        return updated;
+                        return yield* runMaintenanceCommand(command, setRunningMessage);
                       }),
                     ),
                   ),
@@ -813,14 +756,12 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                   status: "failed",
                   startedAt,
                   finishedAt,
-                  message: failureMessage(result, verb),
+                  message: failureMessage(result),
                   output: commandOutput(result),
                 }),
               );
             }
 
-            // A provider that was missing a moment ago is cached as not found; look again.
-            if (installs) (yield* CommandResolutionCache).clear();
             yield* setRunningMessage("Verifying the installed version");
             const verified = yield* providerRegistry.getProviderMaintenanceCapabilitiesForInstance(
               instanceId,
@@ -868,19 +809,13 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                 finishedAt,
                 message: couldNotVerify
                   ? startupFailure
-                    ? `${verb} command completed, but the provider cannot start: ${startupFailure.trim()}`
-                    : installs
-                      ? "Install command completed, but T3 Code could not find the provider. Its folder may not be on this environment's PATH."
-                      : "Update command completed, but T3 Code could not verify the provider version."
+                    ? `Update command completed, but the provider cannot start: ${startupFailure.trim()}`
+                    : "Update command completed, but T3 Code could not verify the provider version."
                   : stillOutdated
                     ? "Update command completed, but T3 Code still detects an outdated provider version."
-                    : installs
-                      ? "Provider installed."
-                      : needsOpenCodeServerRestart(verifiedProviders)
-                        ? OPENCODE_SERVER_RESTART_MESSAGE
-                        : followUpFailure !== null
-                          ? `Provider updated, but ${followUpFailure} could not be updated.`
-                          : "Provider updated.",
+                    : needsOpenCodeServerRestart(verifiedProviders)
+                      ? OPENCODE_SERVER_RESTART_MESSAGE
+                      : "Provider updated.",
                 output: commandOutput(result),
               }),
             );
@@ -945,78 +880,9 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
     );
   });
 
-  // What a provider loads beside itself also publishes on its own schedule (Pi's extensions), so
-  // it updates about once a day too, only while nothing uses that installation.
-  const followUpRuns = new Map<ProviderInstanceId, number>();
-  const updateFollowUps = Effect.gen(function* () {
-    const settings = yield* settingsService.getSettings.pipe(Effect.option);
-    if (Option.isNone(settings) || !settings.value.enableProviderUpdateChecks) return;
-    const now = yield* Clock.currentTimeMillis;
-    for (const candidate of yield* providerRegistry.getProviders) {
-      const lastRun = followUpRuns.get(candidate.instanceId);
-      if (!candidate.enabled || !candidate.installed) continue;
-      if (lastRun !== undefined && now - lastRun < Duration.toMillis(FOLLOW_UP_INTERVAL)) continue;
-      const capabilities = yield* providerRegistry.getProviderMaintenanceCapabilitiesForInstance(
-        candidate.instanceId,
-        candidate.driver,
-      );
-      const followUp = capabilities.afterUpdate;
-      const lockKey = updateLockKey(capabilities);
-      if (followUp === undefined || lockKey === null) continue;
-      const sharing = yield* instancesSharingInstallation(
-        candidate.instanceId,
-        candidate.driver,
-        lockKey,
-      );
-      // Neither step waits: an update holds the lock while it waits for the gate, so waiting here
-      // could deadlock with it. A busy installation is simply tried at the next check.
-      const ran = yield* installationGate
-        .updateIfIdle(
-          sharing,
-          withMachineLockIfFree(
-            lockKey,
-            runMaintenanceCommand(followUp.action, () => Effect.void).pipe(
-              Effect.map((result) => result.exitCode === 0),
-              Effect.orElseSucceed(() => false),
-            ),
-          ),
-        )
-        .pipe(Effect.map(Option.flatten));
-      if (Option.isNone(ran)) continue;
-      // Instances sharing this installation were just updated too.
-      for (const instanceId of [candidate.instanceId, ...sharing])
-        followUpRuns.set(instanceId, now);
-      if (!ran.value) {
-        yield* Effect.logWarning("Provider follow-up update failed", {
-          provider: candidate.driver,
-          command: describeCommand(followUp.action),
-        });
-      }
-    }
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning("Provider follow-up updates failed", { cause: Cause.pretty(cause) }),
-    ),
-    Effect.withSpan("ProviderMaintenanceRunner.updateFollowUps"),
-  );
-
   return ProviderMaintenanceRunner.of({
     updateProvider,
-    updateFollowUps,
   });
 });
 
-const scheduleFollowUps = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const runner = yield* ProviderMaintenanceRunner;
-    yield* runner.updateFollowUps.pipe(
-      Effect.delay(FOLLOW_UP_CHECK_INTERVAL),
-      Effect.forever,
-      Effect.forkScoped,
-    );
-  }),
-);
-
-export const layer = scheduleFollowUps.pipe(
-  Layer.provideMerge(Layer.effect(ProviderMaintenanceRunner, make())),
-);
+export const layer = Layer.effect(ProviderMaintenanceRunner, make());

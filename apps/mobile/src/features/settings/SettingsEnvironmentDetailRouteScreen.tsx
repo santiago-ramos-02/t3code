@@ -40,7 +40,6 @@ import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
   canMaintainEnvironment,
-  canInstallEnvironmentProvider,
   canUpdateEnvironmentProvider,
   supportsEnvironmentUpdate,
 } from "./environment-maintenance";
@@ -177,7 +176,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     );
   }
 
-  // Installing a missing provider runs the same server pipeline as updating one.
   function requestProviderUpdate(provider: ServerProvider) {
     const instanceId = provider.instanceId;
     if (
@@ -185,7 +183,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       pendingRef.current ||
       updatingProvidersRef.current.has(instanceId) ||
       !readEnvironmentScope(environmentId, AuthProvidersManageScope) ||
-      !(canUpdateEnvironmentProvider(provider) || canInstallEnvironmentProvider(provider))
+      !canUpdateEnvironmentProvider(provider)
     )
       return;
     updatingProvidersRef.current.add(instanceId);
@@ -420,22 +418,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                               }
                             >
                               {provider.updateState.message ??
-                                (provider.installed
-                                  ? {
-                                      queued: gt`Update queued`,
-                                      running: gt`Update running`,
-                                      succeeded: gt`Update succeeded`,
-                                      failed: gt`Update failed`,
-                                      unchanged: gt`Update unchanged`,
-                                    }
-                                  : {
-                                      queued: gt`Install queued`,
-                                      running: gt`Install running`,
-                                      succeeded: gt`Install succeeded`,
-                                      failed: gt`Install failed`,
-                                      unchanged: gt`Install unchanged`,
-                                    }
-                                )[provider.updateState.status]}
+                                {
+                                  queued: gt`Update queued`,
+                                  running: gt`Update running`,
+                                  succeeded: gt`Update succeeded`,
+                                  failed: gt`Update failed`,
+                                  unchanged: gt`Update unchanged`,
+                                }[provider.updateState.status]}
                             </Text>
                           ) : null}
                           {provider.compatibilityAdvisory?.message ? (
@@ -465,14 +454,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                               !canManageProviders
                             }
                             loading={updatingProviders.has(provider.instanceId)}
-                            onPress={() => requestProviderUpdate(provider)}
-                          />
-                        ) : canInstallEnvironmentProvider(provider) ? (
-                          <SettingsActionRow
-                            icon="arrow.down.circle"
-                            label={gt`Install ${{ provider: provider.displayName ?? "Pi" }}`}
-                            disabled={disabled}
-                            loading={pending === provider.instanceId}
                             onPress={() => requestProviderUpdate(provider)}
                           />
                         ) : null}

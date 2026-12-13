@@ -18,8 +18,6 @@ import {
   type WorkflowStep,
   AuthSessionId,
   AuthSourceControlWriteScope,
-  CoreWsRpcGroup,
-  WsRpcGroup,
   AuthTerminalOperateScope,
   CheckpointId,
   CheckpointRef,
@@ -45,6 +43,7 @@ import {
   ProviderThreadId,
   RunId,
   WS_METHODS,
+  WsRpcGroup,
   WsServerRefreshProvidersRpc,
   WsSubscribeServerConfigRpc,
   isListedThreadLineage,
@@ -144,7 +143,6 @@ import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
@@ -200,10 +198,6 @@ import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
-import * as BoatMachines from "./boat/BoatMachines.ts";
-import * as CliProxy from "./cliProxy/CliProxy.ts";
-import * as Engram from "./memory/Engram.ts";
-import * as GentleAi from "./gentleAi/GentleAi.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
@@ -1144,8 +1138,7 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
       for (let index = 0; index < filtered; index++) yield* insert(child.id, true);
       let wake = isLiveWake ? 0 : yield* work("Working");
       const highWater = yield* store.latestApplicationSequence;
-      // Leave the log cold in the stored-event case, as after a server restart.
-      if (mode !== "events") yield* publish(0);
+      yield* publish(0);
 
       let again = 0;
       const items = yield* subscribeOrchestrationV2Shell({
@@ -1645,7 +1638,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(HostResources.HostResources)({}),
   Layer.mock(McpAppRequests.McpAppRequests)({}),
   Layer.mock(McpSignIn.McpSignIn)({}),
-  McpProviderSessions.layer,
   Layer.mock(AgentMcpServers.AgentMcpServers)({}),
   Layer.mock(ModelManifest.ModelManifest)({}),
   Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
@@ -1768,10 +1760,6 @@ it.live.each([
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
         Layer.mock(UsageLimitSources.UsageLimitSources)({}),
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-        Layer.mock(GentleAi.GentleAi)({}),
-        Layer.mock(CliProxy.CliProxy)({}),
-        Layer.mock(BoatMachines.BoatMachines)({}),
-        Layer.mock(Engram.Engram)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
         Layer.mock(DirectEndpoints.DirectEndpoints)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({}),
@@ -1897,10 +1885,6 @@ it.effect.each([
           streamChanges: Stream.never,
         }),
         Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.never,
-        }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () =>
             Deferred.succeed(remoteDiscoveryStarted, undefined).pipe(
@@ -2166,10 +2150,6 @@ it.effect(
       ];
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-        }),
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () =>
@@ -2335,10 +2315,6 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-      Layer.mock(GentleAi.GentleAi)({
-        current: Effect.succeed(GentleAi.NOT_INSTALLED),
-        streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-      }),
       Layer.mock(ServerEnvironment.ServerEnvironment)({
         getDescriptor: Effect.succeed({
           environmentId: EnvironmentId.make("config-scratch-test"),
@@ -2427,7 +2403,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
       );
     const revokedElsewhere = AuthSessionId.make("revoked-elsewhere");
     const responses = yield* Queue.unbounded<AuthAccessStreamEvent>();
-    const server = yield* RpcServer.makeNoSerialization(CoreWsRpcGroup, {
+    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
       ...WS_RPC_SERVER_OPTIONS,
       onFromServer: (response) =>
         response._tag === "Chunk"
@@ -2460,7 +2436,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
               Layer.mock(ExternalLauncher.ExternalLauncher)({}),
               Layer.mock(ProviderRegistry.ProviderRegistry)({}),
               Layer.mock(UsageLimitSources.UsageLimitSources)({}),
-              Layer.mock(GentleAi.GentleAi)({}),
               Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
               Layer.mock(DirectEndpoints.DirectEndpoints)({}),
               Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -2612,11 +2587,6 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       Layer.mock(UsageLimitSources.UsageLimitSources)({
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
-        refresh: Effect.void,
-      }),
-      Layer.mock(GentleAi.GentleAi)({
-        current: Effect.succeed(GentleAi.NOT_INSTALLED),
-        streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
         refresh: Effect.void,
       }),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
@@ -2969,10 +2939,6 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         Layer.fresh(layerConfigSources),
         Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
         Layer.mock(ServerBrowser.ServerBrowser)({}),
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-        }),
       ),
     ),
   ),
@@ -3061,10 +3027,6 @@ it.effect(
       const sourceChanges = yield* PubSub.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>();
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-        }),
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () => Effect.succeed([]),
@@ -3334,12 +3296,8 @@ it.effect(
           Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-          Layer.mock(GentleAi.GentleAi)({
-            current: Effect.succeed(GentleAi.NOT_INSTALLED),
-            streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-          }),
         );
-        const server = yield* RpcServer.makeNoSerialization(CoreWsRpcGroup, {
+        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
           ...WS_RPC_SERVER_OPTIONS,
           onFromServer: (response) =>
             response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
@@ -3429,9 +3387,8 @@ it.effect(
           Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-          Layer.mock(GentleAi.GentleAi)({}),
         );
-        const server = yield* RpcServer.makeNoSerialization(CoreWsRpcGroup, {
+        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
           ...WS_RPC_SERVER_OPTIONS,
           onFromServer: (response) =>
             response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
@@ -3509,7 +3466,6 @@ it.effect("a git action that fails partway still refreshes the repository status
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(UsageLimitSources.UsageLimitSources)({}),
-      Layer.mock(GentleAi.GentleAi)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -3517,7 +3473,7 @@ it.effect("a git action that fails partway still refreshes the repository status
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
     );
-    const server = yield* RpcServer.makeNoSerialization(CoreWsRpcGroup, {
+    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
       ...WS_RPC_SERVER_OPTIONS,
       onFromServer: (response) =>
         response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
@@ -4711,10 +4667,6 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(UsageLimitSources.UsageLimitSources)({}),
-      Layer.mock(GentleAi.GentleAi)({
-        current: Effect.succeed(GentleAi.NOT_INSTALLED),
-        streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-      }),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
@@ -4963,7 +4915,6 @@ const layerWorkflowRpcTest = Layer.mergeAll(
   Layer.fresh(layerConfigSources),
   Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
   Layer.mock(ServerBrowser.ServerBrowser)({}),
-  Layer.mock(GentleAi.GentleAi)({}),
 );
 
 /** A client for the ACP Registry RPCs; `calls` records what reached the agent or the catalog. */
@@ -5283,10 +5234,6 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
 });
 
 const layerOmittableShellTest = Layer.mergeAll(
-  Layer.mock(GentleAi.GentleAi)({
-    current: Effect.succeed(GentleAi.NOT_INSTALLED),
-    streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-  }),
   EventSink.layer.pipe(Layer.provideMerge(Layer.fresh(omittableShellStores))),
   Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
   Layer.mock(ServerBrowser.ServerBrowser)({}),
@@ -5659,10 +5606,6 @@ it.effect(
       ]);
       const scopes = [AuthOrchestrationReadScope, AuthSettingsWriteScope];
       const services = Layer.mergeAll(
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-        }),
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () => Effect.succeed([]),
@@ -5939,10 +5882,6 @@ it.effect(
       yield* PubSub.publish(providerChanges, updatedProviders);
       yield* Queue.take(providerPulled);
       yield* Queue.take(providerPulled);
-      // The status debounce sits behind several stream stages; adjust only once it has parked.
-      yield* TestClock.testClockWith((clock) =>
-        Effect.yieldNow.pipe(Effect.repeat({ until: () => clock.stateUnsafe().sleeps.length > 0 })),
-      );
       yield* TestClock.adjust("1 second");
 
       const legacyProviderEvent = yield* Queue.take(legacyEvents);
@@ -6047,10 +5986,6 @@ it.effect(
       ]);
       const scopes = [AuthOrchestrationReadScope, AuthSettingsWriteScope];
       const services = Layer.mergeAll(
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-        }),
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () => Effect.succeed([]),
@@ -6838,10 +6773,6 @@ it.effect(
         match: null,
       };
       const services = Layer.mergeAll(
-        Layer.mock(GentleAi.GentleAi)({
-          current: Effect.succeed(GentleAi.NOT_INSTALLED),
-          streamChanges: Stream.concat(Stream.make(GentleAi.NOT_INSTALLED), Stream.never),
-        }),
         layerUnusedConfigRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () => Effect.succeed([]),

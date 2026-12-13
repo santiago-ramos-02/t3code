@@ -817,8 +817,6 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "project-delete":
     case "project-clone":
     case "environment-update":
-    case "boat-start":
-    case "boat-action":
     case "theme-set":
     case "mcp-server-update":
     case "mcp-server-remove":

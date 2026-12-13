@@ -9,8 +9,6 @@ import {
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { mFallback, msg, plural, part } from "gt-i18n";
-import type { M } from "gt-i18n";
 
 import { deadlineStore } from "./clock.ts";
 import { getProviderClient } from "./providerClients.ts";
@@ -182,67 +180,6 @@ function resolveProviderModelsForCwd(
   cwd: string | null | undefined,
 ): ServerProvider["models"] {
   return resolveProviderWorkspaceSnapshot(provider, cwd)?.models ?? provider.models;
-}
-
-function withProjectModels(
-  provider: ServerProvider,
-  models: ServerProvider["models"],
-  resolve: M,
-): ServerProvider {
-  if (provider.driver !== "pi" || !provider.installed || provider.status === "error") {
-    return { ...provider, models };
-  }
-  const upstreamCount = new Set(
-    models.flatMap((model) => (!model.isCustom && model.subProvider ? [model.subProvider] : [])),
-  ).size;
-  return {
-    ...provider,
-    models,
-    status: upstreamCount > 0 ? "ready" : "warning",
-    auth: { status: "unknown" },
-    message:
-      upstreamCount > 0
-        ? resolve(
-            msg`${plural(
-              { count: upstreamCount },
-              {
-                one: part`${{ count: upstreamCount }} model provider in this project.`,
-                other: part`${{ count: upstreamCount }} model providers in this project.`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`Pi found no available models in this project. Connect a model provider in Pi, then refresh status.`,
-          ),
-  };
-}
-
-export function resolveProviderForCwd(
-  provider: ServerProvider,
-  cwd: string | null | undefined,
-  resolve: M = mFallback,
-): ServerProvider {
-  const models = resolveProviderModelsForCwd(provider, cwd);
-  const scoped =
-    models === provider.models ? provider : withProjectModels(provider, models, resolve);
-  const descriptors = resolveProviderWorkspaceSnapshot(provider, cwd)?.optionDescriptors;
-  if (descriptors === undefined) return scoped;
-  const overriddenIds = new Set(descriptors.map((descriptor) => descriptor.id));
-  return {
-    ...scoped,
-    models: scoped.models.map((model) => ({
-      ...model,
-      capabilities: {
-        ...model.capabilities,
-        optionDescriptors: [
-          ...(model.capabilities?.optionDescriptors ?? []).filter(
-            (descriptor) => !overriddenIds.has(descriptor.id),
-          ),
-          ...descriptors,
-        ],
-      },
-    })),
-  };
 }
 
 /** Providers keep their identity unless the cwd has its own catalog. */

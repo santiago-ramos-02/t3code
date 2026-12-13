@@ -12,11 +12,7 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
-import {
-  type BoatEnvironmentOption,
-  type EnvMode,
-  type EnvironmentOption,
-} from "../BranchToolbar.logic";
+import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
@@ -27,8 +23,6 @@ import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
-import { ThreadMemoryPanel } from "../memory/ThreadMemoryPanel";
-import { ThreadFeaturePanel } from "./ThreadFeaturePanel";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import {
@@ -89,7 +83,6 @@ interface ThreadDetailsPanelProps extends Pick<
   availableEnvironments: readonly EnvironmentOption[];
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
-  boatEnvironment?: BoatEnvironmentOption | undefined;
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onEnvModeChange: (mode: EnvMode) => void;
   envMode: EnvMode;
@@ -222,7 +215,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 : {})}
               autoEnvironmentLabel={props.autoEnvironmentLabel}
               onAutoEnvironment={props.onAutoEnvironment}
-              boatEnvironment={props.boatEnvironment}
               {...branchToolbarProps}
               // Workspace modes follow the composer's rule, not this folder's own status.
               showGitControls={props.offersWorkspaceModes}
@@ -309,18 +301,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 environmentId={props.environmentId}
                 threadId={props.threadId}
               />
-            ) : null,
-          feature:
-            density === "full" && !props.draftId && visible.feature ? (
-              <ThreadFeaturePanel
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                cwd={props.gitCwd}
-              />
-            ) : null,
-          memory:
-            density === "full" && !props.draftId && visible.memory ? (
-              <ThreadMemoryPanel environmentId={props.environmentId} threadId={props.threadId} />
             ) : null,
           relationships:
             density === "full" && !props.draftId && (visible.lineage || visible.sideChats) ? (

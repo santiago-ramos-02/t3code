@@ -217,9 +217,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return null;
   }
 
-  const header =
-    activeQuestion.header === activeQuestion.question ? "Question" : activeQuestion.header;
-
   const promptDirection = markdownProseDirection(
     prompt.questions
       .flatMap((question) => [
@@ -256,9 +253,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               "min-w-0 text-muted-foreground",
               isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
             )}
-            dir={textDirection(header)}
+            dir={textDirection(activeQuestion.header)}
           >
-            {header}
+            {activeQuestion.header}
           </span>
           {isCollapsed ? (
             <>

@@ -470,8 +470,6 @@ function refineWithSpec(input: {
         ? Effect.fail(new UnknownRemoteUnanswered())
         : Effect.succeed(provider);
     }),
-    Effect.when(isExecutableOnPath(spec.executable)),
-    Effect.map(Option.getOrNull),
   );
 }
 

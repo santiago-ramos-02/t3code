@@ -84,20 +84,6 @@ describe("RPC authorization scopes", () => {
     }
   });
 
-  it("keeps the Boat key behind settings and billed machines behind operate scope", () => {
-    expect(requiredScopeForRpcMethod(WS_METHODS.boatSubscribeStatus)).toBe(
-      AuthOrchestrationReadScope,
-    );
-    expect(requiredScopeForRpcMethod(WS_METHODS.boatConfigure)).toBe(AuthSettingsWriteScope);
-    for (const method of [
-      WS_METHODS.boatSpawn,
-      WS_METHODS.boatPair,
-      WS_METHODS.boatMachineAction,
-    ]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
-    }
-  });
-
   it("still lets readers load settings the way installed Swift clients ask", () => {
     expect(requiredScopeForRpcMethod("server.getSettings")).toBe(AuthOrchestrationReadScope);
   });
@@ -473,11 +459,6 @@ describe("settings mutation authorization", () => {
       expect(handled).toBe(2);
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({
-          patch: { removeProjectMcpServer: { projectId: ProjectId.make("project"), name: "docs" } },
-        }).pipe(Effect.flip),
-      ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
-      expect(
-        yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { defaultRuntimeMode: "full-access" },
           providerInstanceMutation,
         }).pipe(Effect.flip),
@@ -514,13 +495,6 @@ describe("settings mutation authorization", () => {
           yield* client[WS_METHODS.serverUpdateSettings]({
             patch: {},
             providerInstanceMutation,
-          }).pipe(Effect.flip),
-        ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
-        expect(
-          yield* client[WS_METHODS.serverUpdateSettings]({
-            patch: {
-              removeProjectMcpServer: { projectId: ProjectId.make("project"), name: "docs" },
-            },
           }).pipe(Effect.flip),
         ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
         expect(

@@ -137,8 +137,8 @@ export default function BinaryViewer(props: {
   const [downloadTooLarge, setDownloadTooLarge] = useState<PreviewFailure | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const nextEntryIdRef = useRef(0);
-  const activeEntryIdRef = useRef<number | null>(null);
+  // The worker answers entry requests in order; replies to members the user left are dropped.
+  const entryRepliesRef = useRef({ pending: 0, dismissed: 0 });
   const archiveHeaderRef = useRef<HTMLDivElement | null>(null);
   const archiveListRef = useRef<HTMLDivElement | null>(null);
   const send = (request: BinaryWorkerRequest) => {
@@ -146,7 +146,6 @@ export default function BinaryViewer(props: {
     setError(null);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
-      activeEntryIdRef.current = null;
       setError(m(msg("This file took too long to preview. Close it and try again.")));
       setBusy(false);
       workerRef.current?.terminate();
@@ -163,7 +162,6 @@ export default function BinaryViewer(props: {
     workerRef.current = worker;
     const fail = (message: string) => {
       if (controller.signal.aborted) return;
-      activeEntryIdRef.current = null;
       setError(message);
       setBusy(false);
       controller.abort();
@@ -184,9 +182,13 @@ export default function BinaryViewer(props: {
     worker.addEventListener("message", (event: MessageEvent<BinaryWorkerResult>) => {
       if (controller.signal.aborted) return;
       const result = event.data;
-      if (result.type === "entry" || (result.type === "error" && result.id !== undefined)) {
-        if (result.id !== activeEntryIdRef.current) return;
-        activeEntryIdRef.current = null;
+      const replies = entryRepliesRef.current;
+      if (replies.pending > 0 && (result.type === "entry" || result.type === "error")) {
+        replies.pending -= 1;
+        if (replies.dismissed > 0) {
+          replies.dismissed -= 1;
+          return;
+        }
       }
       if (timerRef.current) clearTimeout(timerRef.current);
       setBusy(false);
@@ -240,7 +242,6 @@ export default function BinaryViewer(props: {
       controller.abort();
       worker.terminate();
       workerRef.current = null;
-      activeEntryIdRef.current = null;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- One worker owns this keyed file and its message stream.
@@ -308,16 +309,15 @@ export default function BinaryViewer(props: {
             onPress={() => {
               const nextFolder = selectedPath ? folder : folder.replace(/(?:[^/]+)?\/$/, "");
               const reachesRoot = !nextFolder;
-              const cancelledId = selectedPath ? activeEntryIdRef.current : null;
-              if (cancelledId !== null) {
-                activeEntryIdRef.current = null;
-                if (timerRef.current) clearTimeout(timerRef.current);
-                workerRef.current?.postMessage({ type: "cancel-entry", id: cancelledId });
-              }
               flushSync(() => {
                 setError(null);
                 setEntry(null);
-                if (cancelledId !== null) setBusy(false);
+                const replies = entryRepliesRef.current;
+                if (selectedPath && replies.pending > replies.dismissed) {
+                  replies.dismissed += 1;
+                  if (timerRef.current) clearTimeout(timerRef.current);
+                  setBusy(false);
+                }
                 if (selectedPath) setSelectedPath(null);
                 else setFolder(nextFolder);
               });
@@ -463,11 +463,10 @@ export default function BinaryViewer(props: {
                         flushSync(() => {
                           if (item.directory) setFolder(`${item.path}/`);
                           else {
-                            const id = ++nextEntryIdRef.current;
-                            activeEntryIdRef.current = id;
                             setSelectedPath(item.path);
                             setEntry(null);
-                            send({ type: "entry", id, path: item.entryPath });
+                            entryRepliesRef.current.pending += 1;
+                            send({ type: "entry", path: item.entryPath });
                           }
                         });
                         archiveHeaderRef.current

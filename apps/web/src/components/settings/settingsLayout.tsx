@@ -1,5 +1,4 @@
 import { SettingsGroup } from "./SettingsGroup";
-import { textDirection } from "../../textDirection";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
@@ -222,8 +221,8 @@ export function SettingsSection({
   children,
   className,
   ...sectionProps
-}: Omit<ComponentPropsWithoutRef<"section">, "title"> & {
-  title: ReactNode;
+}: ComponentPropsWithoutRef<"section"> & {
+  title: string;
   hideTitle?: boolean;
   icon?: ReactNode;
   titleAction?: ReactNode;
@@ -252,9 +251,7 @@ export function SettingsSection({
           <div className="flex min-w-0 items-center gap-1">
             <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground">
               {icon}
-              <span dir={typeof title === "string" ? textDirection(title) : undefined}>
-                {title}
-              </span>
+              {title}
             </h2>
             {titleAction}
           </div>

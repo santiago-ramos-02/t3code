@@ -15,7 +15,6 @@ import type {
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemStatus,
 } from "@t3tools/contracts";
-import { compactEngramToolCall } from "@t3tools/shared/engramTools";
 import {
   dedupeSubagentBodies,
   dedupeTurnItemBodies,
@@ -513,13 +512,10 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
       };
     case "dynamic_tool": {
       const { output: rawOutput, ...projected } = item;
-      const compact = compactDynamicToolOutput(rawOutput, item.toolName);
-      // Engram memory calls keep the few fields the activity log and Memory links read.
-      const engram = compactEngramToolCall(item.toolName, item.input, rawOutput);
-      const output = engram === undefined ? compact : { ...compact, ...engram.output };
+      const output = compactDynamicToolOutput(rawOutput, item.toolName);
       return {
         ...projected,
-        input: engram?.input ?? summarizeDynamicValue(item.input),
+        input: summarizeDynamicValue(item.input),
         ...(output === undefined ? {} : { output }),
         ...(hasDynamicValue(rawOutput) ? { outputOmitted: true } : {}),
       };

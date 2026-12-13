@@ -153,7 +153,7 @@ vi.mock("../lib/composerImages", async (importOriginal) => ({
   removePersistedComposerAttachmentFile: composerAttachmentCleanupMocks.remove,
 }));
 
-vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
+vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid", randomHex: () => "0000" }));
 vi.mock("./assets", () => ({ assetEnvironment: {} }));
 vi.mock("./attachments", () => ({ attachmentEnvironment: {} }));
 vi.mock("./session", () => ({ environmentSession: {} }));
@@ -1456,20 +1456,6 @@ describe("mobile composer drafts", () => {
     });
     retargetNewTaskDraft(key, to);
     expect(getComposerDraftSnapshot(key).workspaceSelection).toBeUndefined();
-
-    // A Boat machine checks out the same repository, so the branch moves without the local path.
-    const branchSelection = {
-      mode: "worktree" as const,
-      branch: "feature/b",
-      worktreePath: "/old-machine/worktrees/feature-b",
-      startFromOrigin: true,
-    };
-    updateComposerDraftSettings(key, { workspaceSelection: branchSelection });
-    retargetNewTaskDraft(key, from, { keepBranch: true });
-    expect(getComposerDraftSnapshot(key).workspaceSelection).toEqual({
-      ...branchSelection,
-      worktreePath: null,
-    });
   });
 
   it("keeps a new worktree's base when a new-task draft switches machine", () => {

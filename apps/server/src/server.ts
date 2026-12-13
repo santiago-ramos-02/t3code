@@ -20,7 +20,6 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentHttpApi, type RepositoryIdentity } from "@t3tools/contracts";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -76,7 +75,6 @@ import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as IssueTrackerBindings from "./persistence/IssueTrackerBindings.ts";
 import * as IssueTrackerRegistry from "./issue/IssueTrackerRegistry.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
-import * as ClaudeCacheLifetime from "./orchestration-v2/Adapters/ClaudeCacheLifetime.ts";
 import * as PullRequestFilesViewed from "./persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReviewGuides from "./persistence/PullRequestReviewGuides.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
@@ -99,7 +97,6 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
-import * as ServerSourceControlHost from "./sourceControl/ServerSourceControlHost.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
@@ -187,8 +184,6 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import * as Socket from "effect/socket/Socket";
-import * as GitHubCredentials from "@t3tools/source-control-github/server/GitHubCredentials";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as Observability from "./observability/Observability.ts";
@@ -251,13 +246,6 @@ import * as ResourceAttribution from "./resourceTelemetry/ResourceAttribution.ts
 import * as ResourceMonitorBinary from "./resourceTelemetry/ResourceMonitorBinary.ts";
 import * as ProcessGroupMetrics from "./resourceTelemetry/ProcessGroupMetrics.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
-import * as GentleAi from "./gentleAi/GentleAi.ts";
-import * as BoatLinks from "./boat/BoatLinks.ts";
-import * as BoatMachines from "./boat/BoatMachines.ts";
-import * as MachineGitTools from "./boat/machineGitTools.ts";
-import * as CliProxy from "./cliProxy/CliProxy.ts";
-import * as Engram from "./memory/Engram.ts";
-import * as GentleAiFootprints from "./gentleAi/GentleAiFootprints.ts";
 import * as AntigravityUsage from "./provider/Drivers/AntigravityUsage.ts";
 import { MuseUsageHome } from "@t3tools/provider-muse/server";
 import * as CursorAccountReader from "@t3tools/provider-cursor/server/CursorAccountReader";
@@ -476,13 +464,6 @@ const layerSourceControlProviderRegistry = SourceControlProviderRegistry.layer.p
   Layer.provideMerge(layerVcsDriverRegistry),
 );
 
-// The host's own GitHub login, which Boat machines are given.
-const layerGitHubCredentials = GitHubCredentials.layer.pipe(
-  Layer.provide(ServerSourceControlHost.layer),
-  Layer.provide(GitVcsDriver.layer),
-  Layer.provide(layerVcsDriverRegistry),
-);
-
 const layerRepositoryIdentityResolver = Layer.effect(
   RepositoryIdentityResolver.RepositoryIdentityResolver,
   Effect.gen(function* () {
@@ -547,7 +528,6 @@ const layerGitWorkflow = GitWorkflowService.layer.pipe(
 
 const layerSourceControlRepositoryService = SourceControlRepositoryService.layer.pipe(
   Layer.provideMerge(GitVcsDriver.layer),
-  Layer.provideMerge(GitHubCredentials.layer),
   Layer.provideMerge(layerSourceControlProviderRegistry),
 );
 
@@ -843,31 +823,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderInstallation.layer,
   ReplayMarkers.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const settings = yield* ServerSettings.ServerSettingsService;
-      const sessions = yield* McpProviderSessions.McpProviderSessions;
-      // A removed or disabled server won't start again to report recovery.
-      const changes = yield* settings.subscribeChanges;
-      let previous = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => undefined));
-      yield* changes.pipe(
-        Stream.runForEach((current) => {
-          const before = previous;
-          previous = current;
-          return sessions.clearStartupFailures(({ name, definedBy, projectId }) => {
-            if (definedBy === "agent") return isAgentMcpServerOff(current, name);
-            if (before === undefined) return false;
-            const config = (value: typeof current) =>
-              projectId === null
-                ? value.mcpServers[name]
-                : value.projectSettingsOverrides[projectId]?.mcpServers?.[name];
-            return JSON.stringify(config(before)) !== JSON.stringify(config(current));
-          });
-        }),
-        Effect.forkScoped,
-      );
-    }),
-  ),
 ).pipe(
   Layer.provideMerge(layerOrchestrationApplication),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
@@ -888,26 +843,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(layerVcs),
   Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice)),
   Layer.provideMerge(layerPersistence),
-  Layer.provideMerge(
-    Layer.mergeAll(
-      Keybindings.layer,
-      UsageLimitSources.layer,
-      GentleAi.layer,
-      CliProxy.layer,
-      BoatMachines.layer.pipe(
-        Layer.provide(ProcessRunner.layer),
-        Layer.provide(layerServerSettings),
-        Layer.provide(layerGitHubCredentials),
-        Layer.provide(Socket.layerWebSocketConstructorGlobal),
-      ),
-      MachineGitTools.layer.pipe(
-        Layer.provide(ProcessRunner.layer),
-        Layer.provide(layerServerSettings),
-        Layer.provide(layerGitHubCredentials),
-      ),
-      Engram.layer,
-    ),
-  ),
+  Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),
   Layer.provideMerge(ProviderRegistry.layer),
   Layer.provideMerge(
     ProviderInstanceRegistryHydration.layer.pipe(
@@ -942,8 +878,6 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
       ResetCreditCoordinator.layer,
       ProviderLatestVersions.layer,
       McpProviderSessions.layer,
-      GentleAiFootprints.layer,
-      ClaudeCacheLifetime.layer,
     ),
   ),
   Layer.provideMerge(
@@ -1069,8 +1003,6 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // delegate_task to a linked environment, from /mcp and the follower above.
   Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
-  // Links to Boat machines, so delegate_task with a machine runs a thread there.
-  Layer.provide(BoatLinks.layer),
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
   Layer.provide(PeerLinkRequests.layer),
   // Moving a thread to a linked environment, from Settings, menus and agents,

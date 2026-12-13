@@ -13,7 +13,6 @@ import {
   NonNegativeInt,
   PositiveInt,
   ProjectId,
-  ProviderThreadId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -130,8 +129,6 @@ export type ServerProviderSlashCommandInput = typeof ServerProviderSlashCommandI
 export const ServerProviderSlashCommand = Schema.Struct({
   name: TrimmedNonEmptyString,
   description: Schema.optional(TrimmedNonEmptyString),
-  // Name of the provider package that supplies it, such as a Pi package; absent for built-ins.
-  package: Schema.optional(TrimmedNonEmptyString),
   input: Schema.optional(ServerProviderSlashCommandInput),
 });
 export type ServerProviderSlashCommand = typeof ServerProviderSlashCommand.Type;
@@ -140,8 +137,6 @@ export const ServerProviderSkill = Schema.Struct({
   name: TrimmedNonEmptyString,
   description: Schema.optional(TrimmedNonEmptyString),
   path: TrimmedNonEmptyString,
-  // Name of the provider package that supplies it, such as a Pi package; absent for built-ins.
-  package: Schema.optional(TrimmedNonEmptyString),
   scope: Schema.optional(TrimmedNonEmptyString),
   enabled: Schema.Boolean,
   displayName: Schema.optional(TrimmedNonEmptyString),
@@ -273,20 +268,7 @@ export const ServerProviderUpdateState = Schema.Struct({
 });
 export type ServerProviderUpdateState = typeof ServerProviderUpdateState.Type;
 
-export const McpStartupFailure = Schema.Struct({
-  name: Schema.String,
-  canDisable: Schema.Boolean,
-  definedBy: Schema.Literals(["agent", "settings", "project"]),
-  projectId: Schema.NullOr(ProjectId),
-  // An agent's OAuth flow needs the session that reported the failure.
-  signIn: Schema.optionalKey(
-    Schema.Struct({ threadId: ThreadId, providerThreadId: ProviderThreadId }),
-  ),
-});
-export type McpStartupFailure = typeof McpStartupFailure.Type;
-
 export const ServerProvider = Schema.Struct({
-  mcpStartupFailures: Schema.optionalKey(Schema.Array(McpStartupFailure)),
   // Only instanceId is stable enough for provider routing.
   instanceId: ProviderInstanceId,
   driver: ProviderDriverKind,
@@ -348,9 +330,6 @@ export const ServerProvider = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   skills: Schema.Array(ServerProviderSkill).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  // True when Gentle AI is set up for this provider's agent, so its threads run with it unless
-  // the thread turns it off. False or absent means Gentle AI plays no part.
-  gentleAi: Schema.optionalKey(Schema.Boolean),
   workspaceSnapshots: Schema.optionalKey(Schema.Array(ServerProviderWorkspaceSnapshot)),
   /**
    * Set when the server rescanned a workspace after a session start and its skills or commands

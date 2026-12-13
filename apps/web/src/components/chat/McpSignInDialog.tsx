@@ -32,13 +32,12 @@ type SignIn =
  * address it lands on, which is often a localhost page on another machine. Callers decide who
  * signs in, the agent or T3.
  */
-export function useMcpSignInDialog(
-  options: {
-    readonly server: string;
-    readonly start: () => Promise<McpSignInStep<string | null>>;
-    readonly complete: (callbackUrl: string) => Promise<McpSignInStep<unknown>>;
-  } | null,
-) {
+export function useMcpSignInDialog(options: {
+  readonly server: string;
+  readonly start: () => Promise<McpSignInStep<string | null>>;
+  readonly complete: (callbackUrl: string) => Promise<McpSignInStep<unknown>>;
+}) {
+  const { server } = options;
   const gt = useGT();
   const formId = useId();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
@@ -46,50 +45,44 @@ export function useMcpSignInDialog(
   const [callbackUrl, setCallbackUrl] = useState("");
   // Counts attempts, so a result that lands after a close or a restart changes nothing.
   const attempt = useRef(0);
-  // A second thread may report the same failure while the browser is open.
-  const [active, setActive] = useState<typeof options>(null);
 
   const close = () => {
     attempt.current += 1;
     setSignIn(null);
-    setActive(null);
   };
-  const done = (server: string) => {
+  const done = () => {
     close();
     toastManager.add({ type: "success", title: gt`Signed in to ${{ server }}` });
   };
   const begin = async () => {
-    const flow = active ?? options;
-    if (!flow) return;
     const current = ++attempt.current;
-    setActive(flow);
     setSignIn({ phase: "starting" });
     setCallbackUrl("");
-    const result = await flow.start();
+    const result = await options.start();
     if (current !== attempt.current) return;
     if (!result.ok) {
       setSignIn({ phase: "failed", url: null, message: result.message });
     } else if (result.value === null) {
-      done(flow.server);
+      done();
     } else {
       setSignIn({ phase: "ready", url: result.value });
     }
   };
   const finish = async (url: string) => {
-    if (!active || callbackUrl.trim().length === 0) return;
+    if (callbackUrl.trim().length === 0) return;
     const current = attempt.current;
     setSignIn({ phase: "finishing", url });
-    const result = await active.complete(callbackUrl.trim());
+    const result = await options.complete(callbackUrl.trim());
     if (current !== attempt.current) return;
     if (!result.ok) {
       setSignIn({ phase: "failed", url, message: result.message });
     } else {
-      done(active.server);
+      done();
     }
   };
   const url = signIn !== null && signIn.phase !== "starting" ? signIn.url : null;
 
-  const dialog = active && (
+  const dialog = (
     <Dialog
       open={signIn !== null}
       onOpenChange={(open) => {
@@ -98,7 +91,7 @@ export function useMcpSignInDialog(
     >
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{gt`Sign in to ${{ server: active.server }}`}</DialogTitle>
+          <DialogTitle>{gt`Sign in to ${{ server }}`}</DialogTitle>
           <DialogDescription>
             <T>
               Approve access in your browser. It then opens a page that may not load: copy that

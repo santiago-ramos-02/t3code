@@ -1,11 +1,7 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -16,13 +12,11 @@ import * as Schema from "effect/Schema";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
-import type * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
+import { isSqlError } from "effect/sql/SqlError";
 
-import { checkMigrations, checkDatabaseFile, isDatabaseBusy } from "./Migrations.ts";
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import { rebuildMessageSearch } from "../orchestration-v2/messageSearchIndex.ts";
-import * as ServerOwnership from "../serverOwnership.ts";
 
 export class DatabaseMissingError extends Schema.TaggedError<DatabaseMissingError>()(
   "DatabaseMissingError",
@@ -68,24 +62,6 @@ export class DatabaseCompactError extends Schema.TaggedError<DatabaseCompactErro
   }
 }
 
-class DatabaseRepairChangedError extends Schema.TaggedError<DatabaseRepairChangedError>()(
-  "DatabaseRepairChangedError",
-  { path: Schema.String },
-) {
-  override get message() {
-    return "The database changed. Check storage and try again.";
-  }
-}
-
-class DatabaseRepairExpiredError extends Schema.TaggedError<DatabaseRepairExpiredError>()(
-  "DatabaseRepairExpiredError",
-  { path: Schema.String },
-) {
-  override get message() {
-    return "The repair request expired. Request a new repair in Settings.";
-  }
-}
-
 export class LegacyDatabaseRemoveError extends Schema.TaggedError<LegacyDatabaseRemoveError>()(
   "LegacyDatabaseRemoveError",
   { path: Schema.String, cause: Schema.Defect() },
@@ -120,7 +96,7 @@ export class DiskSpaceCheckError extends Schema.TaggedError<DiskSpaceCheckError>
   { path: Schema.String, cause: Schema.Defect() },
 ) {
   override get message() {
-    return `Could not check free disk space at ${this.path}. Check access and try again.`;
+    return "Could not check free disk space.";
   }
 }
 
@@ -140,32 +116,16 @@ export class DatabaseInsufficientSpaceError extends Schema.TaggedError<DatabaseI
 
 type LegacyOnlyRecords = { readonly projects: number; readonly threads: number };
 
-type RepairTarget = {
-  readonly file: FileSystem.File.Info;
-  readonly autoVacuum: number;
-};
-
-type ReclaimRequest = {
-  readonly file: FileSystem.File.Info;
-  readonly requestedAt: number;
-  readonly restart: Effect.Effect<void>;
-};
-
-// Only the server run that accepted the request may act on it. A crash drops the request.
-export const ReclaimOnExit = Context.Reference<Deferred.Deferred<ReclaimRequest> | null>(
-  "t3/persistence/DatabaseMaintenance/ReclaimOnExit",
-  { defaultValue: () => null },
-);
-
 export type DatabaseCompactStep = "prune-events" | "vacuum" | "rebuild-search" | "checkpoint";
 
 export class DatabaseMaintenance extends Context.Service<
   DatabaseMaintenance,
   {
     readonly inspect: (databasePath: string) => Effect.Effect<
-      RepairTarget & {
+      {
         readonly databaseBytes: number;
         readonly reclaimableBytes: number;
+        readonly incrementalVacuumEnabled: boolean;
         /** Size of the database from before 0.1.0 still kept beside it, or null. */
         readonly legacyDatabaseBytes: number | null;
         readonly legacyOnlyRecords: LegacyOnlyRecords | null;
@@ -178,7 +138,6 @@ export class DatabaseMaintenance extends Context.Service<
      */
     readonly compact: (
       databasePath: string,
-      target: RepairTarget | ReclaimRequest,
       onStep?: (step: DatabaseCompactStep) => Effect.Effect<void>,
     ) => Effect.Effect<
       {
@@ -187,75 +146,33 @@ export class DatabaseMaintenance extends Context.Service<
         readonly deletedEventCount: number;
         readonly deletedReceiptCount: number;
       },
-      | DatabaseMissingError
-      | DatabaseInUseError
-      | DatabaseRepairChangedError
-      | DatabaseRepairExpiredError
-      | DiskSpaceCheckError
-      | DatabaseInsufficientSpaceError
-      | DatabaseCompactError
-      | Migrator.MigrationError
+      DatabaseMissingError | DatabaseInUseError | DatabaseCompactError
     >;
     /** Deletes only the pre-0.1.0 database; earlier versions still use it. */
     readonly removeLegacyDatabase: (
       databasePath: string,
     ) => Effect.Effect<
       void,
-      | Migrator.MigrationError
-      | DatabaseInUseError
-      | LegacyDatabaseRemoveError
-      | LegacyDatabaseHasUnmigratedRecordsError
+      DatabaseInUseError | LegacyDatabaseRemoveError | LegacyDatabaseHasUnmigratedRecordsError
     >;
   }
 >()("t3/persistence/DatabaseMaintenance") {}
 
-const isDomainError = Schema.is(
-  Schema.Union([
-    DatabaseMissingError,
-    DatabaseInUseError,
-    DatabaseRepairChangedError,
-    DatabaseRepairExpiredError,
-    DiskSpaceCheckError,
-    DatabaseInsufficientSpaceError,
-  ]),
-);
+const isDomainError = Schema.is(Schema.Union([DatabaseMissingError, DatabaseInUseError]));
 
-export const readStorage = Effect.gen(function* () {
+const readStorage = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const pages = yield* sql<{ readonly page_count: number }>`PRAGMA page_count`;
   const free = yield* sql<{ readonly freelist_count: number }>`PRAGMA freelist_count`;
   const size = yield* sql<{ readonly page_size: number }>`PRAGMA page_size`;
   const mode = yield* sql<{ readonly auto_vacuum: number }>`PRAGMA auto_vacuum`;
-  if (!pages[0] || !free[0] || !size[0] || !mode[0]) {
-    return yield* Effect.die(new Error("Missing SQLite storage information"));
-  }
-  const pageSize = size[0].page_size;
+  const pageSize = size[0]?.page_size ?? 0;
   return {
-    databaseBytes: pages[0].page_count * pageSize,
-    reclaimableBytes: free[0].freelist_count * pageSize,
-    autoVacuum: mode[0].auto_vacuum,
+    databaseBytes: (pages[0]?.page_count ?? 0) * pageSize,
+    reclaimableBytes: (free[0]?.freelist_count ?? 0) * pageSize,
+    incrementalVacuumEnabled: mode[0]?.auto_vacuum === 2,
   };
 });
-
-const lockError =
-  (path: string) =>
-  <E>(cause: E) =>
-    isDatabaseBusy(cause) ? new DatabaseInUseError({ path, cause }) : cause;
-
-const checkBeforeMaintenance = Effect.fn("DatabaseMaintenance.checkBeforeMaintenance")(function* (
-  path: string,
-) {
-  yield* checkDatabaseFile(path).pipe(Effect.mapError(lockError(path)));
-});
-
-// Node can report ctime as birthtime, so a checkpoint can change it on the same inode.
-export const sameDatabase = (a: FileSystem.File.Info, b: FileSystem.File.Info) =>
-  a.type === "File" &&
-  b.type === "File" &&
-  a.dev === b.dev &&
-  Option.isSome(a.ino) &&
-  Equal.equals(a.ino, b.ino) &&
-  Equal.equals(a.uid, b.uid);
 
 /**
  * Holds an exclusive lock on the connection's database. In WAL mode this is
@@ -268,9 +185,14 @@ const lockExclusively = Effect.fn("DatabaseMaintenance.lockExclusively")(functio
   const sql = yield* SqlClient.SqlClient;
   yield* sql`PRAGMA busy_timeout = 0`;
   yield* sql`PRAGMA main.locking_mode = EXCLUSIVE`;
-  yield* sql`BEGIN EXCLUSIVE`.pipe(Effect.mapError(lockError(databasePath)));
+  yield* sql`BEGIN EXCLUSIVE`.pipe(
+    Effect.mapError((cause) =>
+      isSqlError(cause) && cause.reason._tag === "LockTimeoutError"
+        ? new DatabaseInUseError({ path: databasePath, cause })
+        : cause,
+    ),
+  );
   yield* sql`COMMIT`;
-  yield* checkMigrations();
 });
 
 const make = Effect.gen(function* () {
@@ -283,8 +205,6 @@ const make = Effect.gen(function* () {
     if (!(yield* fs.exists(databasePath))) {
       return yield* new DatabaseMissingError({ path: databasePath });
     }
-    const resolved = yield* fs.realPath(databasePath);
-    return { resolved, file: yield* fs.stat(resolved) };
   });
 
   const readLegacyOnlyRecords = Effect.fn("DatabaseMaintenance.readLegacyOnlyRecords")(function* (
@@ -312,9 +232,9 @@ const make = Effect.gen(function* () {
 
   const inspect = Effect.fn("DatabaseMaintenance.inspect")(
     function* (databasePath: string) {
-      const { resolved, file } = yield* locate(databasePath);
+      yield* locate(databasePath);
       const storage = yield* readStorage.pipe(
-        Effect.provide(NodeSqliteClient.layer({ filename: resolved, readonly: true })),
+        Effect.provide(NodeSqliteClient.layer({ filename: databasePath, readonly: true })),
       );
       const legacy = legacyPath(databasePath);
       const legacyDatabaseBytes = (yield* fs.exists(legacy))
@@ -327,7 +247,7 @@ const make = Effect.gen(function* () {
               Effect.provide(NodeSqliteClient.layer({ filename: legacy, readonly: true })),
               Effect.orElseSucceed(() => null),
             );
-      return { ...storage, file, legacyDatabaseBytes, legacyOnlyRecords };
+      return { ...storage, legacyDatabaseBytes, legacyOnlyRecords };
     },
     (effect, databasePath) =>
       effect.pipe(
@@ -340,64 +260,35 @@ const make = Effect.gen(function* () {
   const compact = Effect.fn("DatabaseMaintenance.compact")(
     function* (
       databasePath: string,
-      target: RepairTarget | ReclaimRequest,
       onStep: (step: DatabaseCompactStep) => Effect.Effect<void> = () => Effect.void,
     ) {
-      const { resolved, file } = yield* locate(databasePath);
-      if (!sameDatabase(target.file, file)) {
-        return yield* new DatabaseRepairChangedError({ path: databasePath });
-      }
-      yield* checkBeforeMaintenance(resolved);
-      // Never create an empty database if the inspected file disappears before open.
-      const filename = `${NodeURL.pathToFileURL(resolved).href}?mode=rw`;
+      yield* locate(databasePath);
+      const beforeBytes = Number((yield* fs.stat(databasePath)).size);
       const result = yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         yield* lockExclusively(databasePath);
-        const storage = yield* readStorage;
-        // Doctor can deliberately repair an incremental database. Settings only upgrades NONE.
-        const onExit = "requestedAt" in target;
-        const expectedMode = onExit ? 0 : target.autoVacuum;
-        if (storage.autoVacuum !== expectedMode) {
-          return yield* new DatabaseRepairChangedError({ path: databasePath });
-        }
-        yield* checkReclaimSpace(databasePath, storage.databaseBytes - storage.reclaimableBytes);
-        if (!sameDatabase(target.file, yield* fs.stat(databasePath))) {
-          return yield* new DatabaseRepairChangedError({ path: databasePath });
-        }
-        if (onExit) {
-          const age = (yield* Clock.currentTimeMillis) - target.requestedAt;
-          if (age < 0 || age > Duration.toMillis(Duration.minutes(5))) {
-            return yield* new DatabaseRepairExpiredError({ path: databasePath });
-          }
-        }
-        const rewrite = Effect.gen(function* () {
-          const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
-          yield* onStep("prune-events");
-          const summary = yield* maintenance.pruneEventStore();
-          yield* onStep("vacuum");
-          // VACUUM is required to enable incremental auto_vacuum on existing databases.
-          yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
-          yield* sql`VACUUM`;
-          yield* onStep("rebuild-search");
-          yield* rebuildMessageSearch(sql);
-          yield* onStep("checkpoint");
-          yield* sql`PRAGMA wal_checkpoint(TRUNCATE)`;
-          return summary;
-        });
-        // A stop can cancel the checks. Once shutdown starts writing, finish through search and checkpoint.
-        return yield* onExit ? Effect.uninterruptible(rewrite) : rewrite;
+        const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
+        yield* onStep("prune-events");
+        const summary = yield* maintenance.pruneEventStore();
+        yield* onStep("vacuum");
+        // VACUUM is required to enable incremental auto_vacuum on existing databases.
+        yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
+        yield* sql`VACUUM`;
+        yield* onStep("rebuild-search");
+        yield* rebuildMessageSearch(sql);
+        yield* onStep("checkpoint");
+        yield* sql`PRAGMA wal_checkpoint(TRUNCATE)`;
+        return summary;
       }).pipe(
         Effect.provide(
           ProjectionMaintenance.layer.pipe(
-            Layer.provideMerge(NodeSqliteClient.layer({ filename })),
+            Layer.provideMerge(NodeSqliteClient.layer({ filename: databasePath })),
           ),
         ),
-        Effect.provideService(FileSystem.FileSystem, fs),
-        Effect.provideService(Path.Path, path),
       );
       const afterBytes = Number((yield* fs.stat(databasePath)).size);
       return {
-        beforeBytes: Number(file.size),
+        beforeBytes,
         afterBytes,
         deletedEventCount: result.deletedEventCount,
         deletedReceiptCount: result.deletedReceiptCount,
@@ -406,9 +297,7 @@ const make = Effect.gen(function* () {
     (effect, databasePath) =>
       effect.pipe(
         Effect.mapError((cause) =>
-          isDomainError(cause) || cause._tag === "MigrationError"
-            ? cause
-            : new DatabaseCompactError({ path: databasePath, cause }),
+          isDomainError(cause) ? cause : new DatabaseCompactError({ path: databasePath, cause }),
         ),
       ),
   );
@@ -417,8 +306,6 @@ const make = Effect.gen(function* () {
     function* (databasePath: string) {
       const legacy = legacyPath(databasePath);
       if (!(yield* fs.exists(legacy))) return;
-      yield* checkBeforeMaintenance(databasePath);
-      yield* checkBeforeMaintenance(legacy);
       // Delete the database before WAL to preserve commits if unlink fails.
       const removeFiles = Effect.forEach(
         ["", "-wal", "-shm"],
@@ -445,7 +332,6 @@ const make = Effect.gen(function* () {
     (effect, databasePath) =>
       effect.pipe(
         Effect.mapError((cause) =>
-          cause._tag === "MigrationError" ||
           cause._tag === "DatabaseInUseError" ||
           cause._tag === "LegacyDatabaseHasUnmigratedRecordsError"
             ? cause
@@ -459,24 +345,23 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(DatabaseMaintenance, make);
 
-export const reclaimFailurePath = (path: Path.Path, databasePath: string) =>
-  path.join(path.dirname(databasePath), "reclaim-failed");
+/** Settings' Reclaim writes the request; the failure stays for Settings until the next request. */
+export const reclaimFiles = (path: Path.Path, databasePath: string) => ({
+  request: path.join(path.dirname(databasePath), "reclaim-requested"),
+  failure: path.join(path.dirname(databasePath), "reclaim-failed"),
+});
 
-type RepairPaths = { readonly dbPath: string; readonly serverRuntimeStatePath: string };
-
-const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")(
-  function* (paths: RepairPaths, request: ReclaimRequest) {
+/** Runs a repair that Settings requested. The server calls this on exit, once its database is closed. */
+export const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")(
+  function* (databasePath: string) {
     const fs = yield* FileSystem.FileSystem;
-    const failure = reclaimFailurePath(yield* Path.Path, paths.dbPath);
+    const files = reclaimFiles(yield* Path.Path, databasePath);
+    if (!(yield* fs.exists(files.request))) return;
+    // One attempt per request, so a repair killed midway (it rolls back) cannot delay later exits.
+    yield* fs.remove(files.request, { force: true });
     yield* Effect.logInfo("Reclaiming database space before the restart. This can take minutes.");
     const maintenance = yield* DatabaseMaintenance;
-    yield* ServerOwnership.holdServerOwnershipLock(paths.serverRuntimeStatePath).pipe(
-      Effect.catchTags({
-        ServerAlreadyRunningError: (cause) =>
-          Effect.fail(new DatabaseInUseError({ path: paths.dbPath, cause })),
-      }),
-      Effect.andThen(maintenance.compact(paths.dbPath, request)),
-      Effect.scoped,
+    yield* maintenance.compact(databasePath).pipe(
       // Worker threads and agent processes can hold the file for a moment after the server stops.
       Effect.retry({
         times: 10,
@@ -486,12 +371,12 @@ const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")
       Effect.matchEffect({
         onSuccess: (result) =>
           fs
-            .remove(failure, { force: true })
+            .remove(files.failure, { force: true })
             .pipe(Effect.andThen(Effect.logInfo("Reclaimed database space", result))),
         onFailure: (error) =>
           fs
             .writeFileString(
-              failure,
+              files.failure,
               error._tag === "DatabaseInUseError"
                 ? "Another program kept the database open. Close other T3 Code apps and t3 commands on this machine, then try again."
                 : error.message,
@@ -504,21 +389,6 @@ const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")
   },
   Effect.catchCause((cause) => Effect.logWarning("Database space reclamation failed", { cause })),
 );
-
-// Untraced like runServerCommand. Only a Settings restart can win this race with a request.
-export const withReclaimOnExit = Effect.fnUntraced(function* <E, R>(
-  paths: RepairPaths,
-  server: Effect.Effect<never, E, R>,
-) {
-  const pending = yield* Deferred.make<ReclaimRequest>();
-  const request = yield* Effect.raceFirst(
-    server.pipe(Effect.provideService(ReclaimOnExit, pending)),
-    // Give the RPC time to reply before the race interrupts the server and closes its database.
-    Deferred.await(pending).pipe(Effect.tap(() => Effect.sleep("500 millis"))),
-  );
-  yield* runRequestedReclaim(paths, request).pipe(Effect.provide(layer));
-  yield* request.restart;
-});
 
 // SQLite's search order for its temporary files (unixTempFileDir in os_unix.c).
 const sqliteTempDirectory = Effect.gen(function* () {
@@ -542,51 +412,43 @@ const sqliteTempDirectory = Effect.gen(function* () {
   return ".";
 });
 
-const readVolume = Effect.fn("DatabaseMaintenance.readVolume")(function* (directory: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const checkError = (cause: unknown) => new DiskSpaceCheckError({ path: directory, cause });
-  const { dev } = yield* fs.stat(directory).pipe(Effect.mapError(checkError));
-  const stats = yield* Effect.tryPromise({
+const freeBytes = (directory: string) =>
+  Effect.tryPromise({
     try: () => NodeFSP.statfs(directory),
-    catch: checkError,
-  });
-  return { dev, freeBytes: stats.bavail * stats.bsize };
-});
+    catch: (cause) => new DiskSpaceCheckError({ path: directory, cause }),
+  }).pipe(Effect.map((stats) => stats.bavail * stats.bsize));
 
 /**
  * VACUUM copies the live pages to a temporary file, then writes them again to the WAL.
- * Check both volumes before stopping the server and again under the exclusive lock.
+ * Returns the free space the repair needs when either file system has less, else null.
  */
-export const checkReclaimSpace = Effect.fn("DatabaseMaintenance.checkReclaimSpace")(function* (
-  databasePath: string,
-  liveBytes: number,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  // SQLite keeps the VACUUM copy and WAL beside the resolved file, not beside a symlink to it.
-  const resolvedPath = yield* fs
-    .realPath(databasePath)
-    .pipe(Effect.mapError((cause) => new DiskSpaceCheckError({ path: databasePath, cause })));
-  const databaseDirectory = path.dirname(resolvedPath);
-  const tempDirectory = yield* sqliteTempDirectory;
-  const copyBytes = Math.ceil(liveBytes * 1.1);
-  const database = yield* readVolume(databaseDirectory);
-  const temp = yield* readVolume(tempDirectory);
-  const neededBytes = database.dev === temp.dev ? 2 * copyBytes : copyBytes;
-  if (database.freeBytes < neededBytes) {
-    return yield* new DatabaseInsufficientSpaceError({
-      path: databasePath,
-      directory: databaseDirectory,
-      neededBytes,
-      freeBytes: database.freeBytes,
-    });
-  }
-  if (database.dev !== temp.dev && temp.freeBytes < copyBytes) {
-    return yield* new DatabaseInsufficientSpaceError({
-      path: databasePath,
-      directory: tempDirectory,
-      neededBytes: copyBytes,
-      freeBytes: temp.freeBytes,
-    });
-  }
-});
+export const reclaimSpaceShortfall = Effect.fn("DatabaseMaintenance.reclaimSpaceShortfall")(
+  function* (databasePath: string, liveBytes: number) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    // SQLite keeps the VACUUM copy and WAL beside the resolved file, not beside a symlink to it.
+    const resolvedPath = yield* fs
+      .realPath(databasePath)
+      .pipe(Effect.orElseSucceed(() => databasePath));
+    const databaseDirectory = path.dirname(resolvedPath);
+    const tempDirectory = yield* sqliteTempDirectory;
+    const copyBytes = Math.ceil(liveBytes * 1.1);
+    const [databaseFree, tempFree, databaseDevice, tempDevice] = yield* Effect.all([
+      freeBytes(databaseDirectory),
+      freeBytes(tempDirectory),
+      fs.stat(databaseDirectory).pipe(Effect.map((info) => info.dev)),
+      fs.stat(tempDirectory).pipe(Effect.map((info) => info.dev)),
+    ]);
+    if (databaseDevice === tempDevice) {
+      return databaseFree < 2 * copyBytes
+        ? { neededBytes: 2 * copyBytes, freeBytes: databaseFree, directory: databaseDirectory }
+        : null;
+    }
+    if (databaseFree < copyBytes) {
+      return { neededBytes: copyBytes, freeBytes: databaseFree, directory: databaseDirectory };
+    }
+    return tempFree < copyBytes
+      ? { neededBytes: copyBytes, freeBytes: tempFree, directory: tempDirectory }
+      : null;
+  },
+);

@@ -157,9 +157,6 @@ import {
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
-import { BoatEnvironmentRows } from "./BoatSettings";
-import { boatMachineAt } from "@t3tools/client-runtime/boat";
-import { useBoat } from "../../hooks/useBoat";
 import {
   type ConnectDeviceRevokeRequest,
   RevokeConnectDeviceDialog,
@@ -305,16 +302,8 @@ function ConnectionsSettingsContent({
   const savedEnvironments = environments.filter(
     (environment) => environment.entry.target._tag !== "PrimaryConnectionTarget",
   );
-  const boat = useBoat();
-  const boatHost =
-    boat.hostEnvironmentId !== null && boat.status?.configured
-      ? { environmentId: boat.hostEnvironmentId, status: boat.status }
-      : null;
-  // Boat machines are listed under Boat rather than as machines of their own.
   const listedEnvironments = savedEnvironments.filter(
-    (environment) =>
-      !isDesktopLocalConnectionTarget(environment.entry.target) &&
-      boatMachineAt(boat.status, environment.displayUrl) === null,
+    (environment) => !isDesktopLocalConnectionTarget(environment.entry.target),
   );
   const hasPinnedListedEnvironments = listedEnvironments.some((environment) => environment.pinned);
   const savedUpdateStates = useAtomValue(
@@ -1857,25 +1846,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
 
   if (showsAccess) return <SettingsPageContainer>{primarySettings}</SettingsPageContainer>;
 
-  const boatRows = boatHost ? (
-    <BoatEnvironmentRows
-      hostEnvironmentId={boatHost.environmentId}
-      status={boatHost.status}
-      savedEnvironments={savedEnvironments}
-      renderPairedRow={(environment, machine) => (
-        <SavedBackendListRow
-          key={environment.environmentId}
-          environment={environment}
-          removingEnvironmentId={removingSavedEnvironmentId}
-          onSetEnabled={handleSetSavedBackendEnabled}
-          onSetPinned={handleSetEnvironmentPinned}
-          onRemove={handleRemoveSavedBackend}
-          onAddRoute={openAddRoute}
-          boat={{ hostEnvironmentId: boatHost.environmentId, machine, savedEnvironments }}
-        />
-      )}
-    />
-  ) : null;
   return (
     <SettingsPageContainer>
       {desktopBridge ? (
@@ -1982,15 +1952,12 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 </Fragment>
               );
             })}
-            {boatRows}
             <CloudRemoteEnvironmentRows
               primaryEnvironmentId={primaryEnvironmentId}
               savedEnvironments={savedEnvironments}
-              hasOtherRows={boatHost !== null}
             />
           </>
         )}
-        {environmentsView === "map" ? boatRows : null}
       </SettingsSection>
       {hasCloudPublicConfig() ? (
         <RemoveT3ConnectEnvironmentDialog

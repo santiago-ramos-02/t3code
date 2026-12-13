@@ -28,8 +28,6 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/providers"
-  | "/settings/gentle-ai"
-  | "/settings/cli-proxy"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -65,7 +63,7 @@ export interface SettingsSearchItem {
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
-  /** Shown when Tools is available on a connected environment. */
+  /** Shown only where the Labs MCP gateway is on. */
   readonly mcpGatewayOnly?: boolean;
   readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
@@ -112,8 +110,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
-  "/settings/gentle-ai": msg("Gentle AI"),
-  "/settings/cli-proxy": msg("CLIProxyAPI"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -163,8 +159,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
-      "/settings/gentle-ai",
-      "/settings/cli-proxy",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -189,7 +183,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
 
 /**
  * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools when an environment has MCP servers to manage or the Labs gateway on.
+ * Tools only when some environment has the Labs MCP gateway on.
  */
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
@@ -926,14 +920,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Send shortcut"),
     to: "/settings/chat",
     searchTerms: [msg("enter return command ctrl multiline prompt new line composer")],
-  },
-  {
-    id: "resize-image-attachments",
-    title: msg("Resize image attachments"),
-    to: "/settings/chat",
-    searchTerms: [
-      msg("downscale scale 2000px original full resolution photo screenshot upload composer"),
-    ],
   },
   {
     id: "follow-up-behavior",
@@ -1717,10 +1703,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
-  // Like Providers, Gentle AI is machine state shown for the representative environment.
-  "/settings/gentle-ai": null,
-  // Machine state too: the proxy runs on the representative environment.
-  "/settings/cli-proxy": null,
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,

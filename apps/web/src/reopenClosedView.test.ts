@@ -92,24 +92,6 @@ describe("reopenClosedView", () => {
     },
   );
 
-  it("restores a closed memory with its saved identity and title", async () => {
-    const surface = {
-      kind: "memory",
-      id: "memory:7",
-      memoryId: 7,
-      title: "Switched to JWT",
-    } as const;
-    const reopened = await reopenClosedView(
-      { kind: "panel-tab", threadRef, surface },
-      { openPreview: vi.fn(), workspaceAvailable: false },
-    );
-    expect(reopened).toBe(true);
-    const state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
-    expect(state.surfaces).toEqual([surface]);
-    expect(state.activeSurfaceId).toBe(surface.id);
-    expect(state.isOpen).toBe(true);
-  });
-
   it("recreates a server browser tab with its saved URL, viewport, profile, zoom and appearance, then selects its new ID", async () => {
     using _runtime = vi.spyOn(previewRuntime, "previewRuntimeFor").mockReturnValue("server");
     const openPreview = vi.fn(async () => AsyncResult.success({ ...snapshot, tabId: "new-tab" }));

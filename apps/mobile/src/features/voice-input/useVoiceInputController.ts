@@ -10,8 +10,7 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
-import { appAtomRegistry } from "../../state/atom-registry";
-import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
+import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
 import { createVoiceInputTarget } from "./voiceInputSession";
 
@@ -110,16 +109,12 @@ export function useVoiceInputController(input: {
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
-  const isAvailable = isBusy || (global.isAvailable && !global.isBusy);
-  const micVisible = isAvailable && !isBusy && input.ownerKey !== null && !input.hidden;
+  const isAvailable = global.isAvailable && (!global.isBusy || owns);
+  const micVisible = isAvailable && input.ownerKey !== null && !input.hidden;
   const prewarmConnection = useAtomValue(voicePrewarmConnectionAtom);
   useFocusEffect(
     useCallback(() => {
-      if (micVisible && prewarmConnection) {
-        prewarmVoiceDestination(prewarmConnection, () =>
-          appAtomRegistry.get(voiceInputAvailableAtom),
-        );
-      }
+      if (micVisible && prewarmConnection) prewarmVoiceDestination(prewarmConnection);
     }, [micVisible, prewarmConnection]),
   );
   return {

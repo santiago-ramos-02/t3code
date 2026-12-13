@@ -30,8 +30,6 @@ const RIGHT_PANEL_KINDS = [
   "terminal",
   "pull-request",
   "pull-requests",
-  "memory",
-  "memories",
   "subagents",
   "issue",
   "thread",
@@ -96,10 +94,6 @@ export type RightPanelSurface =
       detailTab?: PullRequestDetailTab;
     }
   | { id: "pull-requests"; kind: "pull-requests" }
-  /** One Engram memory on the thread's environment, opened from the thread; several can be open. */
-  | { id: `memory:${number}`; kind: "memory"; memoryId: number; title: string }
-  /** The memories the thread saved and its project keeps, one singleton tab beside `memory` tabs. */
-  | { id: "memories"; kind: "memories" }
   | { id: "subagents"; kind: "subagents" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
@@ -216,14 +210,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      | "file"
-      | "terminal"
-      | "pull-request"
-      | "memory"
-      | "issue"
-      | "thread"
-      | "linked-thread"
-      | "workflow-run"
+      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -232,10 +219,6 @@ interface RightPanelStoreState {
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
-  openMemory: (
-    ref: ScopedThreadRef,
-    memory: { readonly id: number; readonly title: string },
-  ) => void;
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
   openFile: (
@@ -353,7 +336,6 @@ const singletonSurface = (
     | "preview"
     | "terminal"
     | "pull-request"
-    | "memory"
     | "issue"
     | "thread"
     | "linked-thread"
@@ -367,8 +349,6 @@ const singletonSurface = (
       return { id: "files", kind };
     case "pull-requests":
       return { id: "pull-requests", kind };
-    case "memories":
-      return { id: "memories", kind };
     case "subagents":
       return { id: "subagents", kind };
     case "device":
@@ -428,13 +408,6 @@ const terminalSurface = (terminalId: string): RightPanelSurface => ({
   terminalIds: [terminalId],
   activeTerminalId: terminalId,
 });
-
-function memorySurface(memory: {
-  readonly id: number;
-  readonly title: string;
-}): Extract<RightPanelSurface, { kind: "memory" }> {
-  return { id: `memory:${memory.id}`, kind: "memory", memoryId: memory.id, title: memory.title };
-}
 
 export type PullRequestSurface = Extract<RightPanelSurface, { kind: "pull-request" }>;
 
@@ -850,14 +823,6 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                       savedIdOf.set(migrated, surface.id);
                       return [migrated];
                     }
-                    if (surface.kind === "memory") {
-                      return typeof surface.memoryId === "number" &&
-                        Number.isSafeInteger(surface.memoryId) &&
-                        surface.memoryId > 0 &&
-                        typeof surface.title === "string"
-                        ? [memorySurface({ id: surface.memoryId, title: surface.title })]
-                        : [];
-                    }
                     if (surface.kind === "issue") {
                       if (
                         typeof surface.projectId !== "string" ||
@@ -1227,18 +1192,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 const { revealUrl: _previous, ...rest } = entry;
                 return { ...rest, ...surface, ...(revealUrl ? { revealUrl } : {}) };
               }),
-            };
-          }),
-        ),
-      openMemory: (ref, memory) =>
-        set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => {
-            const surface = memorySurface(memory);
-            const next = upsertSurface(current, surface);
-            // Reopening keeps the tab and takes the latest title.
-            return {
-              ...next,
-              surfaces: next.surfaces.map((entry) => (entry.id === surface.id ? surface : entry)),
             };
           }),
         ),

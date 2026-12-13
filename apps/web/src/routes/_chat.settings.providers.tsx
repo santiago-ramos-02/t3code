@@ -27,7 +27,6 @@ function SettingsProvidersRoute() {
     <ProviderSettingsPanel
       environmentId={environment.environmentId}
       {...(target.instanceId ? { instanceId: target.instanceId } : {})}
-      {...(target.projectCwd ? { projectCwd: target.projectCwd } : {})}
       projectIds={
         scope.kind === "project" || scope.kind === "checkout"
           ? scope.members
@@ -43,19 +42,12 @@ function SettingsProvidersRoute() {
 export const Route = createFileRoute("/_chat/settings/providers")({
   validateSearch: (
     raw: Record<string, unknown>,
-  ): {
-    environmentId?: EnvironmentId;
-    instanceId?: ProviderInstanceId | undefined;
-    projectCwd?: string;
-  } => {
+  ): { environmentId?: EnvironmentId; instanceId?: ProviderInstanceId | undefined } => {
     const environmentId = Option.getOrUndefined(decodeEnvironmentId(raw.environmentId));
     return {
       ...(environmentId ? { environmentId } : {}),
       // An explicit undefined stops an invalid raw id from surviving the router's search merge.
       instanceId: Option.getOrUndefined(decodeProviderInstanceId(raw.instanceId)),
-      ...(typeof raw.projectCwd === "string" && raw.projectCwd.trim()
-        ? { projectCwd: raw.projectCwd }
-        : {}),
     };
   },
   component: SettingsProvidersRoute,

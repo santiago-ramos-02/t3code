@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
-  type AtomCommandResult,
   isAtomCommandInterrupted,
   isAtomCommandOutcomeUnknown,
   runAtomCommand,
-  squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
@@ -127,15 +124,6 @@ const unconfirmedForks = makeUnconfirmedSideChatForks(() => ({
   removeItem: (key) => t3Platform().removeSecureItem(key),
 }));
 
-// An interrupted command squashes to Effect's own wording, so it keeps the fallback.
-function failureMessage(
-  failure: Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>,
-  fallback: string,
-): string {
-  if (isAtomCommandInterrupted(failure)) return fallback;
-  return errorDisplayMessage(squashAtomCommandFailure(failure), mNow) ?? fallback;
-}
-
 /**
  * apps/mobile's useStartSideChat: forks `source` into a side chat and sends `prompt` there with the
  * composer's model and permissions. Resolves the new thread, or why it did not start.
@@ -186,9 +174,7 @@ export async function startSideChat(
   if (fork._tag === "Failure") {
     return {
       _tag: "Failed",
-      message: isAtomCommandInterrupted(fork)
-        ? null
-        : failureMessage(fork, mNow(msg("Could not start a side chat."))),
+      message: isAtomCommandInterrupted(fork) ? null : mNow(msg("Could not start a side chat.")),
     };
   }
   const targetRef = { environmentId, threadId: targetThreadId };
@@ -236,7 +222,7 @@ export async function startSideChat(
       discard();
       return {
         _tag: "Failed",
-        message: failureMessage(mode, mNow(msg("Could not set the side chat's permission mode."))),
+        message: mNow(msg("Could not set the side chat's permission mode.")),
       };
     }
   }
@@ -275,10 +261,7 @@ export async function startSideChat(
   );
   if (turn._tag === "Failure") {
     discard();
-    return {
-      _tag: "Failed",
-      message: failureMessage(turn, mNow(msg("Could not send the side chat message."))),
-    };
+    return { _tag: "Failed", message: mNow(msg("Could not send the side chat message.")) };
   }
   return { _tag: "Started", ref: targetRef };
 }

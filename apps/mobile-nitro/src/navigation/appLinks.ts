@@ -190,10 +190,11 @@ export function parseAppLink(href: string): AppLink | null {
     return null;
   }
 
-  rest = rest.split("#")[0] ?? "";
-  const queryStart = rest.indexOf("?");
+  const queryStart = rest.search(/[?#]/);
   const path = (queryStart === -1 ? rest : rest.slice(0, queryStart)).replace(/\/+$/, "");
-  const query = new URLSearchParams(queryStart === -1 ? "" : rest.slice(queryStart + 1));
+  const query = new URLSearchParams(
+    queryStart === -1 ? "" : rest.slice(queryStart + 1).replace(/#.*$/, ""),
+  );
   const segments = path === "" ? [] : path.split("/");
   const host = query.get("host");
 

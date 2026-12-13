@@ -27,9 +27,6 @@ T3 Code runs the coding agents on your machine and gives them one fast interface
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
-> [!NOTE]
-> This is [santiago-ramos-02](https://github.com/santiago-ramos-02)'s fork of [T3 Code](https://github.com/pingdotgg/t3code). It follows upstream closely and adds a full [Gentle AI](https://github.com/santiago-ramos-02/gentle-ai) integration. Every push to `main` publishes a new Nightly.
-
 ## What you get
 
 - **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
@@ -75,35 +72,6 @@ To try it once without an install, run `npx t3@latest`.
 ### Phone
 
 Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
-
-### This fork's Nightly
-
-Download the latest **Nightly** for your system from [this fork's releases](https://github.com/santiago-ramos-02/t3code/releases):
-
-| System               | File                        |
-| -------------------- | --------------------------- |
-| Windows              | `T3-Code-…-x64.exe`         |
-| macOS, Apple Silicon | `T3-Code-…-arm64.dmg`       |
-| macOS, Intel         | `T3-Code-…-x64.dmg`         |
-| Linux                | `T3-Code-…-x86_64.AppImage` |
-
-The app updates itself to each new Nightly. Windows and macOS may warn that the app is unsigned; choose **More info > Run anyway** on Windows, or **Open** from the Finder's context menu on macOS.
-
-### Gentle AI
-
-To use Gentle AI in T3 Code, install [this fork of gentle-ai](https://github.com/santiago-ramos-02/gentle-ai#get-started), which carries the API T3 Code uses:
-
-```powershell
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/santiago-ramos-02/gentle-ai/main/scripts/t3-install.ps1 | iex
-```
-
-```bash
-# macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/santiago-ramos-02/gentle-ai/main/scripts/t3-install.sh | sh
-```
-
-Then open **Settings > Gentle AI** in T3 Code and set it up for the agents you use.
 
 ### Sign in to an agent
 

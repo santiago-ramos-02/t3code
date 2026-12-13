@@ -616,11 +616,7 @@ describe("handoff delivery", () => {
         id: ContextHandoffId.make("handoff:two"),
         history: {
           ...handoff.history!,
-          messages: [
-            ...messages,
-            message("item:three", "assistant", "Latest result"),
-            { ...message("item:four", "user", "Continue"), runId: RunId.make("run:next") },
-          ],
+          messages: [...messages, message("item:three", "assistant", "Latest result")],
         },
       };
       let delivered: ReadonlyArray<unknown> = [];
@@ -641,9 +637,6 @@ describe("handoff delivery", () => {
       assert.notInclude(serialized, "Preserve every line");
       assert.equal(serialized.split("Partial work").length - 1, 1);
       assert.include(serialized, "Latest result");
-      assert.equal(serialized.split("run=run:source").length - 1, 1);
-      assert.include(serialized, "item=item:three");
-      assert.include(serialized, "run=run:next");
     }),
   );
 

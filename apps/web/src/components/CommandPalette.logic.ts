@@ -226,7 +226,7 @@ export interface CommandPaletteItem {
   /** The title as plain text, for searching, when `title` is styled. */
   readonly searchTitle?: string;
   readonly description?: ReactNode;
-  /** Keeps project paths and thread details on their own line. */
+  /** Keeps the description on its own line (a project's path) instead of beside the title. */
   readonly descriptionBelow?: boolean;
   readonly threadContentMatch?: CommandPaletteThreadContentMatch;
   readonly timestamp?: string;
@@ -538,7 +538,6 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         ),
         title: thread.title,
         description,
-        descriptionBelow: true,
         timestamp: formatRelativeTimeLabel(
           thread.latestUserMessageAt ?? thread.updatedAt ?? thread.createdAt,
           undefined,

@@ -66,7 +66,6 @@ import { useEnvironmentQuerySelector } from "../../state/query";
 import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
-import { MemoryToolLink } from "../memory/MemoryToolLink";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
@@ -817,15 +816,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             >
               <T>Open chat</T>
             </button>
-          ) : null}
-          {payload?.type === "dynamic_tool" && threadRef ? (
-            <MemoryToolLink
-              threadRef={threadRef}
-              toolName={payload.toolName}
-              input={payload.input}
-              output={payload.output}
-              onKeyDown={stopRowToggle}
-            />
           ) : null}
           {notifiedSubagentThreadId ? (
             <NotifiedSubagentOpenButton

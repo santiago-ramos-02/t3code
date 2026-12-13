@@ -50,7 +50,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  BrainIcon,
   Bot,
   CircleDotIcon,
   Smartphone,
@@ -188,8 +187,6 @@ export interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
-  /** Thread memories; surfaces without a thread, such as the pull-request list, leave it out. */
-  onAddMemories?: () => void;
   onAddDevice: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
@@ -201,7 +198,6 @@ export interface RightPanelTabsProps {
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
-  memoriesAvailable?: boolean;
   deviceAvailable: boolean;
   subagentsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
@@ -233,7 +229,6 @@ const SURFACE_DISABLED_REASONS = {
   diff: msg("Diff is only available for server threads in Git repositories."),
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
-  memories: msg("Memories need Engram installed on this thread's environment."),
   device: msg("Devices are only available from a thread."),
   subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
@@ -261,7 +256,6 @@ const SURFACE_UNAVAILABLE_HINTS = {
   diff: msg("Available for Git repositories."),
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),
-  memories: msg("Available when Engram is installed on this environment."),
   device: msg("Available from a thread."),
   subagents: msg("No subagents in this thread yet."),
   sideChat: msg("Available after the first message."),
@@ -387,8 +381,6 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
-  /** Thread memories; surfaces without a thread, such as the pull-request list, leave it out. */
-  onAddMemories?: () => void;
   onAddDevice: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
@@ -400,7 +392,6 @@ function RightPanelEmptyState(props: {
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
-  memoriesAvailable?: boolean;
   deviceAvailable: boolean;
   subagentsAvailable: boolean;
   sideChatAvailable: boolean;
@@ -460,14 +451,6 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
       onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
-    },
-    {
-      label: msg("Memories"),
-      icon: BrainIcon,
-      shortcut: "E",
-      available: props.memoriesAvailable === true,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.memories),
-      onClick: props.onAddMemories ?? (() => {}),
     },
     {
       label: msg("Device"),
@@ -644,9 +627,7 @@ function RightPanelEmptyState(props: {
                           key={profile.id}
                           onClick={() => props.onAddBrowserInProfile(profile.id)}
                         >
-                          <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
-                            {profile.name}
-                          </span>
+                          <span className="min-w-0 truncate">{profile.name}</span>
                         </MenuItem>
                       ))}
                     </MenuPopup>
@@ -701,10 +682,6 @@ function surfaceTitle(
       return `#${surface.number}`;
     case "pull-requests":
       return resolve(msg("Linked items"));
-    case "memory":
-      return surface.title;
-    case "memories":
-      return resolve(msg("Memories"));
     case "subagents":
       return resolve(msg("Subagents"));
     case "issue":
@@ -809,9 +786,6 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
-    case "memory":
-    case "memories":
-      return <BrainIcon className="size-3 shrink-0" />;
     case "subagents":
       return (
         <>
@@ -1278,10 +1252,8 @@ function RightPanelTab(
                 environmentId={props.environmentId}
                 title={title}
               />
-            ) : sideChatShell === null ? (
-              title
             ) : (
-              <div dir={textDirection(title)}>{title}</div>
+              title
             )
           }
         />
@@ -1448,14 +1420,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.pullRequests),
       onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
-    },
-    {
-      label: msg("Memories"),
-      icon: BrainIcon,
-      shortcut: "E",
-      available: props.memoriesAvailable === true,
-      disabledReason: messages(SURFACE_DISABLED_REASONS.memories),
-      onClick: props.onAddMemories ?? (() => {}),
     },
     {
       label: msg("Device"),
@@ -1930,12 +1894,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                                   key={profile.id}
                                   onClick={() => props.onAddBrowserInProfile(profile.id)}
                                 >
-                                  <span
-                                    className="min-w-0 truncate"
-                                    dir={textDirection(profile.name)}
-                                  >
-                                    {profile.name}
-                                  </span>
+                                  <span className="min-w-0 truncate">{profile.name}</span>
                                 </MenuItem>
                               ))}
                             </MenuSubPopup>
@@ -2033,7 +1992,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
-            {...(props.onAddMemories ? { onAddMemories: props.onAddMemories } : {})}
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
@@ -2043,7 +2001,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             filesAvailable={props.filesAvailable}
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
-            memoriesAvailable={props.memoriesAvailable === true}
             deviceAvailable={props.deviceAvailable}
             subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}

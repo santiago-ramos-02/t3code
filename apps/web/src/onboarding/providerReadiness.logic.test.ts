@@ -63,23 +63,6 @@ describe("getOnboardingProviderState", () => {
       "install",
     );
   });
-  it("reports Pi probe failures without offering managed install or sign-in", () => {
-    const pi = {
-      ...readyCodex,
-      instanceId: ProviderInstanceId.make("pi"),
-      driver: ProviderDriverKind.make("pi"),
-    };
-
-    expect(
-      getOnboardingProviderState({
-        ...pi,
-        installed: false,
-        status: "error",
-        auth: { status: "unauthenticated" },
-      }),
-    ).toBe("attention");
-    expect(getOnboardingProviderState(pi)).toBe("ready");
-  });
 });
 
 describe("resolveOnboardingProviderLoginCommand", () => {

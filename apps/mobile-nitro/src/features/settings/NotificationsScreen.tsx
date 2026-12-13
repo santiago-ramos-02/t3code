@@ -9,11 +9,7 @@ import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { t3Platform } from "../../platform/native.ts";
 import { cloudAccountAtom, cloudAccountLoadedAtom } from "../../state/cloud.ts";
 import { environmentCatalog } from "../../state/environments.ts";
-import {
-  preferencesAtom,
-  preferencesLoadedAtom,
-  savePreferences,
-} from "../../state/preferences.ts";
+import { preferencesAtom, preferencesLoadedAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { showAlert } from "../../ui/uikit.ts";
@@ -26,7 +22,6 @@ import {
   pushRegistrationAtom,
   readNotificationPermission,
   readPushSessionClerkToken,
-  refreshPushRegistration,
   requestNotificationPermission,
 } from "../notifications/pushRegistration.ts";
 import { ActionRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
@@ -63,7 +58,6 @@ export function NotificationsScreen() {
   const [permission, setPermission] = useState<NotificationPermission | "checking">("checking");
   const [requesting, setRequesting] = useState(false);
   const [liveActivityUpdating, setLiveActivityUpdating] = useState(false);
-  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
   const liveActivityWriteInFlight = useRef(false);
 
   const isAndroid = Platform.OS === "android";
@@ -155,24 +149,6 @@ export function NotificationsScreen() {
       mNow(msg("Disable notifications")),
       mNow(msg`Open system Settings to disable notifications for ${{ product: "T3 Code" }}.`),
     );
-  };
-
-  const onOnlyWhenNeededChange = async (notificationsOnlyWhenNeeded: boolean) => {
-    setSavingOnlyWhenNeeded(true);
-    try {
-      // The switch reads memory, so the relay follows it even if the file write fails.
-      await savePreferences({ notificationsOnlyWhenNeeded }).catch(() => undefined);
-      if (!(await refreshPushRegistration())) {
-        void showAlert(
-          mNow(msg("Couldn't update notifications")),
-          mNow(
-            msg`Your choice is saved, but this device could not reach ${{ product: "T3 Connect" }}. It will apply the next time you open the app.`,
-          ),
-        );
-      }
-    } finally {
-      setSavingOnlyWhenNeeded(false);
-    }
   };
 
   const onLiveActivitiesChange = async (enabled: boolean) => {
@@ -300,13 +276,6 @@ export function NotificationsScreen() {
           value={permission === "checking" ? null : permission === "granted" && notificationsReady}
           disabled={!accountLoaded || requesting}
           onChange={onNotificationsChange}
-        />
-        <ToggleRow
-          title={m(msg("Only when a thread needs you"))}
-          description={m(msg("Approvals, questions and failures. Finished turns stay quiet."))}
-          value={preferencesLoaded ? preferences.notificationsOnlyWhenNeeded : null}
-          disabled={savingOnlyWhenNeeded}
-          onChange={(value) => void onOnlyWhenNeededChange(value)}
         />
         <ToggleRow
           title={liveActivityTitle}

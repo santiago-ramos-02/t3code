@@ -1,5 +1,4 @@
 import {
-  SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE,
   SERVER_EXIT_CODE_MANAGED_POLICY,
   SERVER_EXIT_CODE_STATE_DIR_OWNED,
   DesktopBackendBootstrap,
@@ -795,18 +794,13 @@ describe("DesktopBackendManager", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  // A policy refusal is reported on the first exit, since retrying cannot fix it.
   it.effect.each([
-    { code: 1, exits: 3, kind: "generic", retry: true },
-    { code: SERVER_EXIT_CODE_MANAGED_POLICY, exits: 1, kind: "managed-policy", retry: true },
-    {
-      code: SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE,
-      exits: 1,
-      kind: "incompatible-database",
-      retry: false,
-    },
+    { code: 1, exits: 3, managedPolicy: false },
+    { code: SERVER_EXIT_CODE_MANAGED_POLICY, exits: 1, managedPolicy: true },
   ])(
     "reports exit $code with the server output after $exits exits",
-    ({ code, exits, kind, retry }) =>
+    ({ code, exits, managedPolicy }) =>
       Effect.gen(function* () {
         const message = `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (1 of 3)\n  progress: 1 of 3\nError: Cannot find module 'zod/v4' in /Users/René`;
         const progress: Array<{ current: number; total: number } | null> = [];
@@ -855,12 +849,8 @@ describe("DesktopBackendManager", () => {
         yield* TestClock.adjust(Duration.minutes(1));
         const { exitCount: exitsWhenReported, failure } = yield* Queue.take(reports);
         assert.equal(exitsWhenReported, exits);
-        if (retry) assert.equal(failure.reason, `The server could not start (code=${code}).`);
-        assert.equal(failure.kind, kind);
-        const snapshot = yield* instance.snapshot;
-        assert.equal(snapshot.desiredRunning, retry);
-        assert.equal(snapshot.restartScheduled, retry);
-        if (!retry) assert.equal(exitCount, 1);
+        assert.equal(failure.reason, `The server could not start (code=${code}).`);
+        assert.equal(failure.managedPolicy, managedPolicy);
         assert.isTrue(failure.output.endsWith(message));
         assert.isTrue(failure.output.isWellFormed());
         assert.isTrue(progress.some((value) => value?.current === 1 && value.total === 3));

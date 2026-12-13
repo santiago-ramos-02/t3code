@@ -278,10 +278,9 @@ export function backgroundWorkNowItem(
     };
   });
   const [only] = rows.length === 1 ? rows : [];
-  // Each running workflow reports its own progress, so every one shows, newest first.
-  const reporting = rows
+  const newest = rows
     .filter((row) => row.activity)
-    .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs);
+    .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs)[0];
   const isCommand = (row: (typeof rows)[number]) => row.task.kind !== "subagent";
   const startedAtMs = only?.startedAtMs ?? null;
   return {
@@ -303,21 +302,20 @@ export function backgroundWorkNowItem(
       ) : (
         presentation.title
       ),
-    description: only
-      ? only.activity
-      : reporting.length > 0
-        ? reporting.map((row, index) => (
-            <Fragment key={row.task.taskId}>
-              {index > 0 ? " · " : null}
-              {row.label}: {row.activity}
-            </Fragment>
-          ))
-        : compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
-            <Fragment key={row.taskId}>
-              {index > 0 ? ", " : null}
-              {row.label}
-            </Fragment>
-          )),
+    description: only ? (
+      only.activity
+    ) : newest ? (
+      <>
+        {newest.label}: {newest.activity}
+      </>
+    ) : (
+      compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
+        <Fragment key={row.taskId}>
+          {index > 0 ? ", " : null}
+          {row.label}
+        </Fragment>
+      ))
+    ),
     actions: (
       <>
         {startedAtMs === null ? null : (

@@ -286,9 +286,6 @@ function useSettingsIndexSections(): SettingsListSection[] {
           gt`Source control & issues`,
         ),
         serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
-        // Gentle AI's screen installs it where it is missing, so it is always listed.
-        serverPage("SettingsGentleAi", "slider.horizontal.3", gt`Gentle AI`),
-        serverPage("SettingsCliProxy", "arrow.triangle.branch", gt`CLIProxyAPI`),
       ],
     },
     {

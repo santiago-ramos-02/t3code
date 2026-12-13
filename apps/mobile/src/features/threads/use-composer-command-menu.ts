@@ -37,7 +37,6 @@ import {
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
   detectComposerTrigger,
-  isTriggerAtPromptStart,
   replaceTextRange,
   serializeComposerFileLink,
   type ComposerTrigger,
@@ -63,7 +62,6 @@ import {
 } from "@t3tools/client-runtime/composer-model-mentions";
 import { useAtomRefresh } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { resourcesForGentle } from "@t3tools/client-runtime/piGentleComposer";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 
@@ -226,7 +224,6 @@ export function buildComposerModelItems(
     query,
     (option) => ({
       name: option.label,
-      slug: option.slug,
       ...(option.subtitle ? { subProvider: option.subtitle } : {}),
       driverKind: option.providerDriver,
       providerDisplayName: option.providerLabel,
@@ -280,7 +277,6 @@ export function useComposerCommandMenu({
   hasThread,
   hasCompactableConversation,
   offersUsageLimits = false,
-  gentleEnabled = true,
   enabled = true,
   onChangeDraftMessage,
   onUsageLimits,
@@ -307,8 +303,6 @@ export function useComposerCommandMenu({
   readonly hasThread: boolean;
   readonly hasCompactableConversation: boolean;
   readonly offersUsageLimits?: boolean;
-  /** A Pi thread with Gentle AI off loads none of its packages, so their commands are hidden. */
-  readonly gentleEnabled?: boolean;
   readonly enabled?: boolean;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onUsageLimits?: () => void;
@@ -339,10 +333,7 @@ export function useComposerCommandMenu({
     setLocalSelection({ ownerKey, start: next.start, end: next.end });
 
   const skills = selectedProviderStatus
-    ? resourcesForGentle(
-        resolveProviderSkillsForCwd(selectedProviderStatus, projectCwd),
-        gentleEnabled,
-      )
+    ? resolveProviderSkillsForCwd(selectedProviderStatus, projectCwd)
     : [];
   const selectedProviderInstanceId = selectedProviderStatus?.instanceId;
   const refreshWorkspaceSnapshot = useAtomRefresh(
@@ -425,7 +416,7 @@ export function useComposerCommandMenu({
       const commandItems = buildComposerSlashCommandItems(
         {
           query: q,
-          atMessageStart: isTriggerAtPromptStart(draftMessage, trigger),
+          atMessageStart: trigger.rangeStart === 0,
           hasThread,
           hasCompactableConversation,
           offersUsageLimits,
@@ -435,10 +426,7 @@ export function useComposerCommandMenu({
             ? {
                 ...selectedProviderStatus,
                 slashCommands: getProviderSlashCommandsForSlashMenu(
-                  resourcesForGentle(
-                    resolveProviderSlashCommandsForCwd(selectedProviderStatus, projectCwd),
-                    gentleEnabled,
-                  ),
+                  resolveProviderSlashCommandsForCwd(selectedProviderStatus, projectCwd),
                   visibleSkills,
                   selectedProviderStatus.driver,
                 ),

@@ -297,9 +297,6 @@ type MessageUpdate = {
   readonly _meta?: Meta;
 };
 
-/** One entry of a `state_update` background snapshot: `terminal`, `tool_call`, `subagent`, or a future type. */
-export type BackgroundWork = { readonly type: string; readonly [key: string]: Schema.Json };
-
 export type SessionUpdate =
   | (MessageChunkUpdate & { readonly sessionUpdate: "user_message_chunk" })
   | (MessageChunkUpdate & { readonly sessionUpdate: "agent_message_chunk" })
@@ -318,7 +315,6 @@ export type SessionUpdate =
   | {
       readonly sessionUpdate: "state_update";
       readonly state: "running";
-      readonly background?: ReadonlyArray<BackgroundWork> | null;
       readonly _meta?: Meta;
     }
   | {
@@ -327,13 +323,11 @@ export type SessionUpdate =
       readonly stopReason?: StopReason | null;
       readonly usage?: Usage | null;
       readonly error?: V2.Error | null;
-      readonly background?: ReadonlyArray<BackgroundWork> | null;
       readonly _meta?: Meta;
     }
   | {
       readonly sessionUpdate: "state_update";
       readonly state: "requires_action";
-      readonly background?: ReadonlyArray<BackgroundWork> | null;
       readonly _meta?: Meta;
     }
   | Extract<V2.SessionUpdate, { readonly sessionUpdate: "terminal_update" }>

@@ -7427,7 +7427,6 @@
   "518bcedca1107e81": "Przypnij projekt",
   "48ac658eee08010e": "Ustawienia projektu",
   "7bb1f03cc97c271a": "Nie udało się dodać projektu",
-  "49bebc42afdc9546": "Nazwa tego folderu kończy się białym znakiem, którego nie można zachować w ścieżce projektu. Zmień nazwę folderu i wybierz go ponownie.",
   "26e917e1e9996511": "Ścieżki w stylu Windows są obsługiwane tylko w Windows.",
   "2f2d2f8df1924538": "Ścieżki względne wymagają aktywnego projektu.",
   "d147f1131d17866e": "Nie udało się przywrócić projektu z archiwum",
@@ -9993,18 +9992,6 @@
   "a480b18658a30b68": "Otwórz link",
   "012159ac7b90ba7c": "Nie można otworzyć linku pull requesta",
   "de1be67854b45646": "Nieprawidłowy skrót klawiszowy.",
-  "444fb0685829af34": "Następne żądanie agenta użyje ponownie pamięci podręcznej",
-  "efcb422b1b31e8f5": ["Następne żądanie agenta użyje ponownie ", ["tokens"], " tokenów"],
-  "25c8fb3ffb9e4c77": "Następna wiadomość użyje ponownie pamięci podręcznej",
-  "d504ef5790c40d76": ["Następna wiadomość użyje ponownie ", ["tokens"], " tokenów"],
-  "db5e7851e3dc6ff9": "Następne żądanie agenta odbuduje pamięć podręczną",
-  "a7326e29ce9faa54": ["Następne żądanie agenta odbuduje ", ["tokens"], " tokenów"],
-  "23b23d8eaafd2c1b": "Następna wiadomość odbuduje pamięć podręczną",
-  "f3327add7b75ba43": ["Następna wiadomość odbuduje ", ["tokens"], " tokenów"],
-  "5a481364a5ff0c3f": "Ten dostawca nie podaje, jak długo przechowuje pamięć podręczną",
-  "1b1c8ba9f0b18bf9": ["Odbudowano pamięć podręczną: wygasła po ", ["duration"], " bezczynności"],
-  "82ad96a2864cc726": "Odbudowano pamięć podręczną: zmienił się model",
-  "c4a3de833b841aab": "Odbudowano pamięć podręczną",
   "d8c1d99f74954d77": "Nie wybrano środowiska.",
   "68a71b09cb86bb87": "To połączenie nie może ponownie uruchomić monitora zasobów.",
   "1a7617a039b685ae": ["Zamknąć terminal \\\"", ["label"], "\\\"?"],
@@ -12050,18 +12037,6 @@
   "3a02a2fef4bc8115": "Aktywność",
   "2e3883e61e916493": "obraz",
   "ba2e438fdf4bed98": "Wywołania narzędzi",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " aktywne agenty"],
-        "many": [["count"], " aktywnych agentów"],
-        "one": [["count"], " aktywny agent"],
-        "other": [["count"], " aktywnych agentów"]
-      }
-    ]
-  ],
   "f4863adc6ba72b82": "Skrypt konfiguracji",
   "573cc24c455d486e": [
     "Konfiguracja w tle nadal działa: ",
@@ -15798,8 +15773,18 @@
   "0bfeccb3889fefd7": "Skomentuj",
   "c92c71007261fb79": "Przesłano przegląd",
   "1549a5d96bbb3b25": "Zatwierdź",
-  "f398801cdffd7c63": "Zatwierdzono przez Ciebie",
-  "7a05b13179a956f4": "Bez uprawnień do zapisu Twoje zatwierdzenie jest widoczne, ale nie liczy się do wymaganych przeglądów.",
+  "30f9faf608c0b074": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " zatwierdzony"
+  ],
   "0521b5748d7f17ca": "Zażądaj zmian",
   "3b15f9504d621ef8": "Nie udało się przesłać przeglądu",
   "796008d45d7ae861": "Host odrzucił przegląd. Twoja wersja robocza jest nadal tutaj, aby spróbować ponownie.",
@@ -19843,34 +19828,6 @@
     ]
   ],
   "5fe784fb6801ba4f": "Odczyt",
-  "96c58d156554275f": "Zapisane",
-  "0475363ab0dea4b0": "Nowe",
-  "ebc1e612ba0bc5bc": ["wygasła ", ["duration"], " temu"],
-  "04438faa722c149b": ["użyta ", ["duration"], " temu"],
-  "e14200995474dbaa": [
-    "Pamięć podręczna promptów: ostatnia tura ",
-    ["share"],
-    " z pamięci podręcznej",
-    ["clock"],
-    ". ",
-    ["next"]
-  ],
-  "796b5070b7a18005": "Pozostały czas życia pamięci podręcznej",
-  "3507e8994d72ecce": [
-    "Udział z pamięci podręcznej w ostatnich turach (",
-    ["count"],
-    "): ",
-    ["shares"]
-  ],
-  "54bad36d9f31f591": "Pamięć podręczna promptów",
-  "2eb06895f94cd8f2": "Ostatnia tura",
-  "923094ef99b9bb38": [
-    "Ostatnie tury: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "5a79186d58d2f394": "Zapis",
   "bfbd9339bbb8bc6f": "Dostępne, gdy ta strona działa w aplikacji komputerowej.",
   "7c2af1631c00a70c": "Brak zgłoszonych błędów",
@@ -20910,12 +20867,6 @@
   "be82bbfef472ab44": "Nie znaleziono ustawień",
   "6dc60d2bf74253b3": "Pokaż wszystkie elementy nawigacji",
   "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
-  "7c3c678178e421ba": "Uruchamianie maszyny",
-  "45a94db1bfc7b16d": "Instalowanie T3 Code",
-  "cbf6859d52b4b422": "Logowanie do GitHub",
-  "4a5814b3b5570f2f": "Sklonuj repozytorium",
-  "b86bdcbd968f1803": ["Dodawanie ", ["title"], " do ", ["target"]],
-  "dc32bc936457dd5a": ["Nie udało się dodać ", ["title"], " do ", ["target"]],
   "e164e8883d084536": "Wybierz linki widoczne na pasku bocznym. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
   "7d79f3ae32610465": [
     {
@@ -22187,23 +22138,8 @@
   "e63d54d19bfab6c5": ["Usunięto ", ["server"]],
   "3945df5ce3096fc9": ["Wyloguj z ", ["server"]],
   "ca1bdac0c5379462": ["Sprawdź ponownie ", ["server"]],
+  "4f9386d0bebc066a": ["Więcej dla ", ["server"]],
   "68175de4e6df4d1d": ["Usunąć ", ["server"], "?"],
-  "88159ef0732ea254": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " serwer MCP wymaga uwagi"],
-        "other": ["Serwery MCP wymagające uwagi (", ["count"], ")"],
-        "few": [["count"], " serwery MCP wymagają uwagi"],
-        "many": [["count"], " serwerów MCP wymaga uwagi"]
-      }
-    ]
-  ],
-  "7acaee18e3a7470e": ["Wymagane logowanie w ", ["provider"]],
-  "30a9a76e5bc07697": ["Nie udało się uruchomić w ", ["provider"]],
-  "961326a902d7b9df": ["Usuń ", ["server"], " z T3 Code"],
-  "84f36e855a325b37": "Agenci w T3 Code przestaną wczytywać ten serwer. Oryginalna konfiguracja pozostanie bez zmian. Możesz go ponownie włączyć w sekcji „Znalezione u Twoich agentów”.",
   "ed16b7112186fcee": "Znalezione u Twoich agentów",
   "ac0e43322ffe0fa7": "Pokaż serwery z",
   "79a8700babd53540": "Już w T3 Code.",
@@ -22238,7 +22174,7 @@
   "09699211838572a5": "Wymagają logowania",
   "4cfc9c05b5b568d7": "Inne serwery",
   "ce3e67b64d87bb9c": "Wylogowywanie…",
-  "1982fcdabf3508e7": "T3 Code wyloguje Cię, chyba że inna konfiguracja korzysta z tego logowania.",
+  "b8754f7527d78d38": "Agenci przestają go dostawać od T3 Code, a T3 Code się z niego wylogowuje.",
   "e1c877654d08f0ac": "Agenci przestają go dostawać od T3 Code.",
   "871c4d2ef9412bb1": "Serwery z własnych konfiguracji Twoich agentów. Dodanie kopiuje serwer do T3 Code bez zmieniania ich plików.",
   "7d15dc75ec276b91": "Odczytywanie konfiguracji agentów…",
@@ -24117,213 +24053,6 @@
       }
     ]
   ],
-  "ad3e06248e7bc2de": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dostawca modeli w tym projekcie."],
-        "few": [["count"], " dostawców modeli w tym projekcie."],
-        "many": [["count"], " dostawców modeli w tym projekcie."],
-        "other": [["count"], " dostawcy modeli w tym projekcie."]
-      }
-    ]
-  ],
-  "7d82c275476a1dc5": "Pi nie znalazł dostępnych modeli w tym projekcie. Połącz dostawcę modeli w Pi, a następnie odśwież stan.",
-  "9c7c8155b3d62058": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wyświetlono maszyny Boat ", ["count"], " raz"],
-        "few": ["Wyświetlono maszyny Boat ", ["count"], " razy"],
-        "many": ["Wyświetlono maszyny Boat ", ["count"], " razy"],
-        "other": ["Wyświetlono maszyny Boat ", ["count"], " razy"]
-      }
-    ]
-  ],
-  "d34aebd1bdd1d17e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano wyświetlić maszyny Boat ", ["count"], " raz"],
-        "few": ["Próbowano wyświetlić maszyny Boat ", ["count"], " razy"],
-        "many": ["Próbowano wyświetlić maszyny Boat ", ["count"], " razy"],
-        "other": ["Próbowano wyświetlić maszyny Boat ", ["count"], " razy"]
-      }
-    ]
-  ],
-  "004bb38f5c5abd1e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Uruchomiono ", ["count"], " maszynę Boat"],
-        "few": ["Uruchomiono ", ["count"], " maszyny Boat"],
-        "many": ["Uruchomiono ", ["count"], " maszyn Boat"],
-        "other": ["Uruchomiono ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "4414ffdb020566a4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano uruchomić ", ["count"], " maszynę Boat"],
-        "few": ["Próbowano uruchomić ", ["count"], " maszyny Boat"],
-        "many": ["Próbowano uruchomić ", ["count"], " maszyn Boat"],
-        "other": ["Próbowano uruchomić ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "8fa422a3d79db3f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Zatrzymano ", ["count"], " maszynę Boat"],
-        "few": ["Zatrzymano ", ["count"], " maszyny Boat"],
-        "many": ["Zatrzymano ", ["count"], " maszyn Boat"],
-        "other": ["Zatrzymano ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "6b6efd053e26bd21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano zatrzymać ", ["count"], " maszynę Boat"],
-        "few": ["Próbowano zatrzymać ", ["count"], " maszyny Boat"],
-        "many": ["Próbowano zatrzymać ", ["count"], " maszyn Boat"],
-        "other": ["Próbowano zatrzymać ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "360726c47935f931": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wznowiono ", ["count"], " maszynę Boat"],
-        "few": ["Wznowiono ", ["count"], " maszyny Boat"],
-        "many": ["Wznowiono ", ["count"], " maszyn Boat"],
-        "other": ["Wznowiono ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "8f5f3b10c79a7de3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano wznowić ", ["count"], " maszynę Boat"],
-        "few": ["Próbowano wznowić ", ["count"], " maszyny Boat"],
-        "many": ["Próbowano wznowić ", ["count"], " maszyn Boat"],
-        "other": ["Próbowano wznowić ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "4e8d3f532789d503": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Usunięto ", ["count"], " maszynę Boat"],
-        "few": ["Usunięto ", ["count"], " maszyny Boat"],
-        "many": ["Usunięto ", ["count"], " maszyn Boat"],
-        "other": ["Usunięto ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "ad116149f26995ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano usunąć ", ["count"], " maszynę Boat"],
-        "few": ["Próbowano usunąć ", ["count"], " maszyny Boat"],
-        "many": ["Próbowano usunąć ", ["count"], " maszyn Boat"],
-        "other": ["Próbowano usunąć ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "dbfd8410b1a161f6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Zmieniono ", ["count"], " maszynę Boat"],
-        "few": ["Zmieniono ", ["count"], " maszyny Boat"],
-        "many": ["Zmieniono ", ["count"], " maszyn Boat"],
-        "other": ["Zmieniono ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "a8ea1cfe19815795": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Próbowano zmienić ", ["count"], " maszynę Boat"],
-        "few": ["Próbowano zmienić ", ["count"], " maszyny Boat"],
-        "many": ["Próbowano zmienić ", ["count"], " maszyn Boat"],
-        "other": ["Próbowano zmienić ", ["count"], " maszyny Boat"]
-      }
-    ]
-  ],
-  "685d634c8b336927": "Wybierz folder na maszynie Boat.",
-  "b5e5e3f9814822b8": ["Wybierz folder na ", ["machine"], "."],
-  "8c2ca0f025da85be": "Nowa maszyna Boat",
-  "4f2c826f0616900c": "Rozmiar maszyny",
-  "fd38f980e99f8062": [
-    ["summary"],
-    " podczas działania. Zatrzymuje się po ",
-    [
-      "minutes",
-      "plural",
-      {
-        "one": [["minutes"], " minucie bezczynności"],
-        "few": [["minutes"], " minutach bezczynności"],
-        "many": [["minutes"], " minutach bezczynności"],
-        "other": [["minutes"], " minutach bezczynności"]
-      }
-    ],
-    " i wybudza się, gdy otworzysz jej wątek."
-  ],
-  "89a6123d60c50156": "Folder na maszynie Boat",
-  "4e413b763855a6cf": ["Uruchom maszynę ", ["size"]],
-  "7ed2b350d1ae7fd9": "Kontekst uruchomienia",
-  "5c7acb8921c446ff": "Nowy wątek Boat",
-  "e6ed2d60342d8ba9": "Otwórz pamięć",
-  "c3e8360312c00a21": "Pamięci wymagają zainstalowanego Engram w środowisku tego wątku.",
-  "4a78c6e6e8ee3fa7": "Dostępne, gdy Engram jest zainstalowany w tym środowisku.",
-  "e337050f764eaf8a": "Pamięci",
-  "25cb9b33ac151c15": "Nie udało się dodać projektu.",
-  "e4961eca91c0a2e4": "Funkcja",
-  "fbe29a5912cbfb77": ["Faza ", ["title"], ", ", ["status"]],
-  "d76ebc29e6b566bc": "Pokaż pełne żądanie",
-  "ed60a889d71d45ef": "Skonfigurowano. Zmień klucz lub sposób uruchamiania nowych maszyn.",
-  "afecdf6e14cf12bc": "Uruchom maszynę w chmurze dla każdego wątku, płatną tylko podczas działania.",
-  "c851e7f328d471f3": "Gentle AI",
-  "4180c594da17fa3f": "Przegląd, profil Pi i narzędzia dla tego projektu.",
-  "8b79c1d09682f127": "Sprawdzanie stanu",
-  "bf3b0949a4df002e": "Weryfikowanie instalacji, wersji i modeli.",
-  "879f1e75401557f1": "Odśwież, aby ponownie sprawdzić instalację i modele.",
-  "851798a4c85015c2": "Sprawdzanie",
-  "44ad75ab8645e4bf": "Odśwież stan",
-  "a8a527c01eb55cac": "Nie udało się odświeżyć stanu dostawcy",
-  "f5c5cefcda9c4c4b": "Nie udało się ukończyć sprawdzania stanu dostawcy.",
-  "7c390b5531bfa4df": ["Nie udało się zainstalować ", ["provider"]],
-  "9fdd063390d56721": "Odświeżanie szczegółów instalacji, wersji i modeli.",
-  "2750ac3331e54be1": "Oczekiwanie na odświeżony stan po włączeniu.",
-  "3a5103e0beec1836": "Dostawca jest gotowy, ale nie wykryto żadnych modeli.",
-  "510ec4e3ab574c85": "CLIProxyAPI",
-  "624e5ab766ad6f2d": ["Wybudzanie ", ["environment"]],
-  "849039a019a7e530": [["environment"], " jest uśpiona"],
-  "9d37437e37f01b37": "Wyślij wiadomość, aby ją wybudzić.",
   "ca238566fb4e2e4a": "Skróty klawiszowe",
   "cae5c3205c01d062": [
     {
@@ -25223,10 +24952,6 @@
   "39b83a62239554fc": "Zresetuj kierunek pasków limitów użycia do domyślnego",
   "1d28859f957f9a4b": "Wykorzystano",
   "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"],
-  "291741e84bb0c0fd": "Zmieniaj rozmiar załączonych obrazów",
-  "0385e3e3daecde0e": "Skaluj załączone obrazy do maksymalnie 2000px na dłuższym boku. Wyłącz, aby zachować oryginalne wymiary do 10 MB; niektórzy dostawcy odrzucają zbyt duże obrazy w długich wątkach. Zapisane na tym urządzeniu.",
-  "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
-  "299583213d216715": "skalowanie zmniejszanie 2000px oryginał pełna rozdzielczość zdjęcie zrzut ekranu przesyłanie edytor",
   "ade31d8f3cd4a6ba": [
     "Kopiuj link ",
     [
@@ -25342,6 +25067,5 @@
   "020d18c320e5dd3f": "Przenieś niżej",
   "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nic nie wybrano"
+  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]]
 }

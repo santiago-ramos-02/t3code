@@ -6692,7 +6692,6 @@
   "518bcedca1107e81": "Fijar proyecto",
   "48ac658eee08010e": "Ajustes del proyecto",
   "7bb1f03cc97c271a": "No se pudo añadir el proyecto",
-  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
   "26e917e1e9996511": "Las rutas de estilo Windows solo son compatibles en Windows.",
   "2f2d2f8df1924538": "Las rutas relativas requieren un proyecto activo.",
   "d147f1131d17866e": "No se pudo desarchivar el proyecto",
@@ -9044,18 +9043,6 @@
   "a480b18658a30b68": "Abrir enlace",
   "012159ac7b90ba7c": "No se puede abrir el enlace de la pull request",
   "de1be67854b45646": "Atajo de teclado no válido.",
-  "444fb0685829af34": "La siguiente solicitud del agente reutiliza la caché",
-  "efcb422b1b31e8f5": ["La siguiente solicitud del agente reutiliza ", ["tokens"], " tokens"],
-  "25c8fb3ffb9e4c77": "El siguiente mensaje reutiliza la caché",
-  "d504ef5790c40d76": ["El siguiente mensaje reutiliza ", ["tokens"], " tokens"],
-  "db5e7851e3dc6ff9": "La siguiente solicitud del agente reconstruye la caché",
-  "a7326e29ce9faa54": ["La siguiente solicitud del agente reconstruye ", ["tokens"], " tokens"],
-  "23b23d8eaafd2c1b": "El siguiente mensaje reconstruye la caché",
-  "f3327add7b75ba43": ["El siguiente mensaje reconstruye ", ["tokens"], " tokens"],
-  "5a481364a5ff0c3f": "Este proveedor no indica cuánto tiempo conserva la caché",
-  "1b1c8ba9f0b18bf9": ["Caché reconstruida: expiró tras ", ["duration"], " de inactividad"],
-  "82ad96a2864cc726": "Caché reconstruida: cambió el modelo",
-  "c4a3de833b841aab": "Caché reconstruida",
   "d8c1d99f74954d77": "No hay ningún entorno seleccionado.",
   "68a71b09cb86bb87": "Esta conexión no puede reiniciar el monitor de recursos.",
   "1a7617a039b685ae": ["¿Cerrar la terminal \"", ["label"], "\"?"],
@@ -11049,16 +11036,6 @@
   "3a02a2fef4bc8115": "Actividad",
   "2e3883e61e916493": "imagen",
   "ba2e438fdf4bed98": "Llamadas a herramientas",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agente activo"],
-        "other": [["count"], " agentes activos"]
-      }
-    ]
-  ],
   "f4863adc6ba72b82": "Script de configuración",
   "573cc24c455d486e": [
     "La configuración en segundo plano aún se está ejecutando: ",
@@ -14598,8 +14575,18 @@
   "0bfeccb3889fefd7": "Comentar",
   "c92c71007261fb79": "Revisión enviada",
   "1549a5d96bbb3b25": "Aprobar",
-  "f398801cdffd7c63": "Aprobaste",
-  "7a05b13179a956f4": "Sin acceso de escritura, tu aprobación es visible, pero no cuenta para las revisiones requeridas.",
+  "30f9faf608c0b074": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitud de cambios",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " aprobada"
+  ],
   "0521b5748d7f17ca": "Solicitar cambios",
   "3b15f9504d621ef8": "No se pudo enviar la revisión",
   "796008d45d7ae861": "El host rechazó la revisión. Tu borrador sigue aquí para volver a intentarlo.",
@@ -18408,30 +18395,6 @@
     ]
   ],
   "5fe784fb6801ba4f": "Lectura",
-  "96c58d156554275f": "Escritos",
-  "0475363ab0dea4b0": "Nuevos",
-  "ebc1e612ba0bc5bc": ["expiró hace ", ["duration"]],
-  "04438faa722c149b": ["usada hace ", ["duration"]],
-  "e14200995474dbaa": [
-    "Caché de prompts: último turno ",
-    ["share"],
-    " en caché",
-    ["clock"],
-    ". ",
-    ["next"]
-  ],
-  "796b5070b7a18005": "Vida útil restante de la caché",
-  "3507e8994d72ecce": ["Porcentaje en caché en los últimos ", ["count"], " turnos: ", ["shares"]],
-  "54bad36d9f31f591": "Caché de prompts",
-  "2eb06895f94cd8f2": "Último turno",
-  "923094ef99b9bb38": [
-    "Últimos ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " turnos"
-  ],
   "5a79186d58d2f394": "Escritura",
   "bfbd9339bbb8bc6f": "Disponible cuando esta página se ejecuta dentro de la app de escritorio.",
   "7c2af1631c00a70c": "No se han notificado errores",
@@ -19451,12 +19414,6 @@
   "be82bbfef472ab44": "No se encontraron ajustes",
   "6dc60d2bf74253b3": "Mostrar todos los elementos de navegación",
   "4ffc7bec32e0b867": ["Elementos de navegación: ", ["enabled"], " de ", ["total"], " activados"],
-  "7c3c678178e421ba": "Iniciando la máquina",
-  "45a94db1bfc7b16d": "Instalando T3 Code",
-  "cbf6859d52b4b422": "Iniciando sesión en GitHub",
-  "4a5814b3b5570f2f": "Clonar repositorio",
-  "b86bdcbd968f1803": ["Añadiendo ", ["title"], " a ", ["target"]],
-  "dc32bc936457dd5a": ["No se pudo añadir ", ["title"], " a ", ["target"]],
   "e164e8883d084536": "Elige qué enlaces aparecen en la barra lateral. Ajustes siempre permanece visible. Se guarda en este dispositivo.",
   "7d79f3ae32610465": [
     {
@@ -20668,21 +20625,8 @@
   "e63d54d19bfab6c5": [["server"], " quitado"],
   "3945df5ce3096fc9": ["Cerrar sesión en ", ["server"]],
   "ca1bdac0c5379462": ["Volver a comprobar ", ["server"]],
+  "4f9386d0bebc066a": ["Más opciones de ", ["server"]],
   "68175de4e6df4d1d": ["¿Quitar ", ["server"], "?"],
-  "88159ef0732ea254": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " servidor MCP requiere atención"],
-        "other": [["count"], " servidores MCP requieren atención"]
-      }
-    ]
-  ],
-  "7acaee18e3a7470e": [["provider"], " requiere iniciar sesión"],
-  "30a9a76e5bc07697": ["No se pudo iniciar en ", ["provider"]],
-  "961326a902d7b9df": ["Quitar ", ["server"], " de T3 Code"],
-  "84f36e855a325b37": "Los agentes de T3 Code dejarán de cargar este servidor. Se conserva la configuración original. Puedes volver a activarlo en «Encontrados en tus agentes».",
   "ed16b7112186fcee": "Encontrados en tus agentes",
   "ac0e43322ffe0fa7": "Mostrar servidores de",
   "79a8700babd53540": "Ya está en T3 Code.",
@@ -20717,7 +20661,7 @@
   "09699211838572a5": "Requiere inicio de sesión",
   "4cfc9c05b5b568d7": "Otros servidores",
   "ce3e67b64d87bb9c": "Cerrando sesión…",
-  "1982fcdabf3508e7": "T3 Code cierra la sesión a menos que otra configuración la use.",
+  "b8754f7527d78d38": "Los agentes dejan de recibirlo de T3 Code, y T3 Code cierra su sesión en él.",
   "e1c877654d08f0ac": "Los agentes dejan de recibirlo de T3 Code.",
   "871c4d2ef9412bb1": "Servidores de la configuración propia de tus agentes. Añadir uno lo copia a T3 Code sin cambiar sus archivos.",
   "7d15dc75ec276b91": "Leyendo las configuraciones de tus agentes…",
@@ -22461,185 +22405,6 @@
       }
     ]
   ],
-  "ad3e06248e7bc2de": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " proveedor de modelos en este proyecto."],
-        "other": [["count"], " proveedores de modelos en este proyecto."]
-      }
-    ]
-  ],
-  "7d82c275476a1dc5": "Pi no encontró modelos disponibles en este proyecto. Conecta un proveedor de modelos en Pi y luego actualiza el estado.",
-  "9c7c8155b3d62058": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listó máquinas Boat ", ["count"], " vez"],
-        "other": ["Listó máquinas Boat ", ["count"], " veces"]
-      }
-    ]
-  ],
-  "d34aebd1bdd1d17e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó listar máquinas Boat ", ["count"], " vez"],
-        "other": ["Intentó listar máquinas Boat ", ["count"], " veces"]
-      }
-    ]
-  ],
-  "004bb38f5c5abd1e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Inició ", ["count"], " máquina Boat"],
-        "other": ["Inició ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "4414ffdb020566a4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó iniciar ", ["count"], " máquina Boat"],
-        "other": ["Intentó iniciar ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "8fa422a3d79db3f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Detuvo ", ["count"], " máquina Boat"],
-        "other": ["Detuvo ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "6b6efd053e26bd21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó detener ", ["count"], " máquina Boat"],
-        "other": ["Intentó detener ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "360726c47935f931": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Reanudó ", ["count"], " máquina Boat"],
-        "other": ["Reanudó ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "8f5f3b10c79a7de3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó reanudar ", ["count"], " máquina Boat"],
-        "other": ["Intentó reanudar ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "4e8d3f532789d503": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Eliminó ", ["count"], " máquina Boat"],
-        "other": ["Eliminó ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "ad116149f26995ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó eliminar ", ["count"], " máquina Boat"],
-        "other": ["Intentó eliminar ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "dbfd8410b1a161f6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Cambió ", ["count"], " máquina Boat"],
-        "other": ["Cambió ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "a8ea1cfe19815795": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó cambiar ", ["count"], " máquina Boat"],
-        "other": ["Intentó cambiar ", ["count"], " máquinas Boat"]
-      }
-    ]
-  ],
-  "685d634c8b336927": "Elige una carpeta en la máquina Boat.",
-  "b5e5e3f9814822b8": ["Elige una carpeta en ", ["machine"], "."],
-  "8c2ca0f025da85be": "Nueva máquina Boat",
-  "4f2c826f0616900c": "Tamaño de la máquina",
-  "fd38f980e99f8062": [
-    ["summary"],
-    " mientras está en ejecución. Se detiene tras ",
-    [
-      "minutes",
-      "plural",
-      {
-        "one": [["minutes"], " minuto de inactividad"],
-        "other": [["minutes"], " minutos de inactividad"]
-      }
-    ],
-    " y se reactiva al abrir su hilo."
-  ],
-  "89a6123d60c50156": "Carpeta en la máquina Boat",
-  "4e413b763855a6cf": ["Iniciar máquina ", ["size"]],
-  "7ed2b350d1ae7fd9": "Contexto de ejecución",
-  "5c7acb8921c446ff": "Nuevo hilo de Boat",
-  "e6ed2d60342d8ba9": "Abrir memoria",
-  "c3e8360312c00a21": "Los recuerdos necesitan Engram instalado en el entorno de este hilo.",
-  "4a78c6e6e8ee3fa7": "Disponible cuando Engram está instalado en este entorno.",
-  "e337050f764eaf8a": "Recuerdos",
-  "25cb9b33ac151c15": "No se pudo añadir el proyecto.",
-  "e4961eca91c0a2e4": "Función",
-  "fbe29a5912cbfb77": ["Fase ", ["title"], ", ", ["status"]],
-  "d76ebc29e6b566bc": "Mostrar la solicitud completa",
-  "ed60a889d71d45ef": "Configurado. Cambia la clave o la forma en que se inician las máquinas nuevas.",
-  "afecdf6e14cf12bc": "Inicia una máquina en la nube para cada hilo, facturada solo mientras se ejecuta.",
-  "c851e7f328d471f3": "Gentle AI",
-  "4180c594da17fa3f": "Revisión, perfil de Pi y herramientas para este proyecto.",
-  "8b79c1d09682f127": "Comprobación de estado",
-  "bf3b0949a4df002e": "Verificando la instalación, la versión y los modelos.",
-  "879f1e75401557f1": "Actualiza para volver a comprobar la instalación y los modelos.",
-  "851798a4c85015c2": "Comprobando",
-  "44ad75ab8645e4bf": "Actualizar estado",
-  "a8a527c01eb55cac": "No se pudo actualizar el estado del proveedor",
-  "f5c5cefcda9c4c4b": "No se pudo completar la comprobación de estado del proveedor.",
-  "7c390b5531bfa4df": ["No se pudo instalar ", ["provider"]],
-  "9fdd063390d56721": "Actualizando los detalles de instalación, versión y modelos.",
-  "2750ac3331e54be1": "Esperando el estado actualizado tras activarlo.",
-  "3a5103e0beec1836": "El proveedor está listo, pero no se encontraron modelos.",
-  "510ec4e3ab574c85": "CLIProxyAPI",
-  "624e5ab766ad6f2d": ["Despertando ", ["environment"]],
-  "849039a019a7e530": [["environment"], " está en reposo"],
-  "9d37437e37f01b37": "Envía un mensaje para despertarlo.",
   "ca238566fb4e2e4a": "Atajos de teclado",
   "cae5c3205c01d062": [
     {
@@ -23542,10 +23307,6 @@
   "39b83a62239554fc": "Restablecer la dirección de las barras de límites de uso al valor predeterminado",
   "1d28859f957f9a4b": "Usado",
   "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
-  "291741e84bb0c0fd": "Redimensionar imágenes adjuntas",
-  "0385e3e3daecde0e": "Escala las imágenes adjuntas a un máximo de 2000px en el lado más largo. Desactívalo para conservar las dimensiones originales hasta 10 MB; algunos proveedores rechazan imágenes muy grandes en hilos largos. Se guarda en este dispositivo.",
-  "1665f300c7036112": "Restablecer el redimensionamiento de imágenes adjuntas al valor predeterminado",
-  "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
   "ade31d8f3cd4a6ba": [
     "Copiar enlace de ",
     [
@@ -23660,6 +23421,5 @@
   "020d18c320e5dd3f": "Bajar",
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " en caché"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Ninguna opción seleccionada"
+  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]]
 }

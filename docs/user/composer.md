@@ -174,23 +174,6 @@ Type `/` for commands or `$` for skills from the selected environment and provid
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
 - Turn on **Settings → Appearance → Thread details → Context window** to view reported context usage. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 
-## Prompt cache
-
-Providers keep the start of a conversation in a prompt cache for a while after each
-request, so the next message re-reads it cheaply. On web and desktop, once a turn reports
-cache use, the composer shows how much of the last turn the cache served and how long it lives
-on, such as **98% · 44m**. The dot turns yellow as the cache runs low and red once it has
-expired, when your next message sends the whole conversation again at full price. Hover the
-readout for the countdown, whether your next message reuses the context, the last turn's read,
-written, and new tokens, why it rebuilt the cache if it did, and the recent turns.
-
-The readout counts down for Claude, for Pi on Anthropic models, which report how long they
-keep the cache, and for GPT-5.6 and later models on Codex or Pi, which OpenAI keeps for 30
-minutes. Pi on claude-bridge counts down from the lifetime your Claude threads last reported,
-since the bridge runs Claude Code on the same login. For other models, the readout shows only
-the cached share, and its popover shows when the cache was last used. Cursor, Grok, and
-Antigravity do not report cache use.
-
 ## Goals
 
 With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `/goal all tests in packages/api pass`) so the agent keeps working across turns until the goal is met.

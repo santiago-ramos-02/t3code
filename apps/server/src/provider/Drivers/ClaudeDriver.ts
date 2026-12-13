@@ -1,6 +1,4 @@
 import { ClaudeSettings, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
-import { makeClaudeGentleSession } from "../../gentleAi/GentleAiSessions.ts";
-import { makeGentleReviewers } from "../../orchestration-v2/Adapters/GentleReviewers.ts";
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -211,8 +209,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
         onSessionInit: (cwd) => Queue.offer(workspaceRescans, cwd).pipe(Effect.asVoid),
         modelCatalog,
-        prepareSession: yield* makeClaudeGentleSession(DRIVER_KIND, config),
-        gentleReviewers: yield* makeGentleReviewers,
         routeModelCatalog: modelRoutes.route,
       },
     ).pipe(

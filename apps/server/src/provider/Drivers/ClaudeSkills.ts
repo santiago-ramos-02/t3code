@@ -349,10 +349,7 @@ const PluginManifest = Schema.fromJsonString(
 );
 const KnownMarketplaces = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const decodeKnownMarketplace = Schema.decodeUnknownOption(
-  Schema.Struct({
-    installLocation: Schema.NonEmptyString,
-    source: Schema.optional(Schema.Struct({ source: Schema.String })),
-  }),
+  Schema.Struct({ installLocation: Schema.NonEmptyString }),
 );
 const MarketplaceManifest = Schema.fromJsonString(
   Schema.Struct({ plugins: Schema.Array(Schema.Unknown) }),
@@ -615,55 +612,35 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
       Effect.flatMap(Schema.decodeUnknownEffect(KnownMarketplaces)),
       Effect.orElseSucceed((): Record<string, unknown> => ({})),
     );
-  const marketplaces = new Map<
-    string,
-    { readonly directory: string | undefined; readonly entries: ReadonlyArray<unknown> }
-  >();
-  const readMarketplaceEntry = Effect.fnUntraced(function* (marketplace: string, plugin: string) {
-    let cached = marketplaces.get(marketplace);
-    if (cached === undefined) {
-      const known = Option.getOrUndefined(decodeKnownMarketplace(knownMarketplaces[marketplace]));
+  const marketplaceEntries = new Map<string, ReadonlyArray<unknown>>();
+  // Claude applies an entry's skills list only when the entry's source is the marketplace root.
+  const readRootEntrySkills = Effect.fnUntraced(function* (marketplace: string, plugin: string) {
+    if (!marketplaceEntries.has(marketplace)) {
+      const location = Option.getOrUndefined(
+        decodeKnownMarketplace(knownMarketplaces[marketplace]),
+      )?.installLocation;
       const manifest =
-        known === undefined
+        location === undefined
           ? undefined
           : yield* fileSystem
-              .readFileString(
-                path.join(known.installLocation, ".claude-plugin", "marketplace.json"),
-              )
+              .readFileString(path.join(location, ".claude-plugin", "marketplace.json"))
               .pipe(
                 Effect.flatMap(Schema.decodeUnknownEffect(MarketplaceManifest)),
                 Effect.orElseSucceed(() => undefined),
               );
-      cached = {
-        directory: known?.source?.source === "directory" ? known.installLocation : undefined,
-        entries: manifest?.plugins ?? [],
-      };
-      marketplaces.set(marketplace, cached);
+      marketplaceEntries.set(marketplace, manifest?.plugins ?? []);
     }
-    const entry = cached.entries
+    const entry = (marketplaceEntries.get(marketplace) ?? [])
       .flatMap((candidate) => Option.toArray(decodeMarketplaceEntry(candidate)))
       .find((candidate) => candidate.name === plugin);
-    if (entry === undefined || typeof entry.source !== "string") return {};
-    // Claude loads a local-folder marketplace's relative-source plugin from the folder, not the cache.
-    const sourcePath =
-      cached.directory === undefined ? undefined : path.resolve(cached.directory, entry.source);
-    const livePath =
-      sourcePath !== undefined &&
-      cached.directory !== undefined &&
-      isInsideDirectory(path, cached.directory, sourcePath)
-        ? sourcePath
-        : undefined;
-    // Claude applies an entry's skills list only when the entry's source is the marketplace root.
-    const isRootSource = entry.source
-      .split(/[\\/]/)
-      .every((segment) => segment === "" || segment === ".");
-    const entrySkills =
-      entry.skills === undefined || !isRootSource
-        ? undefined
-        : typeof entry.skills === "string"
-          ? [entry.skills]
-          : entry.skills;
-    return { livePath, entrySkills };
+    if (
+      entry?.skills === undefined ||
+      typeof entry.source !== "string" ||
+      !entry.source.split(/[\\/]/).every((segment) => segment === "" || segment === ".")
+    ) {
+      return undefined;
+    }
+    return typeof entry.skills === "string" ? [entry.skills] : entry.skills;
   });
 
   for (const [key, entries] of Object.entries(installed?.plugins ?? {}).sort()) {
@@ -692,20 +669,17 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
     const install = Option.getOrElse(existing, () => applicable[0]);
     if (!install) continue;
     const scope = install.scope === "user" || install.scope === "managed" ? "user" : "project";
-    const separator = key.lastIndexOf("@");
-    const { livePath, entrySkills } =
-      separator > 0
-        ? yield* readMarketplaceEntry(key.slice(separator + 1), key.slice(0, separator))
-        : {};
-    const liveExists =
-      livePath !== undefined &&
-      (yield* fileSystem.exists(livePath).pipe(Effect.orElseSucceed(() => false)));
-    const installPath = liveExists ? livePath : path.resolve(cwd ?? ".", install.installPath);
+    const installPath = path.resolve(cwd ?? ".", install.installPath);
     const manifest = yield* readPluginManifest(installPath);
     const prefix = manifest?.name ?? key.split("@")[0];
     if (!prefix || inlinePluginNames.has(pluginNameKey(prefix))) continue;
     // A registry record whose install is gone loads nothing and claims no namespace.
     if (Option.isSome(existing)) claimedPluginNames.add(pluginNameKey(prefix));
+    const separator = key.lastIndexOf("@");
+    const entrySkills =
+      separator > 0
+        ? yield* readRootEntrySkills(key.slice(separator + 1), key.slice(0, separator))
+        : undefined;
     roots.push(...(yield* pluginSkillRoots(installPath, scope, prefix, manifest, entrySkills)));
   }
   if (syncedBucket === undefined) return roots;

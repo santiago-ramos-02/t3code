@@ -1,14 +1,8 @@
-import { GENTLE_AI_OPTION_ID } from "@t3tools/contracts";
 import {
   composerFileAttachmentMimeType,
   composerImageDedupKey,
   rememberComposerImageBytes,
 } from "./components/chat/composerAttachmentFiles";
-import {
-  clearComposerDraftHistory,
-  clearComposerDraftHistoryWhere,
-  forgetComposerDraftEditorState,
-} from "./components/chat/composerDraftHistory";
 import { elementContextToPreviewAnnotation } from "./lib/elementContext";
 import {
   ResponseContextRecord,
@@ -429,17 +423,12 @@ type LegacyPersistedComposerDraftStoreState = PersistedComposerDraftStoreState &
   LegacyStickyModelFields &
   LegacyV2StoreFields;
 
-/** "boat" runs the draft on a Boat machine, which the host picks and opens when it first sends. */
-const DRAFT_ENVIRONMENT_SELECTIONS = ["auto", "manual", "boat"] as const;
-export type DraftEnvironmentSelection = (typeof DRAFT_ENVIRONMENT_SELECTIONS)[number];
-const isDraftEnvironmentSelection = Schema.is(Schema.Literals(DRAFT_ENVIRONMENT_SELECTIONS));
-
 const PersistedDraftThreadState = Schema.Struct({
   threadId: ThreadId,
   environmentId: Schema.String,
   projectId: ProjectId,
   logicalProjectKey: Schema.optionalKey(Schema.String),
-  environmentSelection: Schema.optionalKey(Schema.Literals(DRAFT_ENVIRONMENT_SELECTIONS)),
+  environmentSelection: Schema.optionalKey(Schema.Literals(["auto", "manual"])),
   loadBalancedEnvironmentId: Schema.optionalKey(Schema.NullOr(Schema.String)),
   createdAt: Schema.String,
   runtimeMode: RuntimeMode,
@@ -541,7 +530,7 @@ export interface DraftSessionState {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   logicalProjectKey: string;
-  environmentSelection?: DraftEnvironmentSelection;
+  environmentSelection?: "auto" | "manual";
   loadBalancedEnvironmentId?: EnvironmentId | null;
   createdAt: string;
   runtimeMode: RuntimeMode;
@@ -638,7 +627,7 @@ interface ComposerDraftStoreState {
       workspaceExplicit?: boolean;
       runtimeMode?: RuntimeMode;
       interactionMode?: ProviderInteractionMode;
-      environmentSelection?: DraftEnvironmentSelection;
+      environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       /** Omitted keeps the draft's group. */
@@ -658,7 +647,7 @@ interface ComposerDraftStoreState {
       workspaceExplicit?: boolean;
       runtimeMode?: RuntimeMode;
       interactionMode?: ProviderInteractionMode;
-      environmentSelection?: DraftEnvironmentSelection;
+      environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
     },
@@ -675,7 +664,7 @@ interface ComposerDraftStoreState {
       workspaceExplicit?: boolean;
       runtimeMode?: RuntimeMode;
       interactionMode?: ProviderInteractionMode;
-      environmentSelection?: DraftEnvironmentSelection;
+      environmentSelection?: "auto" | "manual";
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
@@ -1800,7 +1789,7 @@ function createDraftThreadState(
     workspaceExplicit?: boolean;
     runtimeMode?: RuntimeMode;
     interactionMode?: ProviderInteractionMode;
-    environmentSelection?: DraftEnvironmentSelection;
+    environmentSelection?: "auto" | "manual";
     loadBalancedEnvironmentId?: EnvironmentId | null;
     checkoutPullRequest?: DraftCheckoutPullRequest | null;
     group?: ThreadGroup | null;
@@ -2107,7 +2096,8 @@ function normalizePersistedDraftThreads(
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
         startFromOrigin,
         ...(candidateDraftThread.workspaceExplicit === true ? { workspaceExplicit: true } : {}),
-        ...(isDraftEnvironmentSelection(candidateDraftThread.environmentSelection)
+        ...(candidateDraftThread.environmentSelection === "manual" ||
+        candidateDraftThread.environmentSelection === "auto"
           ? { environmentSelection: candidateDraftThread.environmentSelection }
           : {}),
         ...(typeof candidateDraftThread.loadBalancedEnvironmentId === "string" &&
@@ -3178,9 +3168,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 : options.startFromOrigin;
             const environmentSelection =
               options.environmentSelection ??
-              // A Boat draft's base branch is a choice within Boat, not a move to this machine.
-              ((options.branch != null || options.worktreePath != null) &&
-              existing.environmentSelection !== "boat"
+              (options.branch != null || options.worktreePath != null
                 ? "manual"
                 : existing.environmentSelection);
             const checkoutPullRequest = resolveCheckoutPullRequest(
@@ -3363,8 +3351,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
-          clearComposerDraftHistory(threadKey);
-          clearComposerDraftHistory(composerTargetKey(threadRef));
           set((state) => {
             const hasDraftThread = state.draftThreadsByThreadKey[threadKey] !== undefined;
             const hasLogicalProjectMapping = Object.values(
@@ -3389,18 +3375,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               normalized.options !== undefined
                 ? normalized
                 : createModelSelection(normalized.instanceId, normalized.model, current?.options);
-            // Gentle's Enable choice belongs to the thread, not the next draft.
-            const stickyOptions = nextSelection.options?.filter(
-              (option) => option.id !== GENTLE_AI_OPTION_ID,
-            );
-            const stickySelection = createModelSelection(
-              nextSelection.instanceId,
-              nextSelection.model,
-              stickyOptions,
-            );
             const nextMap: Partial<Record<ProviderInstanceId, ModelSelection>> = {
               ...state.stickyModelSelectionByProvider,
-              [normalized.instanceId]: stickySelection,
+              [normalized.instanceId]: nextSelection,
             };
             if (Equal.equals(state.stickyModelSelectionByProvider, nextMap)) {
               return state.stickyActiveProvider === normalized.instanceId
@@ -4651,8 +4628,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
-          forgetComposerDraftEditorState(threadKey);
-          forgetComposerDraftEditorState(composerTargetKey(threadRef));
           set((state) => {
             const current = state.draftsByThreadKey[threadKey];
             if (!current) {
@@ -4676,8 +4651,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
-          forgetComposerDraftEditorState(threadKey);
-          forgetComposerDraftEditorState(composerTargetKey(threadRef));
           set((state) => {
             const current = state.draftsByThreadKey[threadKey];
             if (!current) {
@@ -4882,8 +4855,9 @@ export function clearBackgroundDraftSubmissionByRef(threadRef: ScopedThreadRef):
 }
 
 export function clearComposerDraftsEnvironment(environmentId: EnvironmentId): void {
-  const removedThreadKeys = new Set<string>();
   useComposerDraftStore.setState((state) => {
+    const removedThreadKeys = new Set<string>();
+
     for (const [threadKey, draftThread] of Object.entries(state.draftThreadsByThreadKey)) {
       if (draftThread.environmentId === environmentId) {
         removedThreadKeys.add(threadKey);
@@ -4949,13 +4923,6 @@ export function clearComposerDraftsEnvironment(environmentId: EnvironmentId): vo
       ),
     };
   });
-  // Undo history can outlive its store row (an emptied draft has none), so match keys directly.
-  clearComposerDraftHistoryWhere(
-    (draftKey) =>
-      removedThreadKeys.has(draftKey) ||
-      (queuedRunEditThreadRef(draftKey) ?? parseScopedThreadKey(draftKey))?.environmentId ===
-        environmentId,
-  );
   composerDebouncedStorage.flush();
 }
 

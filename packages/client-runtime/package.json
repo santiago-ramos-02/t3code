@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
     "./navigation-entries": {
@@ -25,18 +24,6 @@
     "./highlighting-extensions": {
       "types": "./src/highlightingExtensions.ts",
       "default": "./src/highlightingExtensions.ts"
-    },
-    "./gentle-ai": {
-      "types": "./src/gentleAi.ts",
-      "default": "./src/gentleAi.ts"
-    },
-    "./boat": {
-      "types": "./src/boat.ts",
-      "default": "./src/boat.ts"
-    },
-    "./cli-proxy": {
-      "types": "./src/cliProxy.ts",
-      "default": "./src/cliProxy.ts"
     },
     "./zip/bounded-zip": {
       "types": "./src/zip/boundedZip.ts",
@@ -254,14 +241,6 @@
       "types": "./src/providerSkills.ts",
       "default": "./src/providerSkills.ts"
     },
-    "./piGentleComposer": {
-      "types": "./src/piGentleComposer.ts",
-      "default": "./src/piGentleComposer.ts"
-    },
-    "./gentleRose": {
-      "types": "./src/gentleRose.ts",
-      "default": "./src/gentleRose.ts"
-    },
     "./providerUpdateRequiredModels": {
       "types": "./src/providerUpdateRequiredModels.ts",
       "default": "./src/providerUpdateRequiredModels.ts"
@@ -413,10 +392,6 @@
     "./state/provider-instance-display": {
       "types": "./src/state/providerInstanceDisplay.ts",
       "default": "./src/state/providerInstanceDisplay.ts"
-    },
-    "./state/final-assistant-messages": {
-      "types": "./src/state/finalAssistantMessages.ts",
-      "default": "./src/state/finalAssistantMessages.ts"
     },
     "./state/issues": {
       "types": "./src/state/issues.ts",

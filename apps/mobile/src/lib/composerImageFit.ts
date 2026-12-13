@@ -62,12 +62,11 @@ async function renderPhotoLoop(
   uri: string,
   format: "jpeg" | "png",
   includeBase64: boolean,
-  options?: { readonly resize?: boolean },
 ): Promise<{ base64: string | undefined; sizeBytes: number; uri: string }> {
   const { ImageManipulator, SaveFormat } = await import("expo-image-manipulator");
   let image = await ImageManipulator.manipulate(uri).renderAsync();
   try {
-    let size = options?.resize === false ? null : fitImageAttachmentSize(image);
+    let size = fitImageAttachmentSize(image);
     for (let shrinks = 0; ; shrinks += 1) {
       if (size !== null) {
         const resized = await ImageManipulator.manipulate(image).resize(size).renderAsync();
@@ -108,18 +107,16 @@ async function renderPhotoLoop(
 export async function renderPhoto(
   uri: string,
   format: "jpeg" | "png" = "jpeg",
-  options?: { readonly resize?: boolean },
 ): Promise<{ base64: string; uri: string }> {
-  const rendered = await renderPhotoLoop(uri, format, true, options);
+  const rendered = await renderPhotoLoop(uri, format, true);
   return { base64: rendered.base64!, uri: rendered.uri };
 }
 
 export async function renderPhotoFile(
   uri: string,
   format: "jpeg" | "png" = "jpeg",
-  options?: { readonly resize?: boolean },
 ): Promise<{ sizeBytes: number; uri: string }> {
-  const rendered = await renderPhotoLoop(uri, format, false, options);
+  const rendered = await renderPhotoLoop(uri, format, false);
   return { sizeBytes: rendered.sizeBytes, uri: rendered.uri };
 }
 
@@ -128,21 +125,13 @@ export async function fitComposerImage(image: {
   readonly uri: string;
   readonly mimeType: string;
   readonly base64: string;
-  readonly resize?: boolean;
 }): Promise<{ base64: string; uri: string } | null> {
-  const exceedsByteLimit =
-    estimateBase64ByteSize(image.base64) > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES;
-  if (image.resize === false && !exceedsByteLimit) return null;
   const mimeType = downscalableImageMimeType(image.mimeType);
   if (mimeType === null) return null;
   try {
-    if (image.resize !== false && !exceedsByteLimit) {
-      const dimensions = readImageDimensions(decodeBase64HeaderBytes(image.base64));
-      if (dimensions === null || fitImageAttachmentSize(dimensions) === null) return null;
-    }
-    return await renderPhoto(image.uri, mimeType === "image/png" ? "png" : "jpeg", {
-      resize: image.resize,
-    });
+    const dimensions = readImageDimensions(decodeBase64HeaderBytes(image.base64));
+    if (dimensions === null || fitImageAttachmentSize(dimensions) === null) return null;
+    return await renderPhoto(image.uri, mimeType === "image/png" ? "png" : "jpeg");
   } catch (error) {
     console.warn("[composer-images] could not scale an oversized image", error);
     return null;
@@ -167,7 +156,6 @@ async function readImageFileHeaderBytes(uri: string): Promise<Uint8Array | null>
 export async function fitComposerImageFile(image: {
   readonly uri: string;
   readonly mimeType: string;
-  readonly resize?: boolean;
 }): Promise<{ sizeBytes: number; uri: string } | null> {
   const bytes = await readImageFileHeaderBytes(image.uri);
   if (bytes === null) return null;
@@ -178,7 +166,6 @@ export async function fitComposerImageFile(image: {
     (await ImageManipulator.manipulate(image.uri).renderAsync()).release();
     return null;
   }
-  if (image.resize === false) return null;
   const mimeType = downscalableImageMimeType(image.mimeType);
   if (mimeType === null || fitImageAttachmentSize(dimensions) === null) return null;
   try {

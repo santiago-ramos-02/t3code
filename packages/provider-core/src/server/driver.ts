@@ -40,13 +40,8 @@ export type ProviderWorkspaceSnapshot = ServerProvider &
     /** The directory's catalog could not be read, so keep the models found before. */
     readonly workspaceModelsPending?: boolean;
   };
-/**
- * Fields the server adds to its provider instances, which it declares by augmenting this
- * interface (the fork's gentle-pi settings, see apps/server PiGentleSettings.ts).
- */
-export interface ProviderInstanceExtensions {}
 
-export interface ProviderInstance extends ProviderInstanceExtensions {
+export interface ProviderInstance {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind;
   readonly continuationIdentity: ProviderContinuationIdentity;

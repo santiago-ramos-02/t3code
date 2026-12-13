@@ -752,9 +752,9 @@ const make = Effect.gen(function* () {
           Effect.map((settings) => resolveProjectSettings(settings, input.projectId).settings),
           Effect.orElseSucceed(() => null),
         );
-        if (settings?.branchNamingMode === "static" || settings?.branchNamingMode === "custom") {
+        if (settings?.branchNamingMode === "static") {
           branch = formatGeneratedBranchName(branch.slice(-8), {
-            mode: settings.branchNamingMode,
+            mode: "static",
             prefix: settings.branchNamePrefix,
             instructions: "",
           });

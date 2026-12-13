@@ -13,7 +13,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import {
   AuthRelayWriteScope,
-  type BoatMachine,
   type EnvironmentId,
   connectReachabilityHelpUrl,
   formatConnectReachable,
@@ -35,7 +34,6 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
 import { SettingsRow } from "./settingsLayout";
-import { BoatMachineMenuItems, boatMachineStateText, useBoatMachineActions } from "./BoatSettings";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
@@ -91,12 +89,6 @@ type SavedBackendListRowProps = {
   onSetPinned: (environmentId: EnvironmentId, pinned: boolean) => void;
   onRemove: (environment: EnvironmentPresentation) => void;
   onAddRoute: (environment: EnvironmentPresentation) => void;
-  // Set for a Boat machine, which is listed under Boat and can be stopped or deleted.
-  boat?: {
-    readonly hostEnvironmentId: EnvironmentId;
-    readonly machine: BoatMachine;
-    readonly savedEnvironments: ReadonlyArray<EnvironmentPresentation>;
-  };
   /** The map's details open on a machine's routes; the list keeps them folded. */
   initialRoutesOpen?: boolean;
 };
@@ -175,7 +167,6 @@ export function SavedBackendListRow({
   onSetPinned,
   onRemove,
   onAddRoute,
-  boat,
   initialRoutesOpen = false,
 }: SavedBackendListRowProps) {
   const messages = useMessages();
@@ -285,10 +276,9 @@ export function SavedBackendListRow({
 
   return (
     <EnvironmentRow
-      kind={boat ? "cloud" : machineKind}
+      kind={machineKind}
       label={environment.label}
       dimmed={!enabled}
-      {...(boat ? { className: "ps-8 sm:ps-10" } : {})}
       subtitle={
         <span className="flex min-w-0 items-center gap-1">
           <Tooltip>
@@ -364,20 +354,6 @@ export function SavedBackendListRow({
       }
       below={
         <>
-          {/* Its own line, so a narrow row keeps the machine's state and price. */}
-          {boat ? (
-            <p
-              className={cn(
-                "text-xs",
-                boat.machine.state === "failed" ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
-              {boatMachineStateText(boat.machine)}
-            </p>
-          ) : null}
-          {boat?.machine.notice ? (
-            <p className="text-xs text-muted-foreground">{boat.machine.notice}</p>
-          ) : null}
           {diagnosis ? (
             <ConnectionDiagnosisSummary
               diagnosis={diagnosis}
@@ -546,7 +522,6 @@ export function SavedBackendListRow({
             </MenuItem>
           ) : null}
           <MenuSeparator />
-          {boat ? <BoatMachineRowMenuItems {...boat} /> : null}
           <MenuItem variant="destructive" onClick={() => onRemove(environment)}>
             {isRemoving ? gt`Removing…` : gt`Remove from this device…`}
           </MenuItem>
@@ -562,21 +537,6 @@ export function SavedBackendListRow({
         }}
       />
     </EnvironmentRow>
-  );
-}
-
-function BoatMachineRowMenuItems({
-  hostEnvironmentId,
-  machine,
-  savedEnvironments,
-}: NonNullable<SavedBackendListRowProps["boat"]>) {
-  const { act, busySandboxId } = useBoatMachineActions(hostEnvironmentId, savedEnvironments);
-  return (
-    <BoatMachineMenuItems
-      machine={machine}
-      busy={busySandboxId === machine.sandboxId}
-      onAction={(action) => void act(machine, action)}
-    />
   );
 }
 
@@ -1045,13 +1005,10 @@ function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnable
 export function CloudRemoteEnvironmentRows({
   primaryEnvironmentId,
   savedEnvironments,
-  hasOtherRows = false,
   only,
 }: {
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly savedEnvironments: ReadonlyArray<EnvironmentPresentation>;
-  // Rows the list shows outside saved environments, such as Boat, so it is not empty.
-  readonly hasOtherRows?: boolean;
   readonly only?: EnvironmentId;
 }) {
   if (only !== undefined) {
@@ -1067,9 +1024,9 @@ export function CloudRemoteEnvironmentRows({
     <CloudEnvironmentConnectRows
       primaryEnvironmentId={primaryEnvironmentId}
       savedEnvironments={savedEnvironments}
-      empty={hasOtherRows ? null : <EmptyRemoteEnvironments />}
+      empty={<EmptyRemoteEnvironments />}
     />
-  ) : savedEnvironments.length === 0 && !hasOtherRows ? (
+  ) : savedEnvironments.length === 0 ? (
     <EmptyRemoteEnvironments cloudEnabled={false} />
   ) : null;
 }

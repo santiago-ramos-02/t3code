@@ -123,7 +123,6 @@ import {
 import { useSidebarProjectGroups } from "~/hooks/useSidebarProjectGroups";
 import {
   pullRequestEnvironment,
-  withObservedMergeability,
   usePullRequestHostList,
   usePullRequestListStats,
   restoredPullRequestList,
@@ -194,8 +193,7 @@ function usePendingListEntries(
           reader = heldPullRequestListEntriesAtom(entry.environmentId, input, [entry]);
           readers.set(key, reader);
         }
-        const [row] = AsyncResult.getOrElse(get(reader), () => []);
-        return row === undefined ? [] : [withObservedMergeability(get, entry.environmentId, row)];
+        return AsyncResult.getOrElse(get(reader), () => []);
       }),
     ),
   );

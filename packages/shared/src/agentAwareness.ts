@@ -65,8 +65,7 @@ export function subagentUserWait(
     request.kind !== "auth_refresh" &&
     (request.kind !== "user_input" || request.userOnly === true) &&
     // The activity run stays set when a follow-up is queued behind a blocked run.
-    // A link card still asks the user after the run that posted it ends.
-    (thread.activityRunStatus != null || request.kind === "user_input")
+    thread.activityRunStatus != null
   ) {
     return { id: request.id, waitsForInput: request.kind === "user_input" };
   }

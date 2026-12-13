@@ -15,7 +15,6 @@ import {
   AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  gentleAiEnabled,
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
@@ -45,7 +44,6 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   getComposerDraftSnapshot,
   setComposerDraftText,
@@ -54,7 +52,6 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
-import { selectThreadModel } from "../../state/thread-model-selection";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
 import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
@@ -71,7 +68,6 @@ import {
   ComposerAttachmentThumbnail,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
-import { GentleComposerControls } from "./GentleComposerControls";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import {
   COMPOSER_BOTTOM_GUTTER,
@@ -147,8 +143,6 @@ export interface ThreadComposerProps {
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
   readonly selectedThread: EnvironmentThreadShell;
-  /** The thread's feed, to tell which feature documents it works on. */
-  readonly threadFeed: ReadonlyArray<ThreadFeedEntry>;
   readonly reportedModelSelection?: ModelSelection | null;
   readonly hasCompactableConversation: boolean;
   /** Set while the next send compacts the thread first. */
@@ -363,7 +357,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ) ?? null
     );
   })();
-  const gentleEnabled = gentleAiEnabled(currentModelSelection.options);
   const openDraftDocument = (attachment: ComposerDocumentAttachment) => {
     Keyboard.dismiss();
     navigation.navigate("ThreadAttachment", {
@@ -453,7 +446,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     pullRequestRepository: project?.repositoryIdentity?.displayName ?? null,
     threadPullRequests: props.selectedThread.pullRequests,
     selectedProviderStatus,
-    gentleEnabled,
     hasThread: !props.isDraft,
     hasCompactableConversation: props.hasCompactableConversation,
     onChangeDraftMessage: props.onChangeDraftMessage,
@@ -886,22 +878,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             onPress={openSettings}
           />
         ) : null}
-
-        <GentleComposerControls
-          environmentId={props.environmentId}
-          selectedThread={props.selectedThread}
-          threadFeed={props.threadFeed}
-          projectCwd={props.projectCwd}
-          connectionState={props.connectionState}
-          selectedProviderStatus={selectedProviderStatus}
-          onUpdateModelSelection={(selection) =>
-            selectThreadModel(
-              { environmentId: props.environmentId, threadId: props.selectedThread.id },
-              selection,
-            )
-          }
-          shown={isExpanded && !voiceInput.isBusy}
-        />
 
         <ComposerSurface
           animateLayout={false}

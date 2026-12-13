@@ -114,7 +114,6 @@ export function PullRequestTitleEditor({
         size="sm"
         disabled={titleSaving}
         value={titleDraft}
-        dir={textDirection(titleDraft) ?? "auto"}
         aria-label={gt`${select(
           { term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest) },
           {

@@ -40,7 +40,7 @@ import {
   type ThreadId,
   settingsSecretLiteral,
 } from "@t3tools/contracts";
-import type { OpenCodeSettings } from "../settings.ts";
+import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -61,7 +61,6 @@ import * as Stream from "effect/Stream";
 
 import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { OpenCodeGentleHooks, type OpenCodeGentleHooksShape } from "./gentleHooks.ts";
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -94,6 +93,7 @@ import { openCodeCommandFailed, openCodeToolOutput, openCodeToolTurnItem } from 
 export const OPENCODE_PROVIDER = ProviderDriverKind.make("opencode");
 export const OPENCODE_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(OPENCODE_PROVIDER);
 export const OPENCODE_SDK_PROTOCOL = "opencode-sdk.sse" as const;
+const DEFAULT_OPENCODE_SETTINGS = Schema.decodeSync(OpenCodeSettings)({});
 const OPENCODE_STOP_CONFIRM_TIMEOUT_MS = 10_000;
 
 const makeOpenCodeMessageId = Effect.fnUntraced(function* (
@@ -645,8 +645,6 @@ export interface OpenCodeAdapterV2Options {
   readonly settings: OpenCodeSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly nativeEventLogger?: ProviderEventLoggers.EventNdjsonLogger;
-  /** Adjusts the server launch for one session. */
-  readonly prepareSession?: OpenCodeGentleHooksShape["prepareSession"];
 }
 
 export interface OpenCodeProtocolLogEvent {
@@ -1292,22 +1290,15 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
       function* (input: ProviderAdapter.ProviderAdapterV2OpenSessionInput) {
         const scope = yield* Effect.scope;
         const cwd = input.runtimePolicy.cwd ?? host.paths.cwd;
-        const baseLaunch = {
-          environment: options.environment,
-          serverUrl: options.settings.serverUrl,
-        };
-        const launch = options.prepareSession
-          ? yield* options.prepareSession(input, baseLaunch)
-          : baseLaunch;
         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
         const connection = yield* runtime.connectToOpenCodeServer({
           binaryPath: options.settings.binaryPath,
           directory: cwd,
-          serverUrl: launch.serverUrl,
+          serverUrl: options.settings.serverUrl,
           ...(settingsSecretLiteral(options.settings.serverPassword)
             ? { serverPassword: settingsSecretLiteral(options.settings.serverPassword) }
             : {}),
-          environment: launch.environment,
+          environment: options.environment,
         });
         const broken = brokenVersionDetail({
           name: "OpenCode",
@@ -5317,11 +5308,13 @@ export const OpenCodeAdapterV2Driver: ProviderAdapterDriver<
   OpenCodeSettings,
   OpenCodeAdapterV2DriverEnv
 > = {
+  driverKind: OPENCODE_PROVIDER,
+  configSchema: OpenCodeSettings,
+  defaultConfig: (): OpenCodeSettings => DEFAULT_OPENCODE_SETTINGS,
   create: Effect.fn("OpenCodeAdapterV2Driver.create")(
     function* (input: ProviderAdapterDriverCreateInput<OpenCodeSettings>) {
       const hostEnvironment = yield* HostProcess.Environment;
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
-      const { prepareSession } = yield* OpenCodeGentleHooks;
       return yield* makeOpenCodeAdapterV2({
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
@@ -5329,7 +5322,6 @@ export const OpenCodeAdapterV2Driver: ProviderAdapterDriver<
         ...(providerEventLoggers.native === undefined
           ? {}
           : { nativeEventLogger: providerEventLoggers.native }),
-        ...(prepareSession === undefined ? {} : { prepareSession }),
       });
     },
     (effect, input) =>

@@ -41,10 +41,6 @@ const packMode = process.env.T3CODE_PACK_EXE;
 const packBootstrap = packMode === "1";
 const packExecutable = packBootstrap || packMode === "bundle";
 const cliAssetDir = process.env.T3CODE_CLI_ASSET_DIR ?? "";
-// The executable imports only built-ins; Effect's Undici client imports undici, so it goes inside.
-// Code that loads undici with createRequire still gets the copy staged beside the executable.
-const bundledInExecutable = (id: string) =>
-  packExecutable && (id === "undici" || id.startsWith("undici/"));
 if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
 const SEA_TARGETS = {
   "darwin-arm64": { platform: "darwin", arch: "arm64" },
@@ -144,10 +140,9 @@ export default mergeConfig(
       alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
       deps: {
         // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
-        alwaysBundle: (id: string) => bundledInExecutable(id) || shouldBundleCliDependency(id),
+        alwaysBundle: shouldBundleCliDependency,
         neverBundle: (id: string) =>
-          (packBootstrap && id === "./binMain.ts") ||
-          (isExternalCliDependency(id) && !bundledInExecutable(id)),
+          (packBootstrap && id === "./binMain.ts") || isExternalCliDependency(id),
         onlyBundle: false,
       },
       banner: {

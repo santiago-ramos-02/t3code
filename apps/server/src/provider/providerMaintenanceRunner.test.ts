@@ -1,6 +1,5 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { describe, it, assert } from "@effect/vitest";
 import {
   ProviderDriverKind,
@@ -28,7 +27,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
-import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
@@ -266,11 +264,7 @@ const makeTestRunner = (
 ) => {
   const readManifest = Effect.sync(() => (typeof manifest === "function" ? manifest() : manifest));
   return Layer.build(
-    // Without the hourly schedule, so a test runs the daily follow-ups itself.
-    Layer.effect(
-      ProviderMaintenanceRunner.ProviderMaintenanceRunner,
-      ProviderMaintenanceRunner.make(),
-    ).pipe(
+    ProviderMaintenanceRunner.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
           Layer.succeed(ProviderRegistry.ProviderRegistry, registry),
@@ -283,10 +277,8 @@ const makeTestRunner = (
           }),
           latestVersions,
           NodeFileSystem.layer,
-          NodePath.layer,
           // Layers memoize by reference, so a test that provides the gate shares it.
           ProviderInstallationGate.layer,
-          ServerSettings.layerTest(),
         ),
       ),
     ),
@@ -342,127 +334,6 @@ describe("providerMaintenanceRunner", () => {
       ),
     );
   });
-
-  it.effect("updates what the provider loads beside it, keeping the update when that fails", () =>
-    Effect.gen(function* () {
-      const run = (extensionsExitCode: number) => {
-        const calls: Array<ReadonlyArray<string>> = [];
-        return Effect.gen(function* () {
-          const { registry, updateStatesRef } = yield* makeRegistry(baseNativeCliProvider);
-          const updater = yield* makeTestRunner({
-            ...registry,
-            getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
-              Effect.succeed({
-                ...lifecycleFor(provider),
-                afterUpdate: {
-                  action: {
-                    command: "native-agent update --extensions",
-                    executable: "native-agent",
-                    args: ["update", "--extensions"],
-                    lockKey: "native-agent-extensions",
-                  },
-                  label: "its extensions",
-                },
-              }),
-          });
-          const result = yield* updater.updateProvider(NATIVE_CLI_DRIVER);
-          const states = (yield* Ref.get(updateStatesRef)).map((state) => state.message);
-          return { calls, result, states };
-        }).pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              layerNonWindowsPlatform,
-              layerLatestVersionHttpClient("1.0.0"),
-              layerMockSpawner((command, args) => {
-                calls.push([command, ...args]);
-                return args.includes("--extensions") ? { code: extensionsExitCode } : {};
-              }),
-            ),
-          ),
-        );
-      };
-
-      const updated = yield* run(0);
-      assert.deepStrictEqual(updated.calls, [
-        ["native-agent", "update"],
-        ["native-agent", "update", "--extensions"],
-      ]);
-      assert.include(updated.states, "Updating its extensions");
-      assert.strictEqual(updated.result.providers[0]?.updateState?.message, "Provider updated.");
-
-      const failed = yield* run(1);
-      assert.strictEqual(failed.result.providers[0]?.updateState?.status, "succeeded");
-      assert.strictEqual(
-        failed.result.providers[0]?.updateState?.message,
-        "Provider updated, but its extensions could not be updated.",
-      );
-    }),
-  );
-
-  it.effect(
-    "updates what the provider loads beside it daily, only while the provider is idle",
-    () => {
-      const calls: Array<ReadonlyArray<string>> = [];
-      return Effect.gen(function* () {
-        const { registry } = yield* makeRegistry(baseNativeCliProvider);
-        const runner = yield* makeTestRunner({
-          ...registry,
-          getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
-            Effect.succeed({
-              ...lifecycleFor(provider),
-              afterUpdate: {
-                action: {
-                  command: "native-agent update --extensions",
-                  executable: "native-agent",
-                  args: ["update", "--extensions"],
-                  lockKey: "native-agent-extensions",
-                },
-                label: "its extensions",
-              },
-            }),
-        });
-        const gate = yield* ProviderInstallationGate.ProviderInstallationGate;
-        const extensionsUpdate = ["native-agent", "update", "--extensions"];
-
-        // A turn is running, so the check leaves the installation alone.
-        const started = yield* Deferred.make<void>();
-        const release = yield* Deferred.make<void>();
-        const turn = yield* gate
-          .execute(
-            NATIVE_CLI_INSTANCE_ID,
-            Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release))),
-          )
-          .pipe(Effect.forkScoped);
-        yield* Deferred.await(started);
-        yield* runner.updateFollowUps;
-        assert.deepStrictEqual(calls, []);
-
-        // Once it is idle the next check updates, and then not again for a day.
-        yield* Deferred.succeed(release, undefined);
-        yield* Fiber.join(turn);
-        yield* runner.updateFollowUps;
-        assert.deepStrictEqual(calls, [extensionsUpdate]);
-        yield* TestClock.adjust("23 hours");
-        yield* runner.updateFollowUps;
-        assert.deepStrictEqual(calls, [extensionsUpdate]);
-        yield* TestClock.adjust("1 hour");
-        yield* runner.updateFollowUps;
-        assert.deepStrictEqual(calls, [extensionsUpdate, extensionsUpdate]);
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            ProviderInstallationGate.layer,
-            layerNonWindowsPlatform,
-            layerLatestVersionHttpClient("1.0.0"),
-            layerMockSpawner((command, args) => {
-              calls.push([command, ...args]);
-              return {};
-            }),
-          ),
-        ),
-      );
-    },
-  );
 
   it.live("runs the update command without the server's AppImage runtime", () =>
     Effect.gen(function* () {
@@ -617,7 +488,6 @@ describe("providerMaintenanceRunner", () => {
       Effect.provide(
         Layer.mergeAll(
           ProviderInstallationGate.layer,
-          ServerSettings.layerTest(),
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("9.9.9"),
           layerMockSpawner((command) => {
@@ -893,7 +763,6 @@ describe("providerMaintenanceRunner", () => {
       Effect.provide(
         Layer.mergeAll(
           ProviderInstallationGate.layer,
-          ServerSettings.layerTest(),
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("1.0.0"),
           layerMockSpawner(() => ({
@@ -1198,115 +1067,6 @@ it.effect.each([
   },
 );
 
-describe("installing a missing provider", () => {
-  const installCapabilities = {
-    provider: OPENCODE_DRIVER,
-    packageName: "@example/opencode",
-    update: {
-      command: "npm install -g @example/opencode@latest",
-      executable: "npm",
-      args: ["install", "-g", "@example/opencode@latest"],
-      lockKey: "npm-global:install",
-      installs: true as const,
-    },
-  };
-  const missingProvider: ServerProvider = {
-    ...baseOpenCodeProvider,
-    installed: false,
-    version: null,
-  };
-  const registryInstalling = Effect.gen(function* () {
-    const made = yield* makeRegistry(missingProvider);
-    return {
-      ...made,
-      registry: {
-        ...made.registry,
-        getProviderMaintenanceCapabilitiesForInstance: () => Effect.succeed(installCapabilities),
-        // The install put the CLI in place, so the next check finds it.
-        refreshAfterUpdate: () =>
-          Ref.updateAndGet(made.providersRef, (providers) =>
-            providers.map((provider) => ({ ...provider, installed: true, version: "1.0.0" })),
-          ),
-      },
-    };
-  });
-  // A folder holding a stand-in npm, for the npm lookup that runs before installing.
-  const pathWithNpm = Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const platform = yield* HostProcess.Platform;
-    const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-npm-" });
-    const npm = path.join(dir, platform === "win32" ? "npm.cmd" : "npm");
-    yield* fileSystem.writeFileString(npm, platform === "win32" ? "@echo off\r\n" : "#!/bin/sh\n");
-    if (platform !== "win32") yield* fileSystem.chmod(npm, 0o755);
-    return dir;
-  });
-
-  it.effect("runs npm's global install and reports the provider installed", () => {
-    const calls: Array<ReadonlyArray<string>> = [];
-    return Effect.gen(function* () {
-      const dir = yield* pathWithNpm;
-      const { registry, updateStatesRef } = yield* registryInstalling;
-      const runner = yield* makeTestRunner(registry);
-      const result = yield* runner
-        .updateProvider(OPENCODE_DRIVER)
-        .pipe(
-          Effect.provideService(HostProcess.Environment, { PATH: dir, Path: dir, PATHEXT: ".CMD" }),
-        );
-      assert.deepStrictEqual(calls, [["install", "-g", "@example/opencode@latest"]]);
-      assert.strictEqual(result.providers[0]?.installed, true);
-      assert.deepStrictEqual(
-        (yield* Ref.get(updateStatesRef)).map((state) => state.message),
-        [
-          "Waiting for another provider update to finish.",
-          "Checking for the latest version",
-          "Waiting for running provider work to finish.",
-          "Running npm install -g @example/opencode@latest",
-          "Verifying the installed version",
-          "Provider installed.",
-        ],
-      );
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(
-          NodeFileSystem.layer,
-          NodePath.layer,
-          layerLatestVersionHttpClient("1.0.0"),
-          layerMockSpawner((command, args) => {
-            // On Windows npm is npm.cmd, run through the shell as one escaped command line.
-            const argv = args.length > 0 ? args : command.split(" ").slice(1);
-            calls.push(argv.map((arg) => arg.replace(/[\^"]/g, "")));
-            return { stdout: "added 1 package" };
-          }),
-        ),
-      ),
-    );
-  });
-
-  it.effect("says npm is needed when the environment has none", () =>
-    Effect.gen(function* () {
-      const { registry } = yield* registryInstalling;
-      const runner = yield* makeTestRunner(registry);
-      const failure = yield* Effect.flip(
-        runner
-          .updateProvider(OPENCODE_DRIVER)
-          .pipe(Effect.provideService(HostProcess.Environment, { PATH: "", Path: "" })),
-      );
-      assert.include(failure.reason, "needs npm");
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          NodeFileSystem.layer,
-          NodePath.layer,
-          layerLatestVersionHttpClient("1.0.0"),
-          layerMockSpawner(() => ({ stdout: "" })),
-        ),
-      ),
-    ),
-  );
-});
-
 it.effect("refuses incompatible latest versions and unapproved or unpinnable targets", () => {
   const calls: string[] = [];
   const manifest: ModelManifest.ModelManifestData = {
@@ -1590,7 +1350,6 @@ it.effect(
       Effect.provide(
         Layer.mergeAll(
           ProviderInstallationGate.layer,
-          ServerSettings.layerTest(),
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("1.5.22"),
           layerMockSpawner((_command, args) => {

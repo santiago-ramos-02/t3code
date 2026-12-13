@@ -64,20 +64,24 @@ export function ThreadCommandSubtitle(props: {
         props.className,
       )}
     >
-      {projectLabel && props.project ? (
-        <ProjectFavicon project={props.project} className="size-3 shrink-0" />
-      ) : null}
-      {projectLabel ? <span className="max-w-max flex-1 truncate">{projectLabel}</span> : null}
-      {projectLabel && environmentLabel ? <CommandPaletteMetaDot /> : null}
-      {environmentLabel ? (
-        <span className="max-w-max flex-1 truncate">{environmentLabel}</span>
+      {projectLabel || environmentLabel ? (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          {projectLabel && props.project ? (
+            <ProjectFavicon project={props.project} className="size-3 shrink-0" />
+          ) : null}
+          {projectLabel ? <span className="min-w-0 truncate">{projectLabel}</span> : null}
+          {projectLabel && environmentLabel ? <CommandPaletteMetaDot /> : null}
+          {environmentLabel ? <span className="shrink-0">{environmentLabel}</span> : null}
+        </span>
       ) : null}
 
       {branchLabel ? (
         <>
           {projectLabel || environmentLabel ? <CommandPaletteMetaDot /> : null}
-          <WorkspaceIcon variant={variant} isWorktree={isWorktree} />
-          <MiddleTruncate value={branchLabel} className="max-w-max flex-1" />
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <WorkspaceIcon variant={variant} isWorktree={isWorktree} />
+            <MiddleTruncate value={branchLabel} />
+          </span>
         </>
       ) : null}
 
@@ -99,7 +103,7 @@ export function ThreadCommandSubtitle(props: {
           {projectLabel || environmentLabel || branchLabel || showHarness ? (
             <CommandPaletteMetaDot />
           ) : null}
-          <span className="max-w-max flex-1 truncate">
+          <span className="shrink-0">
             <T>Current thread</T>
           </span>
         </>

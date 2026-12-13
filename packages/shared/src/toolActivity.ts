@@ -10,8 +10,6 @@ export function truncatedCommandNotificationPrefix(
   )?.[1];
 }
 
-import { engramToolTitle } from "./engramTools.ts";
-
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -80,9 +78,7 @@ export function describeDynamicToolTitle(
       : { kind: "run-javascript" };
   }
   const skill = claudeSkillInvocation(toolName, input);
-  if (skill !== undefined) return { kind: "skill", name: skill.name };
-  const engramTitle = engramToolTitle(toolName, input);
-  return engramTitle === undefined ? undefined : { kind: "title", title: engramTitle };
+  return skill === undefined ? undefined : { kind: "skill", name: skill.name };
 }
 
 export function dynamicToolTitle(

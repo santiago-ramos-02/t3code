@@ -70,8 +70,6 @@ describe("thread details items", () => {
       "repositories",
       "servers",
       "automations",
-      "feature",
-      "memory",
     ]);
   });
 

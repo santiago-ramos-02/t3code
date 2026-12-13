@@ -3,7 +3,7 @@ import type {
   ServerProviderVersionAdvisory,
   ServerProviderCompatibilityAdvisory,
 } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react";
+import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -26,139 +26,6 @@ export const PROVIDER_STATUS_STYLES = {
 } as const;
 
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
-
-/**
- * Maximum characters kept from a server-supplied provider message before it
- * is shown under a provider name. Probe output can be a multi-paragraph CLI
- * dump; the card shows a bounded prefix so an error stays actionable
- * instead of pushing the settings list around.
- */
-export const PROVIDER_SUMMARY_DETAIL_LIMIT = 280;
-
-/**
- * Bound free-form server detail for inline display. Returns `null` when
- * there is nothing meaningful to show, so callers can hide the detail slot.
- */
-export function truncateProviderDetail(detail: string | null | undefined): string | null {
-  if (detail === null || detail === undefined) return null;
-  const trimmed = detail.trim();
-  if (trimmed.length === 0) return null;
-  if (trimmed.length <= PROVIDER_SUMMARY_DETAIL_LIMIT) return trimmed;
-  return `${trimmed.slice(0, PROVIDER_SUMMARY_DETAIL_LIMIT - 1).trimEnd()}…`;
-}
-
-/** Label a discovered model count the way the settings UI phrases counts. */
-export function formatProviderModelCount(modelCount: number, resolve: MessageResolver = m): string {
-  return resolve(
-    msg`${plural(
-      { count: modelCount },
-      {
-        one: part`${{ count: modelCount }} model`,
-        other: part`${{ count: modelCount }} models`,
-      },
-    )}`,
-  );
-}
-
-/**
- * Concise `version · model count` meta for a ready provider, e.g.
- * `v0.86.1 · 1 model`. Null when not ready or nothing is known; non-ready
- * states keep their own copy.
- */
-export function getProviderReadyMeta(
-  provider: ServerProvider | undefined,
-  resolve: MessageResolver = m,
-): string | null {
-  if (!provider || provider.status !== "ready") return null;
-  const parts: string[] = [];
-  const version = getProviderVersionLabel(provider.version);
-  if (version) parts.push(version);
-  if (provider.models.length > 0)
-    parts.push(formatProviderModelCount(provider.models.length, resolve));
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
-/**
- * Resolve what a provider instance card shows for its status line.
- *
- * Config and snapshot arrive separately: an enabled config with a stale or
- * missing snapshot is Checking, never Disabled; `unavailable` stays
- * Unavailable while refreshing; a disabled config is always Disabled.
- */
-export function resolveProviderCardDisplay(
-  input: {
-    readonly enabled: boolean;
-    readonly provider: ServerProvider | undefined;
-    readonly isChecking: boolean;
-    readonly driver?: string | undefined;
-  },
-  resolve: MessageResolver = m,
-): {
-  readonly statusKey: ProviderStatusKey;
-  readonly headline: string;
-  readonly detail: string | null;
-} {
-  if (!input.enabled) {
-    return {
-      statusKey: "disabled",
-      headline: resolve(msg({ context: "provider status" })`Disabled`),
-      detail: null,
-    };
-  }
-  if (input.provider?.availability === "unavailable") {
-    const summary = getProviderSummary(input.provider, resolve);
-    return {
-      statusKey: "error",
-      headline: summary.headline,
-      detail: truncateProviderDetail(summary.detail),
-    };
-  }
-  if (input.isChecking || !input.provider) {
-    return {
-      statusKey: "warning",
-      headline: resolve(msg("Checking provider status")),
-      detail: input.provider
-        ? resolve(msg("Refreshing installation, version, and model details."))
-        : resolve(msg("Waiting for the server to report installation and authentication details.")),
-    };
-  }
-  const provider = input.provider;
-  if (!provider.enabled || provider.status === "disabled") {
-    return {
-      statusKey: "warning",
-      headline: resolve(msg("Checking provider status")),
-      detail: resolve(msg("Waiting for refreshed status after enabling.")),
-    };
-  }
-  const summary = getProviderSummary(provider, resolve);
-  if (provider.status === "warning" || provider.status === "error") {
-    return {
-      statusKey: getProviderStatusKey(provider),
-      headline: summary.headline,
-      detail: truncateProviderDetail(summary.detail),
-    };
-  }
-  if (
-    String(input.driver ?? provider?.driver ?? "") === "pi" &&
-    provider.installed &&
-    provider.status === "ready" &&
-    provider.auth.status !== "unauthenticated" &&
-    provider.models.length === 0
-  ) {
-    return {
-      statusKey: "warning",
-      headline: resolve(msg("No models found")),
-      detail:
-        truncateProviderDetail(provider.message) ??
-        resolve(msg("The provider is ready but no models were discovered.")),
-    };
-  }
-  return {
-    statusKey: getProviderStatusKey(provider),
-    headline: summary.headline,
-    detail: summary.detail,
-  };
-}
 
 /** The server names a custom endpoint in English; other auth labels are product or plan names. */
 export function providerAuthLabel(
@@ -183,7 +50,7 @@ function isAntigravitySignInUnchecked(provider: ServerProvider): boolean {
   );
 }
 
-function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
+export function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
   if (provider && !provider.enabled) return "disabled";
   if (provider && isAntigravitySignInUnchecked(provider)) return "neutral";
   return provider?.status ?? "warning";
@@ -199,15 +66,6 @@ export function getProviderSummary(
       detail: resolve(
         msg("Waiting for the server to report installation and authentication details."),
       ),
-    };
-  }
-  if (provider.availability === "unavailable") {
-    return {
-      headline: resolve(msg("Unavailable")),
-      detail:
-        provider.message ??
-        provider.unavailableReason ??
-        resolve(msg("The provider failed its startup checks.")),
     };
   }
   if (!provider.enabled || provider.status === "disabled") {

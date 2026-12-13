@@ -2,8 +2,6 @@
 
 Get push alerts, Live Activities, and home-screen widgets on iOS and Android when agents finish, fail, or need your approval or input.
 
-An agent that hands work to background subagents finishes when they do, so each handoff does not alert.
-
 ## Prerequisites
 
 - Sign in to **T3 Connect** on both your phone and host machine (direct/Tailscale connections alone do not deliver background push notifications).

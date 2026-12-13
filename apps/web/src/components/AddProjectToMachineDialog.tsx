@@ -1,6 +1,6 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useParams, useRouter } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   getAddProjectInitialQuery,
@@ -10,8 +10,6 @@ import {
 } from "@t3tools/client-runtime/operations/projects";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import {
-  BOAT_SIZE_DETAILS,
-  BoatSize,
   type EnvironmentId,
   type ProjectIgnoredFile,
   type ScopedProjectRef,
@@ -30,7 +28,6 @@ import { create } from "zustand";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { useAddProjectTargets } from "../hooks/useAddProjectTargets";
-import { useBoat, useBoatHostFor } from "../hooks/useBoat";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
 import {
@@ -38,7 +35,6 @@ import {
   COPYABLE_FILE_MAX_BYTES,
   addProjectToMachine,
   isDefaultCopiedFile,
-  startAddProjectToMachine,
 } from "../lib/addProjectToMachine";
 import { formatBytes } from "../lib/formatBytes";
 import { seedDraftModelSelection } from "../lib/seedDraftModelSelection";
@@ -67,13 +63,9 @@ import { MiddleTruncate } from "./ui/middle-truncate";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { Toggle, ToggleGroup } from "./ui/toggle-group";
 
-/** Picks a new Boat machine, started for this project, as the target. */
-const BOAT_TARGET = "boat" as const;
-
 interface AddProjectToMachineRequest {
   readonly projectRef: ScopedProjectRef;
-  readonly targetEnvironmentId: EnvironmentId | typeof BOAT_TARGET | null;
-  /** Keeps the dialog open until project setup finishes, then hands over the new project. */
+  readonly targetEnvironmentId: EnvironmentId | null;
   readonly onReady?: (target: ScopedProjectRef) => void;
 }
 
@@ -114,29 +106,18 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const project = useProject(request.projectRef);
   const handleNewThread = useNewThreadHandler();
   const { draftId: routeDraftId } = useParams({ strict: false });
-  const router = useRouter();
   const { environments } = useEnvironments();
   const logicalEnvironments = useLogicalProjectEnvironments(project, false);
   const availableTargets = useAddProjectTargets(project, logicalEnvironments);
   const targets = request.onReady
     ? availableTargets.filter((target) => target.environmentId === request.targetEnvironmentId)
     : availableTargets;
-  const projectBoatHost = useBoatHostFor(project);
-  // A handoff waits on one chosen machine, so it never offers a new Boat machine.
-  const boatHost = request.onReady ? null : projectBoatHost;
-  const boatSettings = useBoat().status?.settings ?? null;
   const [targetId, setTargetId] = useState(request.targetEnvironmentId);
   const defaultTarget =
     targets.toSorted(
       (a, b) => a.label.localeCompare(b.label) || a.environmentId.localeCompare(b.environmentId),
     )[0] ?? null;
-  const boatChosen = boatHost !== null && (targetId === BOAT_TARGET || targets.length === 0);
-  const target = boatChosen
-    ? null
-    : (targets.find((t) => t.environmentId === targetId) ?? defaultTarget);
-  const targetLabel = boatChosen ? "the Boat machine" : (target?.label ?? "the other machine");
-  const [chosenSize, setChosenSize] = useState<BoatSize | null>(null);
-  const size = chosenSize ?? boatSettings?.defaultSize ?? "default";
+  const target = targets.find((t) => t.environmentId === targetId) ?? defaultTarget;
   const source = environments.find((env) => env.environmentId === request.projectRef.environmentId);
   // An environment on an older version reports the remote URL as configured, login included.
   const sourceUrl = withoutRemoteUrlCredentials(
@@ -144,9 +125,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
       project?.repositoryIdentity?.locator.remoteUrl ??
       "",
   );
-  // A new Boat machine has no SSH keys, so it clones over HTTPS unless the user picks SSH.
-  const [chosenProtocol, setProtocol] = useState<CloneProtocol | null>(null);
-  const protocol = chosenProtocol ?? (boatChosen ? "https" : cloneUrlProtocol(sourceUrl));
+  const [protocol, setProtocol] = useState<CloneProtocol | null>(() => cloneUrlProtocol(sourceUrl));
   const sshUrl = cloneUrlForProtocol(sourceUrl, "ssh");
   const httpsUrl = cloneUrlForProtocol(sourceUrl, "https");
   const remoteUrl =
@@ -198,14 +177,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     0,
   );
 
-  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // The project or every target can vanish while the dialog is open. Submitting
   // before the file list loads would silently skip the default .env copies.
   const unavailable =
     project === null ||
-    (target === null && !boatChosen) ||
+    target === null ||
     (canListFiles && allIgnoredFiles.data === null && allIgnoredFiles.error === null);
   const toggleFile = (file: ProjectIgnoredFile, checked: boolean) => {
     const next = new Map(selectedFiles);
@@ -247,39 +226,44 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     void handleNewThread(targetRef);
   };
 
-  // A handoff keeps the dialog open until the clone is ready to use.
-  const submitAndWait = async (
-    source: NonNullable<typeof project>,
-    destination: { readonly environmentId: EnvironmentId; readonly label: string },
-    onReady: (target: ScopedProjectRef) => void,
-  ) => {
+  const submit = async () => {
+    if (!project || !target || submitting) return;
+    if (destinationPath.trim().length === 0) {
+      setError(gt`Choose a folder on the other machine.`);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     const requestedId = newProjectId();
     // The clone list can arrive before the start reply.
     const releaseToastHold = holdProjectCloneToasts(
-      scopeProjectRef(destination.environmentId, requestedId),
+      scopeProjectRef(target.environmentId, requestedId),
     );
     try {
       const projectId = await addProjectToMachine(
         {
-          source: { environmentId: source.environmentId, cwd: source.workspaceRoot },
+          source: { environmentId: project.environmentId, cwd: project.workspaceRoot },
           subdirectory: projectSubdirectory(
-            source.repositoryIdentity?.rootPath,
-            source.workspaceRoot,
+            project.repositoryIdentity?.rootPath,
+            project.workspaceRoot,
           ),
-          target: { environmentId: destination.environmentId, label: destination.label },
+          target: { environmentId: target.environmentId, label: target.label },
           projectId: requestedId,
-          title: source.title,
+          title: project.title,
           remoteUrl,
           destinationPath: destinationPath.trim(),
           files: [...selectedFiles.keys()],
         },
-        { waitUntilReady: true },
+        request.onReady ? { waitUntilReady: true } : undefined,
       );
       if (useRequest.getState().request === request) {
+        const targetRef = scopeProjectRef(target.environmentId, projectId);
         close();
-        onReady(scopeProjectRef(destination.environmentId, projectId));
+        if (request.onReady) request.onReady(targetRef);
+        else {
+          silenceProjectCloneToasts(targetRef);
+          openClonedProject(targetRef);
+        }
       }
     } catch (cause) {
       setError(thrownErrorMessage(cause, m) ?? gt`Could not start the clone.`);
@@ -287,80 +271,6 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     }
     releaseToastHold();
   };
-
-  // Closes at once: the composer shows the steps, so the dialog never waits on the machine.
-  const submit = () => {
-    if (submitting) return;
-    const destination = boatChosen
-      ? boatHost
-        ? ({
-            kind: "boat",
-            hostEnvironmentId: boatHost,
-            size,
-            projectId: project?.environmentId === boatHost ? project.id : null,
-          } as const)
-        : null
-      : target
-        ? ({
-            kind: "machine",
-            environmentId: target.environmentId,
-            label: target.label,
-          } as const)
-        : null;
-    if (!project || !destination) return;
-    if (destinationPath.trim().length === 0) {
-      setError(
-        boatChosen
-          ? gt`Choose a folder on the Boat machine.`
-          : target
-            ? gt`Choose a folder on ${{ machine: target.label }}.`
-            : gt`Choose a folder on the other machine.`,
-      );
-      return;
-    }
-    if (request.onReady && destination.kind === "machine") {
-      void submitAndWait(project, destination, request.onReady);
-      return;
-    }
-    const startedAt = router.state.location.href;
-    startAddProjectToMachine({
-      source: request.projectRef,
-      title: project.title,
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- interpolated into the English clone banner title
-      targetLabel: boatChosen ? "a new Boat machine" : targetLabel,
-      destination,
-      add: {
-        source: { environmentId: project.environmentId, cwd: project.workspaceRoot },
-        subdirectory: projectSubdirectory(
-          project.repositoryIdentity?.rootPath,
-          project.workspaceRoot,
-        ),
-        projectId: newProjectId(),
-        title: project.title,
-        remoteUrl,
-        destinationPath: destinationPath.trim(),
-        files: [...selectedFiles.keys()],
-      },
-      // Someone who moved on while the machine started is not pulled back to the new project.
-      onStarted: (targetRef) => {
-        // The composer shows the job's progress, so the clone never toasts.
-        silenceProjectCloneToasts(targetRef);
-        if (router.state.location.href === startedAt) openClonedProject(targetRef);
-      },
-    });
-    close();
-  };
-
-  const selectedTarget: EnvironmentId | typeof BOAT_TARGET | null = boatChosen
-    ? BOAT_TARGET
-    : (target?.environmentId ?? null);
-  const targetOptions: ReadonlyArray<{
-    readonly value: EnvironmentId | typeof BOAT_TARGET;
-    readonly label: string;
-  }> = [
-    ...targets.map((t) => ({ value: t.environmentId, label: t.label })),
-    ...(boatHost ? [{ value: BOAT_TARGET, label: gt`New Boat machine` }] : []),
-  ];
 
   return (
     <Dialog
@@ -374,7 +284,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            submit();
+            void submit();
           }}
         >
           <DialogHeader>
@@ -422,21 +332,20 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 </span>
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                {targetOptions.length > 1 ? (
-                  <Select<EnvironmentId | typeof BOAT_TARGET>
-                    value={selectedTarget}
+                {targets.length > 1 ? (
+                  <Select
+                    value={target?.environmentId ?? null}
                     onValueChange={(value) => {
                       if (!value) return;
                       setTargetId(value);
                       setError(null);
                     }}
-                    items={targetOptions}
+                    items={targets.map((t) => ({ value: t.environmentId, label: t.label }))}
                   >
                     <SelectTrigger size="sm" aria-label={gt`Machine to add the project to`}>
-                      <EnvironmentMachineIcon
-                        kind={boatChosen ? "cloud" : (target?.machine ?? "server")}
-                        className="size-3.5"
-                      />
+                      {target ? (
+                        <EnvironmentMachineIcon kind={target.machine} className="size-3.5" />
+                      ) : null}
                       <SelectValue />
                     </SelectTrigger>
                     <SelectPopup>
@@ -448,29 +357,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                           </span>
                         </SelectItem>
                       ))}
-                      {boatHost ? (
-                        <SelectItem value={BOAT_TARGET}>
-                          <span className="inline-flex items-center gap-1.5">
-                            <EnvironmentMachineIcon kind="cloud" className="size-3" />
-                            {gt`New Boat machine`}
-                          </span>
-                        </SelectItem>
-                      ) : null}
                     </SelectPopup>
                   </Select>
                 ) : (
                   <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
-                    {boatChosen || target ? (
-                      <EnvironmentMachineIcon
-                        kind={boatChosen ? "cloud" : (target?.machine ?? "server")}
-                        className="size-3.5 shrink-0"
-                      />
+                    {target ? (
+                      <EnvironmentMachineIcon kind={target.machine} className="size-3.5 shrink-0" />
                     ) : null}
-                    <span className="truncate">
-                      {boatChosen
-                        ? gt`New Boat machine`
-                        : (target?.label ?? gt`No machine available`)}
-                    </span>
+                    <span className="truncate">{target?.label ?? gt`No machine available`}</span>
                   </span>
                 )}
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
@@ -478,44 +372,6 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 </span>
               </div>
             </div>
-
-            {boatChosen ? (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`${id}-size`}>{gt`Machine size`}</Label>
-                <Select
-                  value={size}
-                  onValueChange={(value) => {
-                    if (value) setChosenSize(value);
-                  }}
-                  items={BoatSize.literals.map((value) => ({ value, label: value }))}
-                >
-                  <SelectTrigger id={`${id}-size`} size="sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {BoatSize.literals.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        <span className="flex flex-col">
-                          <span>{value}</span>
-                          <span className="text-muted-foreground text-xs">
-                            {boatSizeSummary(value)}
-                          </span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-                <p className="text-muted-foreground text-xs">
-                  {gt`${{ summary: boatSizeSummary(size) }} while it runs. It stops after ${plural(
-                    { minutes: boatSettings?.idleStopMinutes ?? 5 },
-                    {
-                      one: part`${{ minutes: boatSettings?.idleStopMinutes ?? 5 }} idle minute`,
-                      other: part`${{ minutes: boatSettings?.idleStopMinutes ?? 5 }} idle minutes`,
-                    },
-                  )} and wakes when you open its thread.`}
-                </p>
-              </div>
-            ) : null}
 
             <div className="flex flex-col gap-1.5">
               <Label>
@@ -541,11 +397,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-path`}>
-                {boatChosen
-                  ? gt`Folder on the Boat machine`
-                  : target
-                    ? gt`Folder on ${{ machine: target.label }}`
-                    : gt`Folder on the other machine`}
+                {target
+                  ? gt`Folder on ${{ machine: target.label }}`
+                  : gt`Folder on the other machine`}
               </Label>
               <Input
                 id={`${id}-path`}
@@ -665,22 +519,15 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             <Button type="submit" disabled={unavailable || submitting}>
               {submitting
                 ? gt`Starting…`
-                : boatChosen
-                  ? gt`Start ${{ size }} machine`
-                  : target
-                    ? gt`Clone to ${{ machine: target.label }}`
-                    : gt`Clone to machine`}
+                : target
+                  ? gt`Clone to ${{ machine: target.label }}`
+                  : gt`Clone to machine`}
             </Button>
           </DialogFooter>
         </form>
       </DialogPopup>
     </Dialog>
   );
-}
-
-function boatSizeSummary(size: BoatSize) {
-  const details = BOAT_SIZE_DETAILS[size];
-  return [details.specs, details.hourlyPrice, details.note].filter(Boolean).join(" · ");
 }
 
 function defaultSelection(

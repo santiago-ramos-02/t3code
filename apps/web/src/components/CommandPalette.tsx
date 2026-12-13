@@ -64,7 +64,6 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   ArrowLeftIcon,
-  BrainIcon,
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -148,7 +147,6 @@ import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpd
 import {
   useEnvironmentProviders,
   useEnvironments,
-  useMemoryEnvironments,
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
@@ -156,15 +154,12 @@ import {
   useDescendantSubagentShells,
   useHiddenThreadKeys,
   useEnvironmentThreadRefs,
-  useProject,
   useProjects,
   useQuietThreadProjection,
   useServerConfigs,
   useVisibleThreadShells,
   waitForProject,
 } from "../state/entities";
-import { useBoatHostFor } from "../hooks/useBoat";
-import { BoatIcon } from "./Icons";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
 import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
@@ -182,7 +177,6 @@ import {
   isExplicitRelativeProjectPath,
   isFilesystemBrowseQuery,
   isScratchProject,
-  isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@t3tools/client-runtime/state/projects";
@@ -565,7 +559,6 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const memorySupported = useMemoryEnvironments().length > 0;
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -757,7 +750,6 @@ function OpenCommandPaletteDialog(props: {
     defaultProjectRef,
     handleNewThread,
   });
-  const boatHost = useBoatHostFor(useProject(contextualProjectRef));
   const projectPickerEntries = buildSidebarProjectPickerEntries({
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
@@ -1591,29 +1583,6 @@ function OpenCommandPaletteDialog(props: {
       });
     }
 
-    if (activeProjectTitle && contextualProjectRef && boatHost !== null) {
-      actionItems.push({
-        kind: "action",
-        value: "action:new-boat-thread",
-        searchTerms: ["boat", "machine", "remote", "new thread"],
-        title: gt`New Boat thread`,
-        icon: <BoatIcon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          const opened = await handleNewThread(contextualProjectRef, {
-            envMode: "worktree",
-            worktreePath: null,
-          });
-          if (!opened) return;
-          useComposerDraftStore.getState().setDraftThreadContext(opened.draftId, {
-            environmentSelection: "boat",
-            loadBalancedEnvironmentId: null,
-            envMode: "worktree",
-            worktreePath: null,
-          });
-        },
-      });
-    }
-
     actionItems.push({
       kind: "submenu",
       value: "action:new-thread-in",
@@ -2075,20 +2044,6 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  if (memorySupported) {
-    actionItems.push({
-      kind: "action",
-      value: "action:memory",
-      searchTerms: ["memory", "engram", "remember", "brain", "learned", "obsidian"],
-      title: gt`Open memory`,
-      icon: <BrainIcon className={ITEM_ICON_CLASS} />,
-      shortcutCommand: "memory.open",
-      run: async () => {
-        await navigate({ to: "/memory" });
-      },
-    });
-  }
-
   for (const direction of [1, -1] as const) {
     const title =
       direction === 1 ? gt`Focus Next Workspace Area` : gt`Focus Previous Workspace Area`;
@@ -2284,8 +2239,6 @@ function OpenCommandPaletteDialog(props: {
     readonly rawCwd: string;
     readonly platform: string;
     readonly currentProjectCwd: string | null;
-    /** A native or WSL picker returned this physical folder instead of typed text. */
-    readonly pathSource?: "typed" | "picked";
   };
   type AddProjectSubmission = {
     readonly isCurrentView: () => boolean;
@@ -2299,21 +2252,6 @@ function OpenCommandPaletteDialog(props: {
     input: AddProjectInput,
     closeProjectView = captureProjectViewClose(),
   ) => {
-    // The trimmed path would name the folder's sibling and open or create the wrong project.
-    if (
-      input.pathSource === "picked" &&
-      isUnrepresentablePickedProjectPath(input.rawCwd, input.platform)
-    ) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Failed to add project`,
-          description: gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`,
-        }),
-      );
-      return;
-    }
-
     const key = `${input.environmentId}\0${resolveProjectPathForDispatch(
       input.rawCwd,
       input.currentProjectCwd,
@@ -2502,11 +2440,7 @@ function OpenCommandPaletteDialog(props: {
     closeProjectView();
   };
 
-  const submitBrowseFolder = async (
-    rawCwd: string,
-    closeProjectView?: () => void,
-    pathSource: "typed" | "picked" = "typed",
-  ) => {
+  const submitBrowseFolder = async (rawCwd: string, closeProjectView?: () => void) => {
     if (!browseEnvironmentId) return;
     if (workspaceFolder !== null) {
       if (workspaceFolderSubmitting.current || !rawCwd.trim()) return;
@@ -2563,7 +2497,6 @@ function OpenCommandPaletteDialog(props: {
         rawCwd,
         platform: browseEnvironmentPlatform,
         currentProjectCwd: currentProjectCwdForBrowse,
-        pathSource,
       },
       closeProjectView,
     );
@@ -3502,7 +3435,6 @@ function OpenCommandPaletteDialog(props: {
           rawCwd: selection.linuxPath,
           platform: "Linux",
           currentProjectCwd: null,
-          pathSource: "picked",
         },
         closeProjectView,
       );
@@ -3518,7 +3450,7 @@ function OpenCommandPaletteDialog(props: {
       );
       return;
     }
-    await submitBrowseFolder(pickedPath, closeProjectView, "picked");
+    await submitBrowseFolder(pickedPath, closeProjectView);
   };
 
   const submitButtonId = useId();

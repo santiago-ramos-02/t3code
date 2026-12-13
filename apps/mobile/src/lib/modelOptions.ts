@@ -23,7 +23,7 @@ import {
   getProviderOptionDescriptors,
 } from "@t3tools/shared/model";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
-import { resolveProviderForCwd } from "@t3tools/client-runtime/providerSkills";
+import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
@@ -178,9 +178,8 @@ function normalizeSelectionOptions(
 const configsForCwd = new WeakMap<T3ServerConfig, Map<string | null, T3ServerConfig>>();
 
 /**
- * The config as a project at `cwd` sees it: that project's own provider models, the status the
- * server's scan of the folder implies and its option overrides. The same config and cwd give the
- * same object, so options built from it stay cached.
+ * The config as a project at `cwd` sees it, with that project's own provider models. The same
+ * config and cwd give the same object, so options built from it stay cached.
  */
 export function serverConfigForCwd<C extends T3ServerConfig | null | undefined>(
   config: C,
@@ -194,10 +193,8 @@ export function serverConfigForCwd<C extends T3ServerConfig | null | undefined>(
   }
   let resolved = byCwd.get(cwd);
   if (!resolved) {
-    const providers = config.providers.map((provider) => resolveProviderForCwd(provider, cwd, m));
-    resolved = providers.every((provider, index) => provider === config.providers[index])
-      ? config
-      : { ...config, providers };
+    const providers = resolveProvidersForCwd(config.providers, cwd);
+    resolved = providers === config.providers ? config : { ...config, providers };
     byCwd.set(cwd, resolved);
   }
   return resolved as C;

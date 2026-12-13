@@ -9,7 +9,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import {
-  CircleAlertIcon,
   ArchiveIcon,
   FlaskConicalIcon,
   BotIcon,
@@ -30,7 +29,6 @@ import {
   PaletteIcon,
   SearchIcon,
   ServerIcon,
-  WaypointsIcon,
   Settings2Icon,
   ShieldCheckIcon,
   SmartphoneIcon,
@@ -39,10 +37,8 @@ import {
 } from "lucide-react";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { useAtomValue } from "@effect/atom-react";
-import { T, useGT, useMessages, part, plural } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
-import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -57,8 +53,6 @@ import {
   SidebarMenuItem,
   SidebarInput,
 } from "../ui/sidebar";
-import { GentleRoseIcon } from "../GentleRoseIcon";
-import { useEnvironments } from "~/state/environments";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
@@ -114,8 +108,6 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/keybindings": KeyboardIcon,
   "/settings/snap-shot": SnapShotIcon,
   "/settings/providers": BotIcon,
-  "/settings/gentle-ai": GentleRoseIcon,
-  "/settings/cli-proxy": WaypointsIcon,
   "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/browser": GlobeIcon,
@@ -154,9 +146,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
-  const { environments } = useEnvironments();
-  // Gentle AI's page is where it is installed when missing, so it shows for any environment.
-  const gentleAiVisible = environments.length > 0;
   const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const compactSearchButtonRef = useRef<HTMLButtonElement>(null);
@@ -166,7 +155,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const isNarrow = useMediaQuery("(width < 48rem)");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
-  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
   const searchableItems = useAvailableSettingsSearchItems();
   const navGroups = settingsNavGroups(
     useHasSecretProvidersEnvironment(),
@@ -467,57 +455,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   </SidebarMenu>
                 )}
                 <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-4">
-                  {mcpIssues.map(({ environmentId, label, failures }) => {
-                    const count = new Set(
-                      failures.map(({ definedBy, projectId, name }) =>
-                        JSON.stringify([definedBy, projectId, name]),
-                      ),
-                    ).size;
-                    const message = gt`${plural(
-                      { count },
-                      {
-                        one: part`${{ count }} MCP server needs attention`,
-                        other: part`${{ count }} MCP servers need attention`,
-                      },
-                    )}`;
-                    return (
-                      <SidebarMenu key={environmentId}>
-                        <SidebarMenuItem>
-                          <SidebarMenuButton
-                            size="lg"
-                            aria-label={mcpIssues.length > 1 ? `${message} (${label})` : message}
-                            onClick={() => {
-                              setCompactSearchOpen(false);
-                              void navigate({
-                                to: "/settings/tools",
-                                search: { machine: environmentId },
-                                replace: true,
-                              });
-                            }}
-                          >
-                            <span className="shrink-0 text-warning">
-                              <CircleAlertIcon className="size-4" />
-                            </span>
-                            <span
-                              className={cn(
-                                "min-w-0 text-xs",
-                                !compactSearchOpen && "max-md:sr-only",
-                              )}
-                            >
-                              <span className="block whitespace-normal leading-tight">
-                                {message}
-                              </span>
-                              {mcpIssues.length > 1 ? (
-                                <span className="block truncate text-muted-foreground">
-                                  {label}
-                                </span>
-                              ) : null}
-                            </span>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      </SidebarMenu>
-                    );
-                  })}
                   {navGroups.map((group, index) => (
                     <div
                       key={group.heading}
@@ -535,34 +472,32 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
                       <div role="group" aria-labelledby={`settings-nav-group-${index}`}>
                         <SidebarMenu>
-                          {group.paths
-                            .filter((to) => to !== "/settings/gentle-ai" || gentleAiVisible)
-                            .map((to) => {
-                              const Icon = SETTINGS_SECTION_ICONS[to];
-                              const isActive = activePath === to || activePath.startsWith(`${to}/`);
-                              return (
-                                <SidebarMenuItem key={to}>
-                                  <SidebarMenuButton
-                                    data-settings-section={to}
-                                    aria-current={isActive ? "page" : undefined}
-                                    isActive={isActive}
-                                    onPointerEnter={() => preloadSection(to)}
-                                    onFocus={() => preloadSection(to)}
-                                    onClick={() => handleSectionClick(to)}
+                          {group.paths.map((to) => {
+                            const Icon = SETTINGS_SECTION_ICONS[to];
+                            const isActive = activePath === to || activePath.startsWith(`${to}/`);
+                            return (
+                              <SidebarMenuItem key={to}>
+                                <SidebarMenuButton
+                                  data-settings-section={to}
+                                  aria-current={isActive ? "page" : undefined}
+                                  isActive={isActive}
+                                  onPointerEnter={() => preloadSection(to)}
+                                  onFocus={() => preloadSection(to)}
+                                  onClick={() => handleSectionClick(to)}
+                                >
+                                  <Icon />
+                                  <span
+                                    className={cn(
+                                      "truncate",
+                                      !compactSearchOpen && "max-md:sr-only",
+                                    )}
                                   >
-                                    <Icon />
-                                    <span
-                                      className={cn(
-                                        "truncate",
-                                        !compactSearchOpen && "max-md:sr-only",
-                                      )}
-                                    >
-                                      {m(SETTINGS_NAV_LABELS[to])}
-                                    </span>
-                                  </SidebarMenuButton>
-                                </SidebarMenuItem>
-                              );
-                            })}
+                                    {m(SETTINGS_NAV_LABELS[to])}
+                                  </span>
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            );
+                          })}
                         </SidebarMenu>
                       </div>
                     </div>

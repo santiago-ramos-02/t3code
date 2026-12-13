@@ -115,22 +115,10 @@ export function workflowRail(
   group: SubagentWorkflowGroup,
   resolve: MessageResolver = m,
 ): ReadonlyArray<WorkflowRailItem> {
-  const items: Array<{
-    key: string;
-    title: string;
-    members: ReadonlyArray<RuntimeSubagent>;
-    tone?: WorkflowRailTone | undefined;
-  }> = group.phases.map((phase) => ({
+  const items = group.phases.map((phase) => ({
     key: String(phase.index),
     title: phase.title,
     members: phase.members,
-    // A phase the coordinator works in alone has no members to take its tone from.
-    tone:
-      phase.members.length === 0 && phase.state !== "pending"
-        ? phase.state === "running"
-          ? "working"
-          : "completed"
-        : undefined,
   }));
   if (group.unphasedMembers.length > 0) {
     items.push({
@@ -143,11 +131,9 @@ export function workflowRail(
     });
   }
   return items.map((item) => ({
-    key: item.key,
-    title: item.title,
-    members: item.members,
+    ...item,
     completedCount: item.members.filter((member) => member.status === "completed").length,
-    tone: item.tone ?? railTone(item.members),
+    tone: railTone(item.members),
   }));
 }
 

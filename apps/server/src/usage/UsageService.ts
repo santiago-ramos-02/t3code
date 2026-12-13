@@ -81,7 +81,6 @@ import {
   type CachedFile,
   type ScanCache,
 } from "./usageScanCache.ts";
-import { importedUsageForWindow, readImportedUsage, withImportedUsage } from "./importedUsage.ts";
 
 const LITELLM_RATES_URL =
   "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
@@ -2379,24 +2378,14 @@ export const make = Effect.gen(function* () {
       }),
     );
     const summary = yield* Deferred.await(deferred);
-    const imported = yield* readImportedUsage(config.stateDir).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, path),
-    );
-    const merged = withImportedUsage(summary, importedUsageForWindow(imported, input));
-    // Kept usage changes buckets without changing the scan revision, so the revision must follow it.
-    const withRevision =
-      merged === summary || summary.revision === undefined
-        ? merged
-        : { ...merged, revision: computeUsageSummaryRevision(input, merged.buckets) };
     if (
       ifRevision !== undefined &&
-      withRevision.revision !== undefined &&
-      ifRevision === withRevision.revision
+      summary.revision !== undefined &&
+      ifRevision === summary.revision
     ) {
-      return { ...withRevision, buckets: [], notModified: true } satisfies UsageSummary;
+      return { ...summary, buckets: [], notModified: true } satisfies UsageSummary;
     }
-    return withRevision;
+    return summary;
   });
 
   return { readSummary, refreshRates, awaitPersisted } as const;

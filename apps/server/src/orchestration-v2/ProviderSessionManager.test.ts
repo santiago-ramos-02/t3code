@@ -239,31 +239,6 @@ const layerBeforeUnchangedWriteEventSink = (
     }),
   ).pipe(Layer.provide(layerTestEventSink));
 
-interface ToolCallSweepGate {
-  readonly arrivals: Queue.Queue<ThreadId>;
-  readonly gate: Deferred.Deferred<void>;
-}
-
-// Holds every released-tool-call sweep at its first read so a test can count concurrent sweeps.
-const layerGatedToolCallSweepProjectionStore = (sweeps: ToolCallSweepGate) =>
-  Layer.effect(
-    ProjectionStore.ProjectionStoreV2,
-    Effect.gen(function* () {
-      const delegate = yield* ProjectionStore.ProjectionStoreV2;
-      return ProjectionStore.ProjectionStoreV2.of({
-        ...delegate,
-        getThreadRecords: (threadId, fields, filter) =>
-          filter?.turnItemTypes?.includes("dynamic_tool") === true &&
-          !filter.turnItemTypes.includes("subagent")
-            ? Queue.offer(sweeps.arrivals, threadId).pipe(
-                Effect.andThen(Deferred.await(sweeps.gate)),
-                Effect.andThen(delegate.getThreadRecords(threadId, fields, filter)),
-              )
-            : delegate.getThreadRecords(threadId, fields, filter),
-      });
-    }),
-  ).pipe(Layer.provide(layerTestStores));
-
 const CodexCapabilities: OrchestrationV2ProviderCapabilities = CodexProviderCapabilitiesV2;
 const ExclusiveCapabilities: OrchestrationV2ProviderCapabilities = {
   ...CodexCapabilities,
@@ -676,7 +651,6 @@ function layerTest(input: {
   readonly serverSettingsLayer?: ReturnType<typeof ServerSettings.layerTest>;
   readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
-  readonly toolCallSweepGate?: ToolCallSweepGate;
 }) {
   const layerConfiguredEventSink =
     input.flakyReleaseWrites !== undefined
@@ -805,9 +779,6 @@ function layerTest(input: {
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
           layerTestProjectService,
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
-          ...(input.toolCallSweepGate === undefined
-            ? []
-            : [layerGatedToolCallSweepProjectionStore(input.toolCallSweepGate)]),
         ),
       ),
     ),
@@ -1138,68 +1109,6 @@ it.effect("ProviderSessionManagerV2 closes every live session for a provider ins
       ),
     );
   }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 closes a provider instance's sessions only once none is working",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const pendingWork = yield* Ref.make(true);
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const now = yield* DateTime.now;
-        const threadIds = [
-          ThreadId.make("thread-provider-session-manager-close-idle-a"),
-          ThreadId.make("thread-provider-session-manager-close-idle-b"),
-        ];
-        yield* eventSink.write({
-          events: yield* Effect.forEach(threadIds, (threadId) =>
-            makeThreadCreatedEvent({ idAllocator, threadId, now }),
-          ),
-        });
-        const providerSessionIds = yield* Effect.forEach(threadIds, (threadId) =>
-          Effect.gen(function* () {
-            const providerSessionId = yield* idAllocator.allocate.providerSession({
-              providerInstanceId: modelSelection.instanceId,
-              threadId,
-            });
-            yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
-            return providerSessionId;
-          }),
-        );
-        const close = manager.closeIdleInstance({
-          instanceId: modelSelection.instanceId,
-          detail: "Updating.",
-        });
-
-        // Background work, such as a subagent, keeps every session open.
-        assert.equal(yield* close, "busy");
-        for (const providerSessionId of providerSessionIds) {
-          assert.isTrue(Option.isSome(yield* manager.get(providerSessionId)));
-        }
-        assert.equal((yield* Ref.get(state)).closeCount, 0);
-
-        yield* Ref.set(pendingWork, false);
-        assert.equal(yield* close, "closed");
-        for (const providerSessionId of providerSessionIds) {
-          assert.isTrue(Option.isNone(yield* manager.get(providerSessionId)));
-        }
-        assert.equal((yield* Ref.get(state)).closeCount, 2);
-      });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 60_000,
-            hasPendingBackgroundWork: Ref.get(pendingWork),
-          }),
-        ),
-      );
-    }),
 );
 
 it.effect("ProviderSessionManagerV2 releases sessions when their provider instance retires", () =>
@@ -1617,8 +1526,8 @@ it.effect("ProviderSessionManagerV2 interrupts event subscriptions on server shu
         modelSelection,
         runtimePolicy,
       });
-      const bufferedSubscription = yield* runtime.subscribeEvents!();
-      const activeSubscription = yield* runtime.subscribeEvents!();
+      const bufferedSubscription = yield* runtime.subscribeEvents!;
+      const activeSubscription = yield* runtime.subscribeEvents!;
       const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
       assert.isDefined(adapterQueue);
       yield* Queue.offer(adapterQueue!, {
@@ -1661,7 +1570,7 @@ it.effect("ProviderSessionManagerV2 drains subscribers when the provider stops",
         modelSelection,
         runtimePolicy,
       });
-      const subscription = yield* runtime.subscribeEvents!();
+      const subscription = yield* runtime.subscribeEvents!;
       const collected = yield* subscription.events.pipe(Stream.runCollect, Effect.forkScoped);
       const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
       assert.isDefined(adapterQueue);
@@ -1706,78 +1615,6 @@ it.effect("ProviderSessionManagerV2 drains subscribers when the provider stops",
 
     yield* effect.pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000, unloads })));
   }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 sweeps a released thread's cut-off tool calls once, not once per subscriber",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const sweeps: ToolCallSweepGate = {
-        arrivals: yield* Queue.unbounded<ThreadId>(),
-        gate: yield* Deferred.make<void>(),
-      };
-      const subscriberCount = 4;
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-release-sweep");
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-        yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-        });
-        yield* eventSink.write({
-          events: [
-            {
-              id: yield* idAllocator.allocate.event({ threadId }),
-              type: "provider-thread.updated",
-              threadId,
-              driver: CODEX_DRIVER,
-              occurredAt: now,
-              payload: makeProviderThread({ idAllocator, threadId, providerSessionId, now }),
-            },
-          ],
-        });
-        const runtime = yield* manager.open({
-          threadId,
-          providerSessionId,
-          modelSelection,
-          runtimePolicy,
-        });
-        const consumers = yield* Effect.forEach(Array.from({ length: subscriberCount }), () =>
-          runtime.subscribeEvents!().pipe(
-            Effect.flatMap((subscription) =>
-              subscription.events.pipe(Stream.runDrain, Effect.exit, Effect.forkScoped),
-            ),
-          ),
-        );
-        const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
-        assert.isDefined(adapterQueue);
-        yield* Queue.offer(adapterQueue!, {
-          type: "provider_session.updated",
-          driver: CODEX_DRIVER,
-          providerSession: { ...runtime.providerSession, status: "stopped", updatedAt: now },
-        });
-        yield* Queue.end(adapterQueue!);
-        yield* Effect.forEach(consumers, Fiber.join, { discard: true });
-        // Every subscriber has closed, so each post-drain sweep has been started.
-        yield* Effect.yieldNow;
-
-        // One sweep for the release records and one post-drain sweep for the single thread.
-        const sweepsStarted = yield* Queue.size(sweeps.arrivals);
-        yield* Deferred.succeed(sweeps.gate, undefined);
-        assert.isAtMost(sweepsStarted, 2);
-      });
-
-      yield* effect.pipe(
-        Effect.provide(layerTest({ state, idleTimeoutMs: 60_000, toolCallSweepGate: sweeps })),
-      );
-    }),
 );
 
 it.effect(
@@ -2106,7 +1943,7 @@ it.effect.each([
             modelSelection: selection,
             runtimePolicy,
           });
-          const subscription = yield* secondRuntime.subscribeEvents!();
+          const subscription = yield* secondRuntime.subscribeEvents!;
           const terminal = yield* subscription.events.pipe(
             Stream.filter((event) => event.type === "turn.terminal"),
             Stream.runHead,
@@ -2141,8 +1978,8 @@ it.effect.each([
         const subscribe = firstRuntime.subscribeEvents;
         assert.isDefined(subscribe);
         if (subscribe === undefined) return;
-        const firstSubscription = yield* subscribe();
-        const secondSubscription = yield* subscribe();
+        const firstSubscription = yield* subscribe;
+        const secondSubscription = yield* subscribe;
         const queue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
         assert.isDefined(queue);
         yield* Queue.offer(queue!, {

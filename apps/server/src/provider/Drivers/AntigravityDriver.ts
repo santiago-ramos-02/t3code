@@ -107,10 +107,6 @@ import {
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import { DeferringFailedCheck } from "@t3tools/provider-core/server/managedProvider";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
-import {
-  gentleAiOffDirectory,
-  materializeAntigravityPlainHome,
-} from "../../gentleAi/GentleAiOff.ts";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
 
@@ -610,7 +606,6 @@ export const AntigravityDriver: ProviderDriver<
     const prepareSpawn = Effect.fn("AntigravityDriver.prepareSpawn")(function* (
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
-      gentleAiOff?: boolean,
       profileMcpLogFile?: string,
     ): Effect.fn.Return<
       {
@@ -660,35 +655,6 @@ export const AntigravityDriver: ProviderDriver<
             : cause,
         ),
       );
-      // With Gentle AI off, the thread runs on a plain mirror of the profile that lives as long
-      // as the runtime: the same sign-in, without gentle-ai's skills.
-      const runProfile = gentleAiOff
-        ? {
-            ...profile,
-            geminiHome: yield* Effect.gen(function* () {
-              const target = yield* gentleAiOffDirectory("antigravity");
-              yield* materializeAntigravityPlainHome({
-                source: profile.geminiHome,
-                target,
-                platform: hostPlatform,
-              });
-              return target;
-            }).pipe(
-              Effect.provideService(SecureRandom.SecureRandom, random),
-              Effect.provideService(FileSystem.FileSystem, fileSystem),
-              Effect.provideService(Path.Path, path),
-              Effect.mapError(
-                (cause) =>
-                  new ProviderSetupError({
-                    instanceId,
-                    operation: "start",
-                    detail: "Antigravity could not start with Gentle AI off.",
-                    cause,
-                  }),
-              ),
-            ),
-          }
-        : profile;
       // Read after the profile is prepared: on Windows that copies the user's current mcp_config.json.
       const profileMcpNames = yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -709,7 +675,7 @@ export const AntigravityDriver: ProviderDriver<
         profileMcpNames,
         spawn: buildAntigravityAcpSpawnInput({
           installation: executable,
-          profile: runProfile,
+          profile,
           cwd,
           baseEnv,
           auth,
@@ -778,18 +744,12 @@ export const AntigravityDriver: ProviderDriver<
     > {
       // `buildAntigravityAcpSpawnInput` sets `extendEnv: false`, so thread variables only reach the
       // agent's shell through `baseEnv`.
-      const {
-        processEnvironment: threadEnvironment,
-        gentleAiOff,
-        profileMcpLogFile,
-        ...runtimeInput
-      } = input;
+      const { processEnvironment: threadEnvironment, profileMcpLogFile, ...runtimeInput } = input;
       const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
         runtimeInput.cwd,
         threadEnvironment === undefined
           ? processEnvironment
           : { ...processEnvironment, ...threadEnvironment },
-        gentleAiOff,
         profileMcpLogFile,
       );
       const runtime = yield* makeAntigravityAcpRuntime({

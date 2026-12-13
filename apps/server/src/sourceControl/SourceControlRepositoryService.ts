@@ -3,9 +3,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
@@ -28,7 +26,6 @@ import {
 import * as ServerConfig from "../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import * as GitHubCredentials from "@t3tools/source-control-github/server/GitHubCredentials";
 import {
   gitLfsDownloadProgressLine,
   isGitFilterProgressLine,
@@ -97,36 +94,6 @@ const SSH_FALLBACK_ENV = {
 } satisfies NodeJS.ProcessEnv;
 // Well inside the tracker's stall window, at about the pace git itself reports.
 const LFS_DOWNLOAD_POLL_INTERVAL = Duration.seconds(2);
-
-const GITHUB_HOST = "github.com";
-
-/**
- * Git's environment for signing in to GitHub over HTTPS with this server's token. The token goes
- * through the environment only: a URL, argument, or git config file would show it to `ps`, logs,
- * and the remote recorded for the checkout.
- */
-function githubLoginEnv(token: Redacted.Redacted<string>): NodeJS.ProcessEnv {
-  return {
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: `http.https://${GITHUB_HOST}/.extraheader`,
-    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${btoa(`x-access-token:${Redacted.value(token)}`)}`,
-  };
-}
-
-/** True for a GitHub HTTPS URL that names no login of its own. */
-function isPlainGithubHttpsUrl(cloneUrl: string): boolean {
-  try {
-    const url = new URL(cloneUrl);
-    return (
-      url.protocol === "https:" &&
-      url.hostname === GITHUB_HOST &&
-      url.username.length === 0 &&
-      url.password.length === 0
-    );
-  } catch {
-    return false;
-  }
-}
 
 function mapRepositoryError(operation: string, provider: SourceControlProviderKind) {
   return Effect.mapError((cause: unknown) =>
@@ -295,7 +262,6 @@ export const make = Effect.gen(function* () {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const path = yield* Path.Path;
   const providers = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
-  const githubCredentials = yield* GitHubCredentials.GitHubCredentials;
 
   const ensureConcreteProvider = (input: {
     readonly operation: string;
@@ -533,54 +499,22 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  // A clone that needs no login never sends one: the token is for a repository GitHub refused
-  // anonymously, such as a private one on a machine with no git credential helper.
-  const runCloneWithLogin = (
-    input: SourceControlCloneRepositoryInput,
-    destinationPath: string,
-    cloneUrl: string,
-    options?: SourceControlCloneOptions,
-    env: NodeJS.ProcessEnv = CLONE_ENV,
-  ) =>
-    runClone(input, destinationPath, cloneUrl, options, env).pipe(
-      Effect.catchIf(
-        (error) => isHttpsAuthRejection(error) && isPlainGithubHttpsUrl(cloneUrl),
-        (error) =>
-          githubCredentials.get(GITHUB_HOST).pipe(
-            Effect.option,
-            Effect.flatMap(
-              Option.match({
-                onNone: () => Effect.fail(error),
-                onSome: ({ token }) =>
-                  runClone(input, destinationPath, cloneUrl, options, {
-                    ...env,
-                    ...githubLoginEnv(token),
-                  }),
-              }),
-            ),
-          ),
-      ),
-    );
-
   const cloneRepository = Effect.fn("SourceControlRepositoryService.cloneRepository")(function* (
     input: SourceControlCloneRepositoryInput,
     options?: SourceControlCloneOptions,
   ) {
     const prepared = yield* prepareClone(input);
     const fallback = fallbackClone(input, prepared);
-    const primary = runCloneWithLogin(
-      input,
-      prepared.destinationPath,
-      prepared.cloneUrl,
-      options,
-    ).pipe(Effect.as(prepared.remoteUrl));
+    const primary = runClone(input, prepared.destinationPath, prepared.cloneUrl, options).pipe(
+      Effect.as(prepared.remoteUrl),
+    );
     const remoteUrl = yield* fallback === null
       ? primary
       : primary.pipe(
           Effect.catchIf(
             (error) => isRetryableFallbackError(fallback, error),
             (primaryError) =>
-              runCloneWithLogin(
+              runClone(
                 input,
                 prepared.destinationPath,
                 fallback.url,

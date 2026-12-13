@@ -1,5 +1,4 @@
 import {
-  gentleAiEnabled,
   ANTIGRAVITY_DEFAULT_MODEL,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -97,8 +96,6 @@ export type AntigravityAdapterV2RuntimeInput = Omit<
   "spawn" | "childProcessSpawner"
 > & {
   readonly processEnvironment?: NodeJS.ProcessEnv;
-  // The thread runs without Gentle AI's skills.
-  readonly gentleAiOff?: boolean;
   readonly profileMcpLogFile?: string;
 };
 
@@ -192,7 +189,6 @@ export function makeAntigravityAcpAdapterFlavor(
           Scope.close(scope, Exit.void),
           options.makeRuntime({
             ...input,
-            ...(gentleAiEnabled(input.modelSelection.options) ? {} : { gentleAiOff: true }),
             ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
             clientFileReads: true,
             sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
