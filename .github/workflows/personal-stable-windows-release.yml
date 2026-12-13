@@ -82,6 +82,12 @@ jobs:
           # parent is fork main, so workflow differences also require workflow token scope.
           git restore --source="$fork_sha" --staged --worktree -- \
             .github/workflows .github/actions/download-artifact-with-retry
+          # Upstream builds Windows on Linux; this workflow builds on Windows, where the server
+          # compile cache adds one file per chunk, so take fork main's payload file limit.
+          payload_limit_pattern='^export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = [0-9]+;$'
+          payload_limit="$(git show "$fork_sha:scripts/build-desktop-artifact.ts" | grep -E "$payload_limit_pattern")"
+          sed -i -E "s/${payload_limit_pattern}/${payload_limit}/" scripts/build-desktop-artifact.ts
+          git add scripts/build-desktop-artifact.ts
 
           git config user.name "personal-release-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -293,6 +299,19 @@ jobs:
         if: matrix.platform == 'mac'
         shell: bash
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      # The Apple Speech helper needs the macOS 26 SDK; this image defaults to an older Xcode.
+      - name: Select Xcode 26
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$xcode" ]; then
+            echo "::error::No Xcode 26 on this runner"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
       - name: Install Linux desktop build libraries
         if: matrix.platform == 'linux'
         shell: bash
