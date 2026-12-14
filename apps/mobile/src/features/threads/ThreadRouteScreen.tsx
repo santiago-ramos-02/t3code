@@ -6,10 +6,10 @@ import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
+import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/ui/AppBar";
-import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import {
@@ -1129,10 +1129,18 @@ function ThreadRouteContent(
       startTurn: continueThreadRun,
       resumeQueue: resumeThreadQueue,
     });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+      }
+      return;
     }
+    armAgentAwarenessLiveActivityForLocalWork({
+      environmentId: selectedThread.environmentId,
+      threadTitle: selectedThread.title,
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "T3 Code",
+    });
   };
 
   const handleOpenTerminal = (nextTerminalId?: string | null) => {
@@ -1390,6 +1398,11 @@ function ThreadRouteContent(
     });
     localResendBusy.current = false;
     if (launched._tag !== "Success") return;
+    armAgentAwarenessLiveActivityForLocalWork({
+      environmentId: selectedThread.environmentId,
+      threadTitle: selectedThread.title,
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "T3 Code",
+    });
     navigation.dispatch(
       StackActions.replace("Thread", {
         environmentId: String(selectedThread.environmentId),
@@ -1479,8 +1492,8 @@ function ThreadRouteContent(
   const tasks = selectedThread?.pendingBackgroundTasks ?? [];
   const canShowActivity =
     contentPresentation.kind === "ready" && !threadHandoffClosesComposer(selectedThread?.handoff);
-  const canShowBackground =
-    canShowActivity && tasks.length > 0 && !backgroundWorkNeedsUserAction(tasks);
+  // Work waiting on the user always shows its own line; the toggle is for the rest.
+  const canShowBackground = canShowActivity && tasks.some((task) => task.needsUserAction !== true);
   const canShowSideChats = canShowActivity && sideChats.length > pendingSideChats.length;
   const [activity, setActivity] = useState<{
     thread: string | null;

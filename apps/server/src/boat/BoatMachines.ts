@@ -1507,3 +1507,31 @@ export const layer = Layer.effect(
     ),
   ),
 );
+
+const unavailable = Effect.fn("BoatMachines.unavailable")(function* () {
+  return yield* fail("Boat is not available here.");
+});
+
+/** A host with no Boat account: no machines, and every action says Boat is unavailable. */
+export const layerTest = Layer.succeed(
+  BoatMachines,
+  BoatMachines.of({
+    current: Effect.succeed({
+      configured: false,
+      cli: null,
+      settings: DEFAULT_BOAT_SETTINGS,
+      machines: [],
+      deleted: [],
+      templateBuild: null,
+    }),
+    streamChanges: Stream.empty,
+    configure: unavailable,
+    spawn: unavailable,
+    acquire: unavailable,
+    pair: unavailable,
+    machineAction: unavailable,
+    connect: unavailable,
+    ensureProject: unavailable,
+    checkMachines: Effect.void,
+  }),
+);

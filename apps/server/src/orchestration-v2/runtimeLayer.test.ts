@@ -94,11 +94,11 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
 import * as EventStore from "./EventStore.ts";
-import * as ProjectionReplay from "./testkit/ProjectionReplay.ts";
+import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
-import { layerNoTaskFolders } from "./ProviderTurnStartService.testkit.ts";
+import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
@@ -199,7 +199,15 @@ const layerSourceControlProviderRegistryTest = SourceControlProviderRegistry.lay
   Layer.provide(NodeServices.layer),
 );
 
-const layerTestGitHubCredentials = Layer.mock(GitHubCredentials.GitHubCredentials)({});
+const layerTestGitHubCredentials = Layer.succeed(
+  GitHubCredentials.GitHubCredentials,
+  GitHubCredentials.GitHubCredentials.of({
+    get: (host) => Effect.fail(new GitHubCredentials.GitHubNotSignedInError({ host })),
+    saved: () => Effect.succeedNone,
+    fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
+    invalidate: () => Effect.void,
+  }),
+);
 
 const layerPlatformTest = Layer.mergeAll(
   layerProjectSetupScriptRunnerNoScript,
@@ -279,7 +287,7 @@ const claudeProviderInstance = {
   },
 } satisfies ProviderInstance;
 
-const layerTestBoatMachines = Layer.mock(BoatMachines.BoatMachines)({});
+const layerTestBoatMachines = BoatMachines.layerTest;
 const antigravityInstanceId = ProviderInstanceId.make("antigravity_test");
 const antigravityDriver = ProviderDriverKind.make("antigravity");
 const antigravityProviderInstance = {

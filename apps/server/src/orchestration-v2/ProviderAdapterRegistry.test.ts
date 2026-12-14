@@ -74,7 +74,7 @@ const layerInstanceRegistry = Layer.succeed(ProviderInstanceRegistry.ProviderIns
   streamChanges: Stream.empty,
   subscribeChanges: Effect.never,
 });
-const layerBoatMachines = Layer.mock(BoatMachines.BoatMachines)({});
+const layerBoatMachines = BoatMachines.layerTest;
 const layerRegistry = ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
   Layer.provide(ModelManifest.layerTest),
   Layer.provide(layerBoatMachines),
@@ -115,17 +115,20 @@ it.effect("still sends every other instance id to the provider instance registry
   }).pipe(Effect.provide(layerTest)),
 );
 
+const providerInstanceRegistryLayer = (
+  list: ReadonlyArray<ProviderInstance>,
+): Layer.Layer<ProviderInstanceRegistry.ProviderInstanceRegistry> =>
+  Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+    getInstance: (id) => Effect.succeed(list.find((instance) => instance.instanceId === id)),
+    listInstances: Effect.succeed(list),
+    listUnavailable: Effect.succeed([]),
+    streamChanges: Stream.empty,
+    subscribeChanges: Effect.never,
+  });
+
 const openOn = Effect.fn("openOn")(function* (instance: ProviderInstance) {
   const registry = yield* Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
-    Effect.provide(
-      layerRegistry.pipe(
-        Layer.provide(
-          Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-            getInstance: () => Effect.succeed(instance),
-          }),
-        ),
-      ),
-    ),
+    Effect.provide(layerRegistry.pipe(Layer.provide(providerInstanceRegistryLayer([instance])))),
   );
   return yield* (yield* registry.get(instance.instanceId))
     .openSession({
@@ -173,18 +176,7 @@ it.effect(
       const registry = yield* Effect.service(
         ProviderAdapterRegistry.ProviderAdapterRegistryV2,
       ).pipe(
-        Effect.provide(
-          layerRegistry.pipe(
-            Layer.provide(
-              Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-                getInstance: (id) =>
-                  Effect.succeed(related.find((instance) => instance.instanceId === id)),
-                listInstances: Effect.succeed(related),
-              }),
-            ),
-            Layer.provide(layerBoatMachines),
-          ),
-        ),
+        Effect.provide(layerRegistry.pipe(Layer.provide(providerInstanceRegistryLayer(related)))),
       );
       const adapter = yield* registry.get(personalId);
       const error = yield* adapter
