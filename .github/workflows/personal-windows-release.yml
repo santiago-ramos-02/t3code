@@ -211,14 +211,14 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            # Each Mac build takes a runner from its own pool: Intel runners now often go
-            # unassigned when both builds wait on them, as arm64 ones did before.
             runner: macos-15
             platform: mac
             target: dmg
             arch: arm64
           - label: macOS x64
-            runner: macos-15-intel
+            # Hosted Intel Macs keep going unassigned; Apple silicon builds x64 and runs its
+            # self-check through Rosetta, as upstream's arm64 release runners do.
+            runner: macos-15
             platform: mac
             target: dmg
             arch: x64
