@@ -211,8 +211,9 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            # Hosted arm64 Macs often go unassigned for lack of capacity; Intel cross-builds arm64.
-            runner: macos-15-intel
+            # Each Mac build takes a runner from its own pool: Intel runners now often go
+            # unassigned when both builds wait on them, as arm64 ones did before.
+            runner: macos-15
             platform: mac
             target: dmg
             arch: arm64
