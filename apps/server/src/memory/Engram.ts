@@ -2,7 +2,9 @@
 import * as NodeChildProcess from "node:child_process";
 
 import {
+  MEMORY_ACTIVITY_DAYS,
   MemoryError,
+  type MemoryDayCount,
   type MemoryHealth,
   type MemoryObservation,
   type MemoryObservationDetail,
@@ -15,6 +17,7 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -61,9 +64,11 @@ export class Engram extends Context.Service<
 >()("t3/memory/Engram") {}
 
 const DEFAULT_PORT = 7437;
+// Engram keeps times in UTC as "YYYY-MM-DD HH:MM:SS", so the day is the first ten characters.
+const engramDay = (createdAt: string) => createdAt.slice(0, 10);
 // A server that will not come up is not started again for this long.
 const START_COOLDOWN_MS = 60_000;
-// The newest memories the overview carries; the brain map and activity work from these.
+// The newest memories the overview carries; the brain map and lists work from these.
 export const OVERVIEW_OBSERVATION_LIMIT = 2000;
 const RELATIONS_PAGE = 500;
 const RECENT_SESSIONS = 50;
@@ -89,6 +94,8 @@ const EngramObservation = Schema.Struct({
   updated_at: Optional(Schema.String),
 });
 type EngramObservation = typeof EngramObservation.Type;
+// Only what counting saves per day needs, so reading back past the overview stays light.
+const EngramSave = Schema.Struct({ created_at: Schema.String, project: Optional(Schema.String) });
 
 const EngramHealth = Schema.Struct({ service: Schema.String, version: Optional(Schema.String) });
 const EngramProjects = Schema.Struct({
@@ -309,6 +316,35 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
     }
   });
 
+  // Engram lists memories newest first and cannot filter by date, so when the overview's newest
+  // do not reach back over the whole window, larger pages are read until one does.
+  const countActivity = Effect.fn("Engram.countActivity")(function* (
+    newest: ReadonlyArray<typeof EngramSave.Type>,
+  ) {
+    const firstDay = DateTime.formatIsoDateUtc(
+      DateTime.subtract(yield* DateTime.now, { days: MEMORY_ACTIVITY_DAYS - 1 }),
+    );
+    let saves = newest;
+    let limit = OVERVIEW_OBSERVATION_LIMIT + 1;
+    while (saves.length >= limit && engramDay(saves.at(-1)?.created_at ?? "") >= firstDay) {
+      limit *= 2;
+      saves = yield* get(
+        `/observations?all_projects=true&sort=created_at:desc&limit=${limit}`,
+        Schema.Array(EngramSave),
+      );
+    }
+    const counts = new Map<string, MemoryDayCount>();
+    for (const save of saves) {
+      const day = engramDay(save.created_at);
+      if (day < firstDay) break;
+      const project = save.project ?? null;
+      const key = `${day}\u0000${project ?? ""}`;
+      const entry = counts.get(key);
+      counts.set(key, { day, project, count: (entry?.count ?? 0) + 1 });
+    }
+    return [...counts.values()];
+  });
+
   const overview = Effect.gen(function* () {
     const current = yield* status;
     if (current.state !== "running") {
@@ -317,6 +353,7 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
         projects: [],
         observations: [],
         observationsTruncated: false,
+        activity: [],
         relations: [],
         sessions: [],
       } satisfies MemoryOverview;
@@ -334,6 +371,7 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
       ],
       { concurrency: "unbounded" },
     );
+    const activity = yield* countActivity(observations);
     // Agents save a session's summary as a memory of its own; Engram's session rows carry none.
     const summaries = new Map<string, EngramObservation>();
     for (const observation of observations) {
@@ -350,6 +388,7 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
       })),
       observations: observations.slice(0, OVERVIEW_OBSERVATION_LIMIT).map(toObservation),
       observationsTruncated: observations.length > OVERVIEW_OBSERVATION_LIMIT,
+      activity,
       relations: edges.map((relation) => ({
         syncId: relation.sync_id,
         relation: relation.relation,

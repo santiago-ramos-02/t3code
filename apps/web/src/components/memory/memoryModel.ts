@@ -1,4 +1,12 @@
-import type { MemoryObservation, MemoryProject, MemoryRelation } from "@t3tools/contracts";
+import type {
+  MemoryDayCount,
+  MemoryObservation,
+  MemoryProject,
+  MemoryRelation,
+} from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
 
 /**
  * The groups the brain map colors memories by. Engram has more types than a reader can tell
@@ -44,20 +52,26 @@ export const memoryIsoTime = (value: string) => {
 };
 
 /** How a relation reads from the memory on each side of it. */
-export function memoryRelationLabel(kind: string, from: "source" | "target") {
+export function memoryRelationLabel(
+  kind: string,
+  from: "source" | "target",
+  resolve: MessageResolver,
+) {
   switch (kind) {
     case "supersedes":
-      return from === "source" ? "Replaces" : "Replaced by";
+      return from === "source"
+        ? resolve(msg({ context: "relation between two memories" })`Replaces`)
+        : resolve(msg({ context: "relation between two memories" })`Replaced by`);
     case "conflicts_with":
-      return "Contradicts";
+      return resolve(msg({ context: "relation between two memories" })`Contradicts`);
     case "compatible":
-      return "Compatible with";
+      return resolve(msg({ context: "relation between two memories" })`Compatible with`);
     case "scoped":
-      return "Applies elsewhere than";
+      return resolve(msg({ context: "relation between two memories" })`Applies elsewhere than`);
     case "pending":
-      return "May conflict with";
+      return resolve(msg({ context: "relation between two memories" })`May conflict with`);
     default:
-      return "Related to";
+      return resolve(msg({ context: "relation between two memories" })`Related to`);
   }
 }
 
@@ -170,19 +184,23 @@ export const pendingConflicts = (relations: ReadonlyArray<MemoryRelation>) =>
 const DAY_MS = 86_400_000;
 const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-/** Memories saved per UTC day over the last `days` days, oldest first, including empty days. */
+/**
+ * Memories saved per UTC day over the last `days` days, oldest first, including empty days; in
+ * one project, or in all of them when `project` is null.
+ */
 export function memoryActivity(
-  observations: ReadonlyArray<MemoryObservation>,
+  activity: ReadonlyArray<MemoryDayCount>,
+  project: string | null,
   days: number,
   now: number,
 ) {
   const counts = new Map<string, number>();
   for (let offset = days - 1; offset >= 0; offset -= 1)
     counts.set(utcDay(now - offset * DAY_MS), 0);
-  for (const observation of observations) {
-    const day = utcDay(parseMemoryTime(observation.createdAt));
-    const count = counts.get(day);
-    if (count !== undefined) counts.set(day, count + 1);
+  for (const entry of activity) {
+    if (project !== null && entry.project !== project) continue;
+    const count = counts.get(entry.day);
+    if (count !== undefined) counts.set(entry.day, count + entry.count);
   }
   return Array.from(counts, ([day, count]) => ({ day, count }));
 }

@@ -8384,7 +8384,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitud de cambios",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8393,7 +8397,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitudes de cambios", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -13045,6 +13053,107 @@
   "98ee8f5ba993e3fd": "Reproducir vídeo",
   "0d28925bafe62ee3": "Abrir original",
   "9dbc2a4add6ed9b7": "Descargar vídeo",
+  "c155ba907b337c9d": [
+    ["day"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " recuerdo"],
+        "other": [["count"], " recuerdos"]
+      }
+    ]
+  ],
+  "47190864ef8f70f5": [["total"], " en los últimos ", ["days"], " días"],
+  "7f3451a7caab9b06": [
+    "Recuerdos guardados por día, últimos ",
+    ["days"],
+    " días: ",
+    ["total"],
+    " en total, como máximo ",
+    ["max"],
+    " en un día"
+  ],
+  "f2cd26a962a9ed37": "Guardados por día",
+  "db046871e24073f1": "Hoy",
+  "e53c0718918b9f60": "How you work",
+  "37e811a08ba29701": "What agents discovered",
+  "ac0c25b3b0d1588a": "Where you left off",
+  "f734e96dc38747c4": "What else you saved",
+  "0ef1f855501790d9": "Agents can follow your preferences and reuse decisions you’ve already made.",
+  "9c8bcf60b9592d4e": "Agents can check earlier fixes and discoveries before investigating a problem again.",
+  "31e09c34c6867318": "Agents can pick up unfinished work by reading summaries from past sessions.",
+  "bce1e07bd0a9ae7d": "Agents can look up project notes when a new task needs context.",
+  "76761b7ac7ebd970": "Decisions",
+  "19fdefffbf191155": "Findings",
+  "a9346ae6fb2973e6": "Sessions",
+  "72f41ba663201435": "Memory connections",
+  "eb70dc10f68ac141": [
+    "Memories ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Sessions ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "3ce969a247997522": "Possible conflict",
+  "f3be6c3191bd25e8": "Replaced",
+  "3fc3970d2d57ec7f": "Replaced by a newer memory",
+  "d80cb3191c340e59": "Relaciones",
+  "cf9914ba7aa80d29": "un recuerdo eliminado",
+  "179a14b0fd45bf4d": "Misma sesión",
+  "e26ca8103f956dc4": [
+    "Tema",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "bcca08c7da80c8fb": "Antes",
+  "a06666c0bddfd8a7": "Después",
+  "27e245e88ff3c1ad": "Reemplaza",
+  "c182129ee6955745": "Reemplazado por",
+  "1b53ad3bbde4d9d2": "Contradice",
+  "230efe485abe9e44": "Compatible con",
+  "744d2edbe20ecd9a": "Se aplica en otro ámbito que",
+  "8f205a088207a360": "Puede entrar en conflicto con",
+  "05903346b55fda0c": "Relacionado con",
+  "6cc36e5d7f598bd9": "Ruta de navegación de la memoria",
+  "2f17c09ca2fadad4": "Actualizar memoria",
+  "b4ebcc99e5fb5b3d": "Ningún entorno lee la memoria",
+  "c4ddb2d77367a833": "Conecta un entorno que ejecute un servidor de T3 Code capaz de leer Engram.",
+  "784e4da940fd83ad": "No se pudo leer la memoria",
+  "3b85efee352167a2": "Engram no está instalado",
+  "508ad4c990946ce3": "Engram no responde",
+  "f3c5fef19fecf444": "No se pudo iniciar su servidor en este entorno.",
+  "4bea43b3a56cf8c5": "Aún no hay nada guardado",
+  "e62f734d6d6bb99e": "Los agentes guardan aquí decisiones, correcciones y lo que aprenden mientras trabajan.",
+  "98003eca723baeff": "Cualquier tipo",
+  "926cd2a9f18c0e54": "Buscar en la memoria",
+  "5ebee4f52bec45ff": "¿Qué recuerdan los agentes sobre…?",
+  "e68cdd6cfd539b83": "Tipo de recuerdo",
+  "f3256ea3f327bd06": [
+    "Sin resumen · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " recuerdo"],
+        "other": [["count"], " recuerdos"]
+      }
+    ]
+  ],
+  "226ac1d09d98dce3": "Memoria",
   "19a6b04527769b10": "Falta el contenido de la URL de datos.",
   "b8c60be2df7aa20e": "No se pudo decodificar este contenido en línea.",
   "314c87d544d027f4": ["No se pudo obtener el archivo (HTTP ", ["status"], ")."],
@@ -13607,7 +13716,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quiere fusionar en ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere fusionar en ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "No se pudo guardar el acceso de los mantenedores",
   "0132728080519974": [
     "No se pudo copiar el enlace de la ",
@@ -15257,7 +15376,14 @@
   "90084d8fffa782d8": "Vinculada por ti",
   "d7ed527e069220cf": "Creada desde este hilo",
   "8f6d43742110dd63": "Vinculada por el agente",
-  "a3d03da7c8b9912e": ["vinculada", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrada en la pila",
   "edd5611a96a67013": "Descartada",
   "3d6039f3e56f6448": "Esperando el estado del host",
@@ -15290,10 +15416,24 @@
   "5f029a6440de2840": "Elementos vinculados no disponibles",
   "f4c3f09d10b451b3": "El entorno del hilo no está disponible.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculada"], "other": [["count"], " vinculadas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculada"],
+        "other": [["count"], " vinculadas"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " abierta"], "other": [["count"], " abiertas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " abierta"],
+        "other": [["count"], " abiertas"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Siguiendo: el agente se activa cuando terminan las comprobaciones, alguien comenta o la rama tiene conflictos",
   "15a560968264b0ed": "Abrir",
@@ -15982,7 +16122,16 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",
@@ -16838,6 +16987,40 @@
   "1ee723c0197d6afc": "Cargando nombres de span...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "Memoria",
+  "3097e81bb66db5d4": [
+    "Engram da a los agentes una memoria que perdura entre sesiones. Instálalo con Gentle AI en",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Ajustes"
+    },
+    "."
+  ],
+  "caadb91d0e6e3e07": [
+    "La página contiene los ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " recuerdos más recientes. La búsqueda llega a todos."
+  ],
+  "a9745619848c694a": "Sesiones recientes",
+  "16f5cf7d2ad87800": "Aún no hay sesiones.",
+  "eba0952029b22fe8": "Recuerdos",
+  "8a52857850f01073": "Aún no hay recuerdos de este tipo.",
+  "ffc4f51eab44b224": [
+    "No hay coincidencias para «",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "»."
+  ],
+  "8dcb6743dc763353": "Latest",
+  "3243c9ad2b542952": "Previous change",
+  "6314acf4b6299292": "Next change",
+  "bf3f05b2ba9d1ebc": "Memory timeline",
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "Tipo",
   "a2d779b25fa4a143": "Finalizar",
@@ -19287,6 +19470,33 @@
   "7c0512387c3a42ea": "Estable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Última",
+  "226c8074c802d035": [
+    "Latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "5d6b6b9d86fa2af8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the latest ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "1165a5b67e038f53": [
+    "Memories on map ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",

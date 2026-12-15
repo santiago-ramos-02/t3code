@@ -7652,7 +7652,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ]
       }
@@ -12072,6 +12076,105 @@
   "98ee8f5ba993e3fd": "播放视频",
   "0d28925bafe62ee3": "打开原始链接",
   "9dbc2a4add6ed9b7": "下载视频",
+  "c155ba907b337c9d": [
+    ["day"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 条记忆"]
+      }
+    ]
+  ],
+  "47190864ef8f70f5": ["最近 ", ["days"], " 天共 ", ["total"], " 条"],
+  "7f3451a7caab9b06": [
+    "每日保存的记忆，最近 ",
+    ["days"],
+    " 天：共 ",
+    ["total"],
+    " 条，单日最多 ",
+    ["max"],
+    " 条"
+  ],
+  "f2cd26a962a9ed37": "每日保存",
+  "db046871e24073f1": "今天",
+  "e53c0718918b9f60": "How you work",
+  "37e811a08ba29701": "What agents discovered",
+  "ac0c25b3b0d1588a": "Where you left off",
+  "f734e96dc38747c4": "What else you saved",
+  "0ef1f855501790d9": "Agents can follow your preferences and reuse decisions you’ve already made.",
+  "9c8bcf60b9592d4e": "Agents can check earlier fixes and discoveries before investigating a problem again.",
+  "31e09c34c6867318": "Agents can pick up unfinished work by reading summaries from past sessions.",
+  "bce1e07bd0a9ae7d": "Agents can look up project notes when a new task needs context.",
+  "76761b7ac7ebd970": "Decisions",
+  "19fdefffbf191155": "Findings",
+  "a9346ae6fb2973e6": "Sessions",
+  "72f41ba663201435": "Memory connections",
+  "eb70dc10f68ac141": [
+    "Memories ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Sessions ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "3ce969a247997522": "Possible conflict",
+  "f3be6c3191bd25e8": "Replaced",
+  "3fc3970d2d57ec7f": "Replaced by a newer memory",
+  "d80cb3191c340e59": "关联",
+  "cf9914ba7aa80d29": "已删除的记忆",
+  "179a14b0fd45bf4d": "同一会话",
+  "e26ca8103f956dc4": [
+    "主题",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "bcca08c7da80c8fb": "之前",
+  "a06666c0bddfd8a7": "之后",
+  "27e245e88ff3c1ad": "取代",
+  "c182129ee6955745": "被以下记忆取代",
+  "1b53ad3bbde4d9d2": "与以下记忆矛盾",
+  "230efe485abe9e44": "与以下记忆兼容",
+  "744d2edbe20ecd9a": "适用范围不同于",
+  "8f205a088207a360": "可能与以下记忆冲突",
+  "05903346b55fda0c": "关联到",
+  "6cc36e5d7f598bd9": "记忆面包屑导航",
+  "2f17c09ca2fadad4": "刷新记忆",
+  "b4ebcc99e5fb5b3d": "没有环境在读取记忆",
+  "c4ddb2d77367a833": "请连接一个运行着可读取 Engram 的 T3 Code 服务器的环境。",
+  "784e4da940fd83ad": "无法读取记忆",
+  "3b85efee352167a2": "未安装 Engram",
+  "508ad4c990946ce3": "Engram 没有响应",
+  "f3c5fef19fecf444": "无法在此环境中启动它的服务器。",
+  "4bea43b3a56cf8c5": "还没有记住任何内容",
+  "e62f734d6d6bb99e": "智能体在工作时，会在这里保存决策、修复和所学到的内容。",
+  "98003eca723baeff": "任意类型",
+  "926cd2a9f18c0e54": "搜索记忆",
+  "5ebee4f52bec45ff": "智能体记得关于……的哪些内容",
+  "e68cdd6cfd539b83": "记忆类型",
+  "f3256ea3f327bd06": [
+    "无摘要 · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 条记忆"]
+      }
+    ]
+  ],
+  "226ac1d09d98dce3": "记忆",
   "19a6b04527769b10": "缺少 data URL 数据。",
   "b8c60be2df7aa20e": "无法解码此内嵌媒体。",
   "314c87d544d027f4": ["无法获取该文件（HTTP ", ["status"], "）。"],
@@ -12600,7 +12703,17 @@
   "ec4bf0bce12d6b9c": "正在关联…",
   "3e42814d5a07cf27": "关联",
   "2fa87a620c5db1e0": "关联 PR",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " 想要合并到 ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 想要合并到 ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "无法保存维护者权限",
   "0132728080519974": [
     "复制 ",
@@ -14148,7 +14261,14 @@
   "90084d8fffa782d8": "由你关联",
   "d7ed527e069220cf": "从本会话创建",
   "8f6d43742110dd63": "由智能体关联",
-  "a3d03da7c8b9912e": ["关联于", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "关联于",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "在堆叠中发现",
   "edd5611a96a67013": "已忽略",
   "3d6039f3e56f6448": "等待托管平台状态",
@@ -14174,8 +14294,24 @@
   "4b45e056cfaefaf6": "从会话中忽略",
   "5f029a6440de2840": "已关联项不可用",
   "f4c3f09d10b451b3": "此会话的环境不可用。",
-  "d2645d42c8609ac7": [["count", "plural", { "other": ["已关联 ", ["count"], " 个"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], " 个开放"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已关联 ", ["count"], " 个"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个开放"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "关注中：检查完成、有人评论或分支出现冲突时，智能体会被唤醒",
   "15a560968264b0ed": "打开",
   "a4e0e1e0bad3dcd8": "没有已关联的 PR",
@@ -14815,7 +14951,15 @@
   "e05df18a60c4310e": "共享策略",
   "1a242d5421628927": "控制后台任务达到设定间隔后是否允许运行。",
   "77fdf9a4e5c0285d": "在后台刷新远程分支状态。",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "秒" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "秒"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "提供方状态检查间隔",
   "bae66b38e31db722": "刷新提供方的可用状态、版本和认证状态。模型目录是否更新取决于“提供方更新检查”设置。",
   "4105164e21ea3baf": "主机电源监测",
@@ -15642,6 +15786,39 @@
   "1ee723c0197d6afc": "正在加载 Span 名称…",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "内存",
+  "3097e81bb66db5d4": [
+    "Engram 为智能体提供可在会话之间保留的记忆。请通过 Gentle AI 在",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "设置"
+    },
+    "中安装。"
+  ],
+  "caadb91d0e6e3e07": [
+    "页面包含最新的 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 条记忆。搜索可覆盖全部记忆。"
+  ],
+  "a9745619848c694a": "最近的会话",
+  "16f5cf7d2ad87800": "还没有会话。",
+  "eba0952029b22fe8": "记忆",
+  "8a52857850f01073": "还没有此类记忆。",
+  "ffc4f51eab44b224": [
+    "没有与“",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”匹配的内容。"
+  ],
+  "8dcb6743dc763353": "Latest",
+  "3243c9ad2b542952": "Previous change",
+  "6314acf4b6299292": "Next change",
+  "bf3f05b2ba9d1ebc": "Memory timeline",
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "类型",
   "a2d779b25fa4a143": "结束",
@@ -17964,6 +18141,33 @@
   "7c0512387c3a42ea": "稳定版",
   "3476687eaa175b32": "Nightly 版",
   "0dde92a0e2d0258a": "最新版",
+  "226c8074c802d035": [
+    "Latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "5d6b6b9d86fa2af8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the latest ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "1165a5b67e038f53": [
+    "Memories on map ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "cbf6a6bbc17e75e1": "当应用处于前台，其他会话完成、失败或需要输入或批准时显示提示。",
   "83ca942c7163904f": "将不同环境中的相同仓库合并显示。",
   "609da998ca13521e": "侧边栏项目选择器和命令面板中的项目排序。",
@@ -22128,8 +22332,24 @@
   "f98a3eced4876b0c": "娱乐与生活",
   "99787fcc8906b220": "表情",
   "9f218771174cc38d": "字母图标",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["已撰写 ", ["count"], " 份 T3 反馈"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -22144,8 +22364,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["已搜索 T3 工具 ", ["count"], " 次"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["尝试搜索 T3 工具 ", ["count"], " 次"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",

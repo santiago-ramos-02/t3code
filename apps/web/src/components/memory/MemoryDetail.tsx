@@ -1,5 +1,7 @@
 import type { EnvironmentId, MemoryObservationDetail, MemoryOverview } from "@t3tools/contracts";
+import { T, useGT, useMessages, Var } from "gt-react";
 
+import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import ChatMarkdown from "../ChatMarkdown";
@@ -8,7 +10,7 @@ import { MemoryVerdictButtons } from "./MemoryConflicts";
 import { isPendingRelation, memoryContentForDisplay, memoryRelationLabel } from "./memoryModel";
 import { MemoryLink } from "./memoryParts";
 
-function relationsOf(syncId: string, overview: MemoryOverview | null) {
+function relationsOf(syncId: string, overview: MemoryOverview | null, resolve: MessageResolver) {
   const bySyncId = new Map((overview?.observations ?? []).map((entry) => [entry.syncId, entry]));
   return (overview?.relations ?? []).flatMap((relation) => {
     if (relation.relation === "not_conflict" || relation.judgmentStatus === "orphaned") return [];
@@ -23,6 +25,7 @@ function relationsOf(syncId: string, overview: MemoryOverview | null) {
         label: memoryRelationLabel(
           isPendingRelation(relation) ? "pending" : relation.relation,
           from,
+          resolve,
         ),
         title: from === "source" ? relation.targetTitle : relation.sourceTitle,
         other: bySyncId.get(otherId) ?? null,
@@ -37,13 +40,14 @@ export function useMemoryDetail(
   memoryId: number | null,
   overview: MemoryOverview | null,
 ) {
+  const m = useMessages();
   const detail = useEnvironmentQuery(
     memoryId === null
       ? null
       : serverEnvironment.memoryObservation({ environmentId, input: { id: memoryId } }),
   );
   const observation = detail.data?.observation ?? null;
-  const relations = observation === null ? [] : relationsOf(observation.syncId, overview);
+  const relations = observation === null ? [] : relationsOf(observation.syncId, overview, m);
   return { detail, observation, relations };
 }
 
@@ -59,6 +63,7 @@ export function MemoryDetailBody(props: {
   readonly onOpenMemory: (id: number) => void;
   readonly onJudged: () => void;
 }) {
+  const gt = useGT();
   const { detail, observation, relations } = props.state;
   if (detail.error) return <p className="text-sm text-destructive-foreground">{detail.error}</p>;
   if (!detail.data) {
@@ -80,11 +85,16 @@ export function MemoryDetailBody(props: {
       />
       {observation?.topicKey ? (
         <p className="text-xs text-muted-foreground">
-          Topic <span className="font-mono">{observation.topicKey}</span>
+          <T>
+            Topic{" "}
+            <span className="font-mono">
+              <Var>{observation.topicKey}</Var>
+            </span>
+          </T>
         </p>
       ) : null}
       {relations.length > 0 ? (
-        <MemoryList title="Relations">
+        <MemoryList title={gt`Relations`}>
           {relations.map((entry) => (
             <li key={entry.relation.syncId} className="flex flex-col gap-2 text-sm">
               <span>
@@ -92,7 +102,7 @@ export function MemoryDetailBody(props: {
                 {entry.other ? (
                   <MemoryLink observation={entry.other} onOpen={props.onOpenMemory} />
                 ) : (
-                  <span>{entry.title || "a deleted memory"}</span>
+                  <span>{entry.title || gt`a deleted memory`}</span>
                 )}
               </span>
               {entry.pending ? (
@@ -115,19 +125,24 @@ function SameSession(props: {
   readonly detail: MemoryObservationDetail;
   readonly onOpenMemory: (id: number) => void;
 }) {
+  const gt = useGT();
   const { before, after } = props.detail;
   if (before.length === 0 && after.length === 0) return null;
   return (
-    <MemoryList title="Same session">
+    <MemoryList title={gt`Same session`}>
       {before.map((entry) => (
         <li key={entry.id} className="text-sm">
-          <span className="text-muted-foreground">Before </span>
+          <span className="text-muted-foreground">
+            <T context="a memory saved earlier in the same session">Before</T>{" "}
+          </span>
           <MemoryLink observation={entry} onOpen={props.onOpenMemory} />
         </li>
       ))}
       {after.map((entry) => (
         <li key={entry.id} className="text-sm">
-          <span className="text-muted-foreground">After </span>
+          <span className="text-muted-foreground">
+            <T context="a memory saved later in the same session">After</T>{" "}
+          </span>
           <MemoryLink observation={entry} onOpen={props.onOpenMemory} />
         </li>
       ))}

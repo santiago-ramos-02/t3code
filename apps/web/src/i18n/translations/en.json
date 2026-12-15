@@ -8245,7 +8245,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8254,7 +8258,11 @@
           [
             "term",
             "select",
-            { "cr": "change requests", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -12841,6 +12849,107 @@
   "98ee8f5ba993e3fd": "Play video",
   "0d28925bafe62ee3": "Open original",
   "9dbc2a4add6ed9b7": "Download video",
+  "c155ba907b337c9d": [
+    ["day"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " memory"],
+        "other": [["count"], " memories"]
+      }
+    ]
+  ],
+  "47190864ef8f70f5": [["total"], " in the last ", ["days"], " days"],
+  "7f3451a7caab9b06": [
+    "Memories saved per day, last ",
+    ["days"],
+    " days: ",
+    ["total"],
+    " in total, at most ",
+    ["max"],
+    " in a day"
+  ],
+  "f2cd26a962a9ed37": "Saved per day",
+  "db046871e24073f1": "Today",
+  "e53c0718918b9f60": "How you work",
+  "37e811a08ba29701": "What agents discovered",
+  "ac0c25b3b0d1588a": "Where you left off",
+  "f734e96dc38747c4": "What else you saved",
+  "0ef1f855501790d9": "Agents can follow your preferences and reuse decisions you’ve already made.",
+  "9c8bcf60b9592d4e": "Agents can check earlier fixes and discoveries before investigating a problem again.",
+  "31e09c34c6867318": "Agents can pick up unfinished work by reading summaries from past sessions.",
+  "bce1e07bd0a9ae7d": "Agents can look up project notes when a new task needs context.",
+  "76761b7ac7ebd970": "Decisions",
+  "19fdefffbf191155": "Findings",
+  "a9346ae6fb2973e6": "Sessions",
+  "72f41ba663201435": "Memory connections",
+  "eb70dc10f68ac141": [
+    "Memories ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Sessions ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "3ce969a247997522": "Possible conflict",
+  "f3be6c3191bd25e8": "Replaced",
+  "3fc3970d2d57ec7f": "Replaced by a newer memory",
+  "d80cb3191c340e59": "Relations",
+  "cf9914ba7aa80d29": "a deleted memory",
+  "179a14b0fd45bf4d": "Same session",
+  "e26ca8103f956dc4": [
+    "Topic",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "bcca08c7da80c8fb": "Before",
+  "a06666c0bddfd8a7": "After",
+  "27e245e88ff3c1ad": "Replaces",
+  "c182129ee6955745": "Replaced by",
+  "1b53ad3bbde4d9d2": "Contradicts",
+  "230efe485abe9e44": "Compatible with",
+  "744d2edbe20ecd9a": "Applies elsewhere than",
+  "8f205a088207a360": "May conflict with",
+  "05903346b55fda0c": "Related to",
+  "6cc36e5d7f598bd9": "Memory breadcrumb",
+  "2f17c09ca2fadad4": "Refresh memory",
+  "b4ebcc99e5fb5b3d": "No environment reads memory",
+  "c4ddb2d77367a833": "Connect an environment running a T3 Code server that can read Engram.",
+  "784e4da940fd83ad": "Memory could not be read",
+  "3b85efee352167a2": "Engram is not installed",
+  "508ad4c990946ce3": "Engram is not answering",
+  "f3c5fef19fecf444": "Its server on this environment could not be started.",
+  "4bea43b3a56cf8c5": "Nothing remembered yet",
+  "e62f734d6d6bb99e": "Agents save decisions, fixes and what they learn here as they work.",
+  "98003eca723baeff": "Any type",
+  "926cd2a9f18c0e54": "Search memory",
+  "5ebee4f52bec45ff": "What do agents remember about…",
+  "e68cdd6cfd539b83": "Memory type",
+  "f3256ea3f327bd06": [
+    "No summary · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " memory"],
+        "other": [["count"], " memories"]
+      }
+    ]
+  ],
+  "226ac1d09d98dce3": "Memory",
   "19a6b04527769b10": "Missing data URL payload.",
   "b8c60be2df7aa20e": "This inline media could not be decoded.",
   "314c87d544d027f4": ["The file could not be fetched (HTTP ", ["status"], ")."],
@@ -13396,7 +13505,17 @@
   "ec4bf0bce12d6b9c": "Linking...",
   "3e42814d5a07cf27": "Link",
   "2fa87a620c5db1e0": "Link pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " wants to merge into ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to merge into ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Could not save maintainer access",
   "0132728080519974": [
     "Failed to copy ",
@@ -15069,7 +15188,14 @@
   "90084d8fffa782d8": "Linked by you",
   "d7ed527e069220cf": "Created from this thread",
   "8f6d43742110dd63": "Linked by the agent",
-  "a3d03da7c8b9912e": ["linked", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "linked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
   "3d6039f3e56f6448": "Waiting for host state",
@@ -15101,10 +15227,24 @@
   "5f029a6440de2840": "Linked items unavailable",
   "f4c3f09d10b451b3": "The thread's environment is not available.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " linked"], "other": [["count"], " linked"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked"],
+        "other": [["count"], " linked"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " open"], "other": [["count"], " open"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open"],
+        "other": [["count"], " open"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
   "15a560968264b0ed": "Open",
@@ -15791,7 +15931,16 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "second", "other": "seconds" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "second",
+        "other": "seconds"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
   "4105164e21ea3baf": "Host power monitor",
@@ -16646,6 +16795,41 @@
   "1ee723c0197d6afc": "Loading span names...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "Memory",
+  "3097e81bb66db5d4": [
+    "Engram gives agents a memory that lasts between sessions. Install it with Gentle AI in",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Settings"
+    },
+    "."
+  ],
+  "caadb91d0e6e3e07": [
+    "The page holds the newest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "memories. Search reaches all of them."
+  ],
+  "a9745619848c694a": "Recent sessions",
+  "16f5cf7d2ad87800": "No sessions yet.",
+  "eba0952029b22fe8": "Memories",
+  "8a52857850f01073": "No memories of this kind yet.",
+  "ffc4f51eab44b224": [
+    "Nothing matches “",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”."
+  ],
+  "8dcb6743dc763353": "Latest",
+  "3243c9ad2b542952": "Previous change",
+  "6314acf4b6299292": "Next change",
+  "bf3f05b2ba9d1ebc": "Memory timeline",
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "Type",
   "a2d779b25fa4a143": "Kill",
@@ -19061,6 +19245,33 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Latest",
+  "226c8074c802d035": [
+    "Latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "5d6b6b9d86fa2af8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the latest ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "1165a5b67e038f53": [
+    "Memories on map ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",

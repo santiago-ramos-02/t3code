@@ -1,5 +1,6 @@
 import { EnvironmentId, type MemoryObservation, type MemoryOverview } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { part, plural, T, useGT, Var } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { isElectron } from "../../env";
@@ -39,6 +40,7 @@ const LIST_LIMIT = 12;
 
 /** What the agents on an environment remember, read from Engram. */
 export function MemoryPage() {
+  const gt = useGT();
   const search = useSearch({ from: "/memory" });
   const navigate = useNavigate({ from: "/memory" });
   const environments = useMemoryEnvironments();
@@ -80,9 +82,11 @@ export function MemoryPage() {
 
   const topbar = (
     <div className="flex w-full min-w-0 items-center gap-3 py-2">
-      <WorkspaceBreadcrumb ariaLabel="Memory breadcrumb" className="min-w-0">
+      <WorkspaceBreadcrumb ariaLabel={gt`Memory breadcrumb`} className="min-w-0">
         <WorkspaceBreadcrumbItem>
-          <h1>Memory</h1>
+          <h1>
+            <T context="title of the page showing what agents remember">Memory</T>
+          </h1>
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
       <div className="ms-auto flex min-w-0 items-center gap-1">
@@ -111,7 +115,7 @@ export function MemoryPage() {
         ) : null}
         <Button
           onClick={refresh}
-          aria-label="Refresh memory"
+          aria-label={gt`Refresh memory`}
           aria-busy={overview.isPending}
           disabled={environmentId === null || overview.isPending}
           size="icon-sm"
@@ -153,32 +157,32 @@ export function MemoryPage() {
               ) : null}
               {environmentId === null ? (
                 <MemoryEmpty
-                  title="No environment reads memory"
-                  description="Connect an environment running a T3 Code server that can read Engram."
+                  title={gt`No environment reads memory`}
+                  description={gt`Connect an environment running a T3 Code server that can read Engram.`}
                 />
               ) : overview.error && !data ? (
-                <MemoryEmpty title="Memory could not be read" description={overview.error} />
+                <MemoryEmpty title={gt`Memory could not be read`} description={overview.error} />
               ) : !data ? (
                 <MemorySkeleton />
               ) : data.status.state === "not-installed" ? (
                 <MemoryEmpty
-                  title="Engram is not installed"
+                  title={gt`Engram is not installed`}
                   description={
-                    <>
+                    <T>
                       Engram gives agents a memory that lasts between sessions. Install it with
                       Gentle AI in{" "}
                       <InlineButton render={<Link to="/settings/gentle-ai" />}>
                         Settings
                       </InlineButton>
                       .
-                    </>
+                    </T>
                   }
                 />
               ) : data.status.state === "unreachable" ? (
                 <MemoryEmpty
-                  title="Engram is not answering"
+                  title={gt`Engram is not answering`}
                   description={
-                    data.status.problem ?? "Its server on this environment could not be started."
+                    data.status.problem ?? gt`Its server on this environment could not be started.`
                   }
                 />
               ) : (
@@ -231,6 +235,7 @@ function MemoryContent(props: {
   readonly selectedMemoryId: number | null;
   readonly onOpenMemory: (id: number) => void;
 }) {
+  const gt = useGT();
   const { overview, project } = props;
   const observations =
     project === null
@@ -247,8 +252,8 @@ function MemoryContent(props: {
   if (overview.observations.length === 0) {
     return (
       <MemoryEmpty
-        title="Nothing remembered yet"
-        description="Agents save decisions, fixes and what they learn here as they work."
+        title={gt`Nothing remembered yet`}
+        description={gt`Agents save decisions, fixes and what they learn here as they work.`}
       />
     );
   }
@@ -261,8 +266,10 @@ function MemoryContent(props: {
       />
       {overview.observationsTruncated ? (
         <p className="-mt-6 text-xs text-muted-foreground">
-          The page holds the newest {overview.observations.length.toLocaleString()} memories. Search
-          reaches all of them.
+          <T>
+            The page holds the newest <Var>{overview.observations.length.toLocaleString()}</Var>{" "}
+            memories. Search reaches all of them.
+          </T>
         </p>
       ) : null}
       <div className="grid gap-8 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
@@ -275,17 +282,21 @@ function MemoryContent(props: {
           onOpenMemory={props.onOpenMemory}
         />
         <div className="flex min-w-0 flex-col gap-8">
-          <MemoryActivity observations={observations} now={props.readAt} />
+          <MemoryActivity activity={overview.activity} project={project} now={props.readAt} />
           <section className="flex min-w-0 flex-col gap-3">
-            <h2 className="text-sm font-medium">Recent sessions</h2>
+            <h2 className="text-sm font-medium">
+              <T>Recent sessions</T>
+            </h2>
             {sessions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No sessions yet.</p>
+              <p className="text-sm text-muted-foreground">
+                <T>No sessions yet.</T>
+              </p>
             ) : (
               <ul className="flex flex-col divide-y">
                 {sessions.slice(0, LIST_LIMIT).map((session) => (
                   <li key={session.id} className="flex flex-col gap-1 py-3 first:pt-0">
                     <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-                      <span className="truncate">{session.project ?? "No project"}</span>
+                      <span className="truncate">{session.project ?? gt`No project`}</span>
                       <span className="shrink-0 tabular-nums">
                         {memoryTimeLabel(session.startedAt)}
                       </span>
@@ -320,6 +331,7 @@ function MemorySearch(props: {
   readonly initialQuery: string;
   readonly onOpenMemory: (id: number) => void;
 }) {
+  const gt = useGT();
   const [text, setText] = useState(props.initialQuery);
   const query = useDebouncedValue(text.trim(), 250);
   const [type, setType] = useState<string>(ALL);
@@ -338,24 +350,27 @@ function MemorySearch(props: {
   const newest = props.newest
     .filter((entry) => (type === ALL ? entry.type !== "session_summary" : entry.type === type))
     .slice(0, LIST_LIMIT);
+  const anyType = gt`Any type`;
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <h2 className="text-sm font-medium">Memories</h2>
+      <h2 className="text-sm font-medium">
+        <T>Memories</T>
+      </h2>
       <div className="flex items-center gap-2">
         <Input
           type="search"
-          aria-label="Search memory"
-          placeholder="What do agents remember about…"
+          aria-label={gt`Search memory`}
+          placeholder={gt`What do agents remember about…`}
           value={text}
           onValueChange={setText}
         />
         <Select value={type} onValueChange={(value) => setType(value ?? ALL)}>
-          <SelectTrigger aria-label="Memory type" className="w-auto min-w-0 shrink-0">
-            <SelectValue>{type === ALL ? "Any type" : memoryTypeLabel(type)}</SelectValue>
+          <SelectTrigger aria-label={gt`Memory type`} className="w-auto min-w-0 shrink-0">
+            <SelectValue>{type === ALL ? anyType : memoryTypeLabel(type)}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
-            <SelectItem value={ALL}>Any type</SelectItem>
+            <SelectItem value={ALL}>{anyType}</SelectItem>
             {props.types.map((entry) => (
               <SelectItem key={entry} value={entry}>
                 {memoryTypeLabel(entry)}
@@ -366,7 +381,9 @@ function MemorySearch(props: {
       </div>
       {query === "" ? (
         newest.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No memories of this kind yet.</p>
+          <p className="text-sm text-muted-foreground">
+            <T>No memories of this kind yet.</T>
+          </p>
         ) : (
           <ul className="flex flex-col divide-y">
             {newest.map((observation) => (
@@ -382,7 +399,11 @@ function MemorySearch(props: {
       ) : !results.data ? (
         <Skeleton className="h-16 w-full" />
       ) : results.data.results.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing matches “{query}”.</p>
+        <p className="text-sm text-muted-foreground">
+          <T>
+            Nothing matches “<Var>{query}</Var>”.
+          </T>
+        </p>
       ) : (
         <ul className="flex flex-col divide-y">
           {results.data.results.map((result) => (
@@ -405,11 +426,18 @@ function SessionSummary(props: {
   readonly observationCount: number;
   readonly onOpenMemory: (id: number) => void;
 }) {
+  const gt = useGT();
   const preview = props.summary === null ? "" : sessionSummaryPreview(props.summary);
   if (preview === "") {
     return (
       <p className="text-sm text-muted-foreground">
-        No summary · {props.observationCount} {props.observationCount === 1 ? "memory" : "memories"}
+        {gt`No summary · ${plural(
+          { count: props.observationCount },
+          {
+            one: part`${{ count: props.observationCount }} memory`,
+            other: part`${{ count: props.observationCount }} memories`,
+          },
+        )}`}
       </p>
     );
   }

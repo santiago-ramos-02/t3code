@@ -163,21 +163,18 @@ describe("pendingConflicts", () => {
 describe("memoryActivity", () => {
   it("counts memories per day over the window, oldest first, with empty days", () => {
     const now = parseMemoryTime("2026-10-03 12:00:00");
-    const activity = memoryActivity(
-      [
-        memory(1, { createdAt: "2026-10-03 08:00:00" }),
-        memory(2, { createdAt: "2026-10-03 09:00:00" }),
-        memory(3, { createdAt: "2026-10-01 09:00:00" }),
-        memory(4, { createdAt: "2026-08-01 09:00:00" }),
-      ],
-      3,
-      now,
-    );
-    expect(activity).toEqual([
+    const counts = [
+      { day: "2026-10-03", project: "t3code", count: 2 },
+      { day: "2026-10-03", project: "engram", count: 5 },
+      { day: "2026-10-01", project: "t3code", count: 1 },
+      { day: "2026-08-01", project: "t3code", count: 9 },
+    ];
+    expect(memoryActivity(counts, null, 3, now)).toEqual([
       { day: "2026-10-01", count: 1 },
       { day: "2026-10-02", count: 0 },
-      { day: "2026-10-03", count: 2 },
+      { day: "2026-10-03", count: 7 },
     ]);
+    expect(memoryActivity(counts, "t3code", 3, now).map((entry) => entry.count)).toEqual([1, 0, 2]);
   });
 });
 

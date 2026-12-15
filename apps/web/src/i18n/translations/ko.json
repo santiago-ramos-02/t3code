@@ -7821,7 +7821,15 @@
       "plural",
       {
         "other": [
-          ["term", "select", { "cr": "변경 요청", "mr": "병합 요청", "other": "풀 리퀘스트" }],
+          [
+            "term",
+            "select",
+            {
+              "cr": "변경 요청",
+              "mr": "병합 요청",
+              "other": "풀 리퀘스트"
+            }
+          ],
           " ",
           ["count"],
           "개"
@@ -12336,6 +12344,105 @@
   "98ee8f5ba993e3fd": "동영상 재생",
   "0d28925bafe62ee3": "원본 열기",
   "9dbc2a4add6ed9b7": "동영상 다운로드",
+  "c155ba907b337c9d": [
+    ["day"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개의 메모리"]
+      }
+    ]
+  ],
+  "47190864ef8f70f5": ["최근 ", ["days"], "일 동안 ", ["total"], "개"],
+  "7f3451a7caab9b06": [
+    "하루에 저장된 메모리, 최근 ",
+    ["days"],
+    "일: 총 ",
+    ["total"],
+    "개, 하루 최대 ",
+    ["max"],
+    "개"
+  ],
+  "f2cd26a962a9ed37": "일별 저장",
+  "db046871e24073f1": "오늘",
+  "e53c0718918b9f60": "How you work",
+  "37e811a08ba29701": "What agents discovered",
+  "ac0c25b3b0d1588a": "Where you left off",
+  "f734e96dc38747c4": "What else you saved",
+  "0ef1f855501790d9": "Agents can follow your preferences and reuse decisions you’ve already made.",
+  "9c8bcf60b9592d4e": "Agents can check earlier fixes and discoveries before investigating a problem again.",
+  "31e09c34c6867318": "Agents can pick up unfinished work by reading summaries from past sessions.",
+  "bce1e07bd0a9ae7d": "Agents can look up project notes when a new task needs context.",
+  "76761b7ac7ebd970": "Decisions",
+  "19fdefffbf191155": "Findings",
+  "a9346ae6fb2973e6": "Sessions",
+  "72f41ba663201435": "Memory connections",
+  "eb70dc10f68ac141": [
+    "Memories ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Sessions ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "3ce969a247997522": "Possible conflict",
+  "f3be6c3191bd25e8": "Replaced",
+  "3fc3970d2d57ec7f": "Replaced by a newer memory",
+  "d80cb3191c340e59": "관계",
+  "cf9914ba7aa80d29": "삭제된 메모리",
+  "179a14b0fd45bf4d": "같은 세션",
+  "e26ca8103f956dc4": [
+    "주제",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "bcca08c7da80c8fb": "이전",
+  "a06666c0bddfd8a7": "이후",
+  "27e245e88ff3c1ad": "다음을 대체:",
+  "c182129ee6955745": "다음으로 대체됨:",
+  "1b53ad3bbde4d9d2": "다음과 모순:",
+  "230efe485abe9e44": "다음과 호환:",
+  "744d2edbe20ecd9a": "다음과 다른 범위에 적용:",
+  "8f205a088207a360": "다음과 충돌할 수 있음:",
+  "05903346b55fda0c": "관련 항목:",
+  "6cc36e5d7f598bd9": "메모리 이동 경로",
+  "2f17c09ca2fadad4": "메모리 새로 고침",
+  "b4ebcc99e5fb5b3d": "메모리를 읽는 환경이 없습니다",
+  "c4ddb2d77367a833": "Engram을 읽을 수 있는 T3 Code 서버가 실행 중인 환경을 연결하세요.",
+  "784e4da940fd83ad": "메모리를 읽을 수 없습니다",
+  "3b85efee352167a2": "Engram이 설치되어 있지 않습니다",
+  "508ad4c990946ce3": "Engram이 응답하지 않습니다",
+  "f3c5fef19fecf444": "이 환경에서 서버를 시작할 수 없었습니다.",
+  "4bea43b3a56cf8c5": "아직 기억된 내용이 없습니다",
+  "e62f734d6d6bb99e": "에이전트는 작업하면서 결정, 수정 사항, 알게 된 내용을 여기에 저장합니다.",
+  "98003eca723baeff": "모든 유형",
+  "926cd2a9f18c0e54": "메모리 검색",
+  "5ebee4f52bec45ff": "에이전트가 기억하는 내용…",
+  "e68cdd6cfd539b83": "메모리 유형",
+  "f3256ea3f327bd06": [
+    "요약 없음 · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개의 메모리"]
+      }
+    ]
+  ],
+  "226ac1d09d98dce3": "메모리",
   "19a6b04527769b10": "데이터 URL 페이로드가 없습니다.",
   "b8c60be2df7aa20e": "이 인라인 미디어를 디코딩할 수 없습니다.",
   "314c87d544d027f4": ["파일을 가져올 수 없습니다(HTTP ", ["status"], ")."],
@@ -12874,9 +12981,15 @@
   "3e42814d5a07cf27": "연결",
   "2fa87a620c5db1e0": "풀 리퀘스트 연결",
   "d623762e04508b76": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " 님이 ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     "(으)로 병합하려고 합니다"
   ],
   "0c29d9cc83d6b7a4": "관리자 액세스를 저장할 수 없습니다",
@@ -14418,7 +14531,14 @@
   "90084d8fffa782d8": "내가 연결함",
   "d7ed527e069220cf": "이 스레드에서 생성됨",
   "8f6d43742110dd63": "에이전트가 연결함",
-  "a3d03da7c8b9912e": [{ "i": 1, "v": "v" }, " ", "연결됨"],
+  "a3d03da7c8b9912e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "연결됨"
+  ],
   "3b86a20ad2f01d95": "스택에서 발견됨",
   "edd5611a96a67013": "무시됨",
   "3d6039f3e56f6448": "호스트 상태 대기 중",
@@ -14450,8 +14570,24 @@
   "4b45e056cfaefaf6": "스레드에서 제외",
   "5f029a6440de2840": "연결된 항목을 사용할 수 없음",
   "f4c3f09d10b451b3": "스레드의 환경을 사용할 수 없습니다.",
-  "d2645d42c8609ac7": [["count", "plural", { "other": [["count"], "개 연결됨"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], "개 열림"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 연결됨"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 열림"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "지켜보는 중: 검사가 끝나거나, 누군가 댓글을 달거나, 브랜치가 충돌하면 에이전트가 깨어납니다",
   "15a560968264b0ed": "열기",
   "a4e0e1e0bad3dcd8": "연결된 풀 리퀘스트 없음",
@@ -15094,7 +15230,15 @@
   "e05df18a60c4310e": "공유 정책",
   "1a242d5421628927": "구독한 간격이 도래한 후 백그라운드 작업 실행 여부를 제어합니다.",
   "77fdf9a4e5c0285d": "백그라운드에서 원격 브랜치 상태를 새로 고칩니다.",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "초" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "초"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "제공자 상태 확인 간격",
   "bae66b38e31db722": "제공자 사용 가능 여부, 버전, 인증 상태를 새로 고칩니다. 모델 카탈로그 업데이트는 제공자 업데이트 확인을 따릅니다.",
   "4105164e21ea3baf": "호스트 전원 모니터",
@@ -15923,6 +16067,39 @@
   "1ee723c0197d6afc": "스팬 이름 불러오는 중...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "메모리",
+  "3097e81bb66db5d4": [
+    "Engram은 에이전트에게 세션 간에 유지되는 메모리를 제공합니다. ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "설정"
+    },
+    "의 Gentle AI에서 설치하세요."
+  ],
+  "caadb91d0e6e3e07": [
+    "페이지에는 최신 메모리 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "개가 표시됩니다. 검색하면 모든 메모리를 찾을 수 있습니다."
+  ],
+  "a9745619848c694a": "최근 세션",
+  "16f5cf7d2ad87800": "아직 세션이 없습니다.",
+  "eba0952029b22fe8": "메모리",
+  "8a52857850f01073": "이 유형의 메모리가 아직 없습니다.",
+  "ffc4f51eab44b224": [
+    "“",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”에 대한 결과가 없습니다."
+  ],
+  "8dcb6743dc763353": "Latest",
+  "3243c9ad2b542952": "Previous change",
+  "6314acf4b6299292": "Next change",
+  "bf3f05b2ba9d1ebc": "Memory timeline",
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "유형",
   "a2d779b25fa4a143": "종료",
@@ -18279,6 +18456,33 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "최신",
+  "226c8074c802d035": [
+    "Latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "5d6b6b9d86fa2af8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the latest ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "1165a5b67e038f53": [
+    "Memories on map ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "cbf6a6bbc17e75e1": "이 앱이 활성 상태일 때 다른 스레드가 완료되거나 실패하거나, 입력 또는 승인이 필요하면 토스트 알림을 표시합니다.",
   "83ca942c7163904f": "여러 환경에 있는 같은 저장소를 하나로 묶어 표시합니다.",
   "609da998ca13521e": "사이드바 프로젝트 선택기와 명령 팔레트에 표시되는 프로젝트 순서입니다.",
@@ -22509,8 +22713,24 @@
   "f98a3eced4876b0c": "취미와 생활",
   "99787fcc8906b220": "이모지",
   "9f218771174cc38d": "모노그램",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건을 작성함"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건 작성 시도"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -22525,8 +22745,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["T3 도구 ", ["count"], "회 검색함"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["T3 도구 검색 ", ["count"], "회 시도"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 ", ["count"], "회 검색함"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 검색 ", ["count"], "회 시도"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",

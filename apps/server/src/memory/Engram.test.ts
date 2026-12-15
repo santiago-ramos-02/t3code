@@ -227,6 +227,41 @@ it.layer(NodeServices.layer)("Engram", (it) => {
     }),
   );
 
+  it.effect("counts every save over the activity window, past the memories it carries", () =>
+    Effect.gen(function* () {
+      // The test clock reads 1970-01-01, so the window runs from 1969-12-03.
+      const saves = [
+        ...Array.from({ length: OVERVIEW_OBSERVATION_LIMIT + 1 }, (_, index) =>
+          observation(index + 1, { created_at: "1970-01-01 10:00:00" }),
+        ),
+        ...Array.from({ length: 300 }, (_, index) =>
+          observation(5000 + index, { created_at: "1969-12-20 10:00:00", project: "engram" }),
+        ),
+        observation(9000, { created_at: "1969-11-01 10:00:00" }),
+      ];
+      const server = fake({
+        "/projects": { projects: [] },
+        "/conflicts": { total: 0, relations: [] },
+        "/sessions/recent": [],
+      });
+      // Engram answers as many of the newest as the request's limit asks for.
+      Object.defineProperty(server.routes, "/observations", {
+        enumerable: true,
+        get: () => {
+          const url = server.requests.at(-1)?.url ?? "";
+          return saves.slice(0, Number(new URLSearchParams(url.split("?")[1]).get("limit")));
+        },
+      });
+      const overview = yield* withEngram(server, (engram) => engram.overview);
+
+      expect(overview.observations).toHaveLength(OVERVIEW_OBSERVATION_LIMIT);
+      expect(overview.activity).toEqual([
+        { day: "1970-01-01", project: "t3code", count: OVERVIEW_OBSERVATION_LIMIT + 1 },
+        { day: "1969-12-20", project: "engram", count: 300 },
+      ]);
+    }),
+  );
+
   it.effect("searches every project with a snippet, and records a verdict", () =>
     Effect.gen(function* () {
       const server = fake({

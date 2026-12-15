@@ -99,12 +99,26 @@ export const MemoryProject = Schema.Struct({
 export type MemoryProject = typeof MemoryProject.Type;
 
 /** Everything the Memory page shows at once. Lists are empty unless Engram is running. */
+/** How many days back the overview's activity reaches, today included. */
+export const MEMORY_ACTIVITY_DAYS = 30;
+
+/** How many memories one project saved on one UTC day. */
+export const MemoryDayCount = Schema.Struct({
+  // YYYY-MM-DD, in UTC.
+  day: Schema.String,
+  project: Schema.NullOr(Schema.String),
+  count: Schema.Number,
+});
+export type MemoryDayCount = typeof MemoryDayCount.Type;
+
 export const MemoryOverview = Schema.Struct({
   status: MemoryStatus,
   projects: Schema.Array(MemoryProject),
   observations: Schema.Array(MemoryObservation),
   // Whether there were more memories than the overview carries; the newest are kept.
   observationsTruncated: Schema.Boolean,
+  // Saves over the last MEMORY_ACTIVITY_DAYS, counted from every memory, not only those carried.
+  activity: Schema.Array(MemoryDayCount),
   relations: Schema.Array(MemoryRelation),
   sessions: Schema.Array(MemorySession),
 });

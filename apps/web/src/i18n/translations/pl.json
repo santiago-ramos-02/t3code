@@ -9280,7 +9280,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesty", "mr": "merge requesty", "other": "pull requesty" }
+            {
+              "cr": "change requesty",
+              "mr": "merge requesty",
+              "other": "pull requesty"
+            }
           ]
         ],
         "many": [
@@ -9289,7 +9293,11 @@
           [
             "term",
             "select",
-            { "cr": "change requestów", "mr": "merge requestów", "other": "pull requestów" }
+            {
+              "cr": "change requestów",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
           ]
         ],
         "one": [
@@ -9298,7 +9306,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -9307,7 +9319,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesta", "mr": "merge requesta", "other": "pull requesta" }
+            {
+              "cr": "change requesta",
+              "mr": "merge requesta",
+              "other": "pull requesta"
+            }
           ]
         ]
       }
@@ -14152,6 +14168,111 @@
   "98ee8f5ba993e3fd": "Odtwórz wideo",
   "0d28925bafe62ee3": "Otwórz oryginał",
   "9dbc2a4add6ed9b7": "Pobierz wideo",
+  "c155ba907b337c9d": [
+    ["day"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pamięć"],
+        "few": [["count"], " pamięci"],
+        "many": [["count"], " pamięci"],
+        "other": [["count"], " pamięci"]
+      }
+    ]
+  ],
+  "47190864ef8f70f5": [["total"], " w ciągu ostatnich ", ["days"], " dni"],
+  "7f3451a7caab9b06": [
+    "Pamięci zapisane dziennie, ostatnie ",
+    ["days"],
+    " dni: łącznie ",
+    ["total"],
+    ", maksymalnie ",
+    ["max"],
+    " w ciągu dnia"
+  ],
+  "f2cd26a962a9ed37": "Zapisane dziennie",
+  "db046871e24073f1": "Dziś",
+  "e53c0718918b9f60": "How you work",
+  "37e811a08ba29701": "What agents discovered",
+  "ac0c25b3b0d1588a": "Where you left off",
+  "f734e96dc38747c4": "What else you saved",
+  "0ef1f855501790d9": "Agents can follow your preferences and reuse decisions you’ve already made.",
+  "9c8bcf60b9592d4e": "Agents can check earlier fixes and discoveries before investigating a problem again.",
+  "31e09c34c6867318": "Agents can pick up unfinished work by reading summaries from past sessions.",
+  "bce1e07bd0a9ae7d": "Agents can look up project notes when a new task needs context.",
+  "76761b7ac7ebd970": "Decisions",
+  "19fdefffbf191155": "Findings",
+  "a9346ae6fb2973e6": "Sessions",
+  "72f41ba663201435": "Memory connections",
+  "eb70dc10f68ac141": [
+    "Memories ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Sessions ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "3ce969a247997522": "Possible conflict",
+  "f3be6c3191bd25e8": "Replaced",
+  "3fc3970d2d57ec7f": "Replaced by a newer memory",
+  "d80cb3191c340e59": "Powiązania",
+  "cf9914ba7aa80d29": "usunięta pamięć",
+  "179a14b0fd45bf4d": "Ta sama sesja",
+  "e26ca8103f956dc4": [
+    "Temat",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "bcca08c7da80c8fb": "Przed",
+  "a06666c0bddfd8a7": "Po",
+  "27e245e88ff3c1ad": "Zastępuje",
+  "c182129ee6955745": "Zastąpiona przez",
+  "1b53ad3bbde4d9d2": "Przeczy",
+  "230efe485abe9e44": "Zgodna z",
+  "744d2edbe20ecd9a": "Obowiązuje gdzie indziej niż",
+  "8f205a088207a360": "Może kolidować z",
+  "05903346b55fda0c": "Powiązana z",
+  "6cc36e5d7f598bd9": "Ścieżka nawigacji pamięci",
+  "2f17c09ca2fadad4": "Odśwież pamięć",
+  "b4ebcc99e5fb5b3d": "Żadne środowisko nie odczytuje pamięci",
+  "c4ddb2d77367a833": "Połącz środowisko z serwerem T3 Code, który potrafi odczytać Engram.",
+  "784e4da940fd83ad": "Nie udało się odczytać pamięci",
+  "3b85efee352167a2": "Engram nie jest zainstalowany",
+  "508ad4c990946ce3": "Engram nie odpowiada",
+  "f3c5fef19fecf444": "Nie udało się uruchomić jego serwera w tym środowisku.",
+  "4bea43b3a56cf8c5": "Nic jeszcze nie zapamiętano",
+  "e62f734d6d6bb99e": "Agenci zapisują tu decyzje, poprawki i to, czego dowiadują się podczas pracy.",
+  "98003eca723baeff": "Dowolny typ",
+  "926cd2a9f18c0e54": "Szukaj w pamięci",
+  "5ebee4f52bec45ff": "Co agenci pamiętają o…",
+  "e68cdd6cfd539b83": "Typ pamięci",
+  "f3256ea3f327bd06": [
+    "Brak podsumowania · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pamięć"],
+        "few": [["count"], " pamięci"],
+        "many": [["count"], " pamięci"],
+        "other": [["count"], " pamięci"]
+      }
+    ]
+  ],
+  "226ac1d09d98dce3": "Pamięć",
   "19a6b04527769b10": "Brak ładunku data URL.",
   "b8c60be2df7aa20e": "Nie udało się zdekodować tych osadzonych multimediów.",
   "314c87d544d027f4": ["Nie udało się pobrać pliku (HTTP ", ["status"], ")."],
@@ -14749,7 +14870,17 @@
   "ec4bf0bce12d6b9c": "Podlinkowywanie...",
   "3e42814d5a07cf27": "Podlinkuj",
   "2fa87a620c5db1e0": "Podlinkuj pull requesta",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " chce scalić do ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce scalić do ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Nie udało się zapisać dostępu opiekuna",
   "0132728080519974": [
     "Nie udało się skopiować linku do ",
@@ -16595,7 +16726,14 @@
   "90084d8fffa782d8": "Powiązane przez Ciebie",
   "d7ed527e069220cf": "Utworzone z tego wątku",
   "8f6d43742110dd63": "Powiązane przez agenta",
-  "a3d03da7c8b9912e": ["powiązano", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "powiązano",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Znalezione w stacku",
   "edd5611a96a67013": "Odrzucone",
   "3d6039f3e56f6448": "Oczekiwanie na stan hosta",
@@ -17370,7 +17508,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -18273,6 +18416,40 @@
   "1ee723c0197d6afc": "Ładowanie nazw spanów...",
   "ee028b4f46a2c336": "CPU",
   "09cc0b4b5cb9b64b": "Pamięć",
+  "3097e81bb66db5d4": [
+    "Engram daje agentom pamięć, która trwa między sesjami. Zainstaluj go przez Gentle AI w",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Ustawieniach"
+    },
+    "."
+  ],
+  "caadb91d0e6e3e07": [
+    "Strona zawiera ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " najnowszych pamięci. Wyszukiwanie obejmuje wszystkie."
+  ],
+  "a9745619848c694a": "Ostatnie sesje",
+  "16f5cf7d2ad87800": "Brak sesji.",
+  "eba0952029b22fe8": "Pamięci",
+  "8a52857850f01073": "Brak pamięci tego rodzaju.",
+  "ffc4f51eab44b224": [
+    "Brak wyników dla „",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”."
+  ],
+  "8dcb6743dc763353": "Latest",
+  "3243c9ad2b542952": "Previous change",
+  "6314acf4b6299292": "Next change",
+  "bf3f05b2ba9d1ebc": "Memory timeline",
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "Typ",
   "a2d779b25fa4a143": "Zabij",
@@ -20779,6 +20956,33 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Najnowsza",
+  "226c8074c802d035": [
+    "Latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "5d6b6b9d86fa2af8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the latest ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " memories"
+  ],
+  "1165a5b67e038f53": [
+    "Memories on map ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",
   "83ca942c7163904f": "Łącz pasujące repozytoria między środowiskami.",
   "609da998ca13521e": "Kolejność projektów w selektorze projektów na pasku bocznym i palecie poleceń.",
