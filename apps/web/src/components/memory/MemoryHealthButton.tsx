@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { CircleCheckIcon, CircleXIcon, TriangleAlertIcon } from "lucide-react";
 
 import { useEnvironmentQuery } from "../../state/query";
@@ -7,7 +8,7 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
 /**
- * Engram's own checkup, kept to the header: its version and an icon for how the checks went, with
+ * Engram's own checkup: its version and an icon for how the checks went, with
  * each problem and what Engram suggests doing about it one click away.
  */
 export function MemoryHealthButton(props: {
@@ -17,7 +18,8 @@ export function MemoryHealthButton(props: {
   const health = useEnvironmentQuery(
     serverEnvironment.memoryHealth({ environmentId: props.environmentId, input: {} }),
   ).data;
-  const version = props.version ? `Engram ${props.version}` : "Engram";
+  const gt = useGT();
+  const version = props.version ? gt`Engram ${{ version: props.version }}` : gt`Engram`;
   const problems = health?.checks.filter((check) => check.result !== "ok") ?? [];
   const severe = problems.some((check) => check.result === "error" || check.result === "blocked");
   const icon =
@@ -30,10 +32,10 @@ export function MemoryHealthButton(props: {
     );
   const status =
     health === null
-      ? "checking"
+      ? gt`Checking Engram…`
       : problems.length === 0
-        ? "healthy"
-        : `${problems.length} ${problems.length === 1 ? "problem" : "problems"}`;
+        ? gt`All of Engram's checks pass.`
+        : gt`Engram checks with issues (${{ count: problems.length }})`;
 
   return (
     <Popover>
@@ -41,17 +43,12 @@ export function MemoryHealthButton(props: {
         render={<Button size="xs" variant="ghost" aria-label={`${version}, ${status}`} />}
       >
         {icon}
-        {version}
+        <span className="max-w-[min(14rem,60vw)] truncate">{version}</span>
       </PopoverTrigger>
       <PopoverPopup side="bottom" align="end">
-        <div className="flex max-w-80 flex-col gap-3 text-sm">
-          <p className="font-medium">
-            {health === null
-              ? "Checking Engram…"
-              : problems.length === 0
-                ? "All of Engram's checks pass."
-                : `Engram's checkup found ${status}.`}
-          </p>
+        <div className="flex max-w-80 flex-col gap-3 text-sm wrap-anywhere">
+          <p>{version}</p>
+          <p className="font-medium">{status}</p>
           {problems.length > 0 ? (
             <ul className="flex flex-col gap-2">
               {problems.map((check) => (

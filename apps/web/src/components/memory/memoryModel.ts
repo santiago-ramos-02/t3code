@@ -9,34 +9,6 @@ import { msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
 /**
- * The groups the brain map colors memories by. Engram has more types than a reader can tell
- * apart by color, so they fold into three that answer "what kind of thing did the agent keep".
- */
-export type MemoryGroup = "decisions" | "findings" | "sessions" | "other";
-
-const GROUP_BY_TYPE: Record<string, MemoryGroup> = {
-  decision: "decisions",
-  architecture: "decisions",
-  pattern: "decisions",
-  preference: "decisions",
-  config: "decisions",
-  bugfix: "findings",
-  discovery: "findings",
-  learning: "findings",
-  passive: "findings",
-  session_summary: "sessions",
-};
-
-export const memoryGroup = (type: string): MemoryGroup => GROUP_BY_TYPE[type] ?? "other";
-
-export const MEMORY_GROUP_LABELS: Record<MemoryGroup, string> = {
-  decisions: "Decisions",
-  findings: "Findings",
-  sessions: "Session summaries",
-  other: "Other",
-};
-
-/**
  * Engram writes UTC as `YYYY-MM-DD HH:MM:SS`, sessions with nanoseconds after it, which `Date`
  * would read as local time.
  */
@@ -85,7 +57,7 @@ export const isPendingRelation = (relation: MemoryRelation) =>
 export interface MemoryGraphNode {
   readonly id: string;
   readonly observation: MemoryObservation;
-  readonly group: MemoryGroup;
+  readonly group: string;
   // A newer memory replaced it.
   readonly superseded: boolean;
   // It contradicts another memory, or may, and is waiting for a verdict.
@@ -146,7 +118,7 @@ export function buildMemoryGraph(
   const nodes: Array<MemoryGraphNode> = shown.map((observation) => ({
     id: observation.syncId,
     observation,
-    group: memoryGroup(observation.type),
+    group: observation.type,
     superseded: superseded.has(observation.syncId),
     conflicted: conflicted.has(observation.syncId),
   }));

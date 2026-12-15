@@ -3,6 +3,7 @@ import {
   type MemoryProject,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { FolderIcon, LayersIcon } from "lucide-react";
 
 import { useProjects } from "../../state/entities";
@@ -24,6 +25,7 @@ const ALL_PROJECTS = "";
  * pick theirs. Engram's projects show as the T3 projects they belong to when one matches.
  */
 export function MemoryScopeSentence(props: {
+  readonly local: boolean;
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
   readonly environmentId: EnvironmentId;
   readonly onEnvironmentChange: (environmentId: EnvironmentId) => void;
@@ -32,6 +34,7 @@ export function MemoryScopeSentence(props: {
   readonly project: string | null;
   readonly onProjectChange: (project: string | null) => void;
 }) {
+  const gt = useGT();
   const { environments: all } = useEnvironments();
   const environments = all.filter((environment) =>
     props.environmentIds.includes(environment.environmentId),
@@ -49,21 +52,23 @@ export function MemoryScopeSentence(props: {
     <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-base text-muted-foreground">
       {/* Each connective stays with its picker so a wrap never strands "on". */}
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="shrink-0">Memories from</span>
+        <span className="hidden shrink-0 sm:inline">
+          <T>Memories from</T>
+        </span>
         <ScopeMenu
-          ariaLabel="Project"
+          ariaLabel={gt`Project`}
           icon={
             selectedProject?.project ? (
               <ProjectFavicon project={selectedProject.project} className="size-3.5 shrink-0" />
             ) : null
           }
-          label={selectedProject ? selectedProject.label : "All projects"}
+          label={selectedProject?.label ?? props.project ?? gt`All projects`}
           value={props.project ?? ALL_PROJECTS}
           onChange={(next) => props.onProjectChange(next === ALL_PROJECTS ? null : next)}
-          searchLabel="Search projects"
+          searchLabel={gt`Search projects`}
           allOption={{
             value: ALL_PROJECTS,
-            label: "All projects",
+            label: gt`All projects`,
             icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
           }}
           optionValues={choices.map((choice) => choice.name)}
@@ -71,7 +76,8 @@ export function MemoryScopeSentence(props: {
             choices.map((choice) => ({
               value: choice.name,
               label: choice.label,
-              secondary: choice.count === 1 ? "1 memory" : `${choice.count} memories`,
+              secondary:
+                choice.count === 1 ? gt`1 memory` : gt`${{ count: choice.count }} memories`,
               icon: choice.project ? (
                 <ProjectFavicon project={choice.project} className="size-3.5 shrink-0" />
               ) : (
@@ -81,10 +87,18 @@ export function MemoryScopeSentence(props: {
           }
         />
       </span>
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="shrink-0">on</span>
+      <span
+        className={
+          environments.length === 1 && props.local
+            ? "hidden min-w-0 items-center gap-1.5 sm:flex"
+            : "flex min-w-0 items-center gap-1.5"
+        }
+      >
+        <span className="shrink-0">
+          <T context="on a particular environment">on</T>
+        </span>
         <ScopeMenu
-          ariaLabel="Environment"
+          ariaLabel={gt`Environment`}
           icon={
             selectedEnvironment ? (
               <EnvironmentMachineIcon
@@ -97,14 +111,14 @@ export function MemoryScopeSentence(props: {
           label={
             selectedEnvironment
               ? settingsScopeEnvironmentLabel(selectedEnvironment, environments)
-              : "Unavailable environment"
+              : gt`Unavailable environment`
           }
           value={props.environmentId}
           onChange={(next) => {
             const environment = environments.find((entry) => entry.environmentId === next);
             if (environment) props.onEnvironmentChange(environment.environmentId);
           }}
-          searchLabel="Search environments"
+          searchLabel={gt`Search environments`}
           allOption={null}
           optionValues={environments.map((environment) => environment.environmentId)}
           getOptions={() =>

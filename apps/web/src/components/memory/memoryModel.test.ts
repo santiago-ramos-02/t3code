@@ -1,12 +1,12 @@
 import type { MemoryObservation, MemoryRelation } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { memoryHistory } from "./memoryHistory";
 import {
   buildMemoryGraph,
   memoryContentForDisplay,
   memoryProjectChoices,
   memoryActivity,
-  memoryGroup,
   parseMemoryTime,
   pendingConflicts,
   relationsInProject,
@@ -44,23 +44,58 @@ const link = (
   updatedAt: "2026-10-01 10:00:00",
 });
 
-describe("memoryGroup", () => {
-  it("folds Engram's types into the groups the brain map colors", () => {
-    expect(
-      ["decision", "architecture", "pattern", "preference", "config"].map(memoryGroup),
-    ).toEqual(["decisions", "decisions", "decisions", "decisions", "decisions"]);
-    expect(["bugfix", "discovery", "learning", "passive"].map(memoryGroup)).toEqual([
-      "findings",
-      "findings",
-      "findings",
-      "findings",
-    ]);
-    expect(memoryGroup("session_summary")).toBe("sessions");
-    expect(memoryGroup("manual")).toBe("other");
+describe("memory kinds", () => {
+  it("keeps all Engram kinds and custom types distinct", () => {
+    const kinds = [
+      "decision",
+      "architecture",
+      "pattern",
+      "preference",
+      "config",
+      "bugfix",
+      "discovery",
+      "learning",
+      "passive",
+      "session_summary",
+      "manual",
+      "project_note",
+    ];
+    const graph = buildMemoryGraph(
+      kinds.map((type, id) => memory(id, { type })),
+      [],
+      null,
+    );
+    expect(graph.nodes.map((node) => node.group)).toEqual(kinds);
   });
 });
 
 describe("buildMemoryGraph", () => {
+  it("reveals a replacement only after the verdict, inside the same map window", () => {
+    const verdict = { ...link(2, 1, "supersedes"), updatedAt: "2026-10-01 12:00:00" };
+    const graph = buildMemoryGraph(
+      [
+        memory(0, { createdAt: "2026-09-01 10:00:00" }),
+        memory(1),
+        memory(2, { createdAt: "2026-10-01 11:00:00" }),
+      ],
+      [verdict],
+      null,
+      2,
+    );
+    const history = memoryHistory(graph, [verdict]);
+    expect(history.times).toHaveLength(3);
+    expect(history.changedAt(parseMemoryTime(verdict.updatedAt))).toEqual(
+      new Set(["obs-1", "obs-2"]),
+    );
+    const first = history.through(parseMemoryTime("2026-10-01 10:00:00"));
+    expect(first.nodes.map((node) => node.id)).toEqual(["obs-1"]);
+    expect(first.threads).toEqual([]);
+    const both = history.through(parseMemoryTime("2026-10-01 11:00:00"));
+    expect(both.threads).toHaveLength(1);
+    expect(both.nodes.some((node) => node.superseded)).toBe(false);
+    expect(history.through(null).nodes.find((node) => node.id === "obs-1")?.superseded).toBe(true);
+  });
+
   it("links memories that are both present, and skips verdicts that say they are unrelated", () => {
     const graph = buildMemoryGraph(
       [memory(1), memory(2), memory(3)],

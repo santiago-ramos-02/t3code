@@ -1,374 +1,548 @@
-import { TriangleAlertIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import type { EnvironmentId, MemoryRelation, MemorySession } from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
+import { ArrowUpRightIcon, TriangleAlertIcon } from "lucide-react";
+import { useId, useState } from "react";
 
-import { observeResize } from "~/lib/observeResize";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { MemoryFacts, memoryTimeLabel } from "./memoryParts";
+import { useEnvironmentQuery } from "../../state/query";
+import { useDebouncedValue } from "../../state/queries";
+import { serverEnvironment } from "../../state/server";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { MemoryTimeline } from "./MemoryTimeline";
+import { brainDrawing, memoryColor, memoryRegions } from "./memoryClusters";
+import { brainFolds, hemisphere, layoutMemoryGraph } from "./memoryLayout";
+import { memoryTypeLabel } from "./memoryParts";
+import { memoryHistory } from "./memoryHistory";
 import {
-  fitLayoutToAspect,
-  layoutMemoryGraph,
-  MEMORY_NODE_RADIUS,
-  type MemoryLayout,
-} from "./memoryLayout";
-import {
-  MEMORY_GROUP_LABELS,
+  memoryContentForDisplay,
+  sessionSummaryPreview,
   type MemoryGraph,
   type MemoryGraphNode,
-  type MemoryGroup,
 } from "./memoryModel";
 
-// Validated with the dataviz palette checks (all pairs, light and dark): only three hues are
-// safe when any memory can sit next to any other, so everything else is gray.
-const GROUP_COLOR: Record<MemoryGroup, string> = {
-  decisions: "var(--memory-decisions)",
-  findings: "var(--memory-findings)",
-  sessions: "var(--memory-sessions)",
-  other: "var(--memory-other)",
-};
-const PALETTE_CLASS =
-  "[--memory-decisions:#2a78d6] [--memory-findings:#eb6834] [--memory-sessions:#1baf7a] [--memory-other:#8b8f97] dark:[--memory-decisions:#3987e5] dark:[--memory-findings:#d95926] dark:[--memory-sessions:#199e70] dark:[--memory-other:#80848c]";
-const GROUP_ORDER: ReadonlyArray<MemoryGroup> = ["decisions", "findings", "sessions", "other"];
-
-let lastLayout: { readonly key: string; readonly layout: MemoryLayout } | null = null;
-
-/** The layout for a graph's shape, kept while the shape stays the same. */
-function layoutForShape(key: string, graph: MemoryGraph) {
-  if (lastLayout?.key !== key) lastLayout = { key, layout: layoutMemoryGraph(graph) };
-  return lastLayout.layout;
-}
-
-/**
- * Every memory as a dot, colored by kind. Lines are relations Engram or a person recorded; faint
- * lines thread each session's memories in order. Clicking a dot opens it.
- */
 export function MemoryBrainMap(props: {
   readonly graph: MemoryGraph;
-  // The memory open in the detail panel, kept marked while it is read.
+  readonly windowSize: number | null;
+  readonly environmentId: EnvironmentId;
+  readonly relations: readonly MemoryRelation[];
+  readonly sessions: readonly MemorySession[];
   readonly selectedMemoryId: number | null;
   readonly onOpenMemory: (id: number) => void;
 }) {
-  const { graph } = props;
-  const [view, setView] = useState<"map" | "list">("map");
-  // The layout depends only on which memories and links there are, so a refresh that changes
-  // nothing keeps every dot where it was.
-  const shapeKey = [
-    graph.nodes.map((node) => node.id).join(","),
-    graph.edges.map((edge) => edge.id).join(","),
-    graph.threads.length,
-  ].join("|");
-  const layout = layoutForShape(shapeKey, graph);
-  const counts = new Map<MemoryGroup, number>();
-  for (const node of graph.nodes) counts.set(node.group, (counts.get(node.group) ?? 0) + 1);
-  const groups = GROUP_ORDER.filter((group) => (counts.get(group) ?? 0) > 0).map((group) => ({
-    group,
-    count: counts.get(group) ?? 0,
-  }));
-  const flagged = graph.nodes.some((node) => node.conflicted);
-  const faded = graph.nodes.some((node) => node.superseded);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const history = memoryHistory(props.graph, props.relations);
+  const last = history.times.length - 1;
+  const index =
+    cursor === null
+      ? last
+      : Math.max(
+          0,
+          history.times.findLastIndex((time) => time <= cursor),
+        );
+  const time = index === last ? null : (history.times[index] ?? null);
+  const graph = history.through(time);
+  const changed = history.changedAt(time);
+  const event = graph.nodes.find((node) => changed.has(node.id));
+  const layout = layoutMemoryGraph(props.graph);
+  const groups = memoryRegions(graph.nodes);
+  const kinds = [...groups].toSorted(([a], [b]) => a.localeCompare(b));
+  const selected = graph.nodes.find((node) => node.observation.id === props.selectedMemoryId);
+  const active =
+    choice && groups.has(choice)
+      ? choice
+      : (event?.group ??
+        selected?.group ??
+        graph.nodes.find((node) => !node.conflicted && !node.superseded)?.group ??
+        graph.nodes[0]?.group);
+  const members = active ? (groups.get(active) ?? []) : [];
+  const focus =
+    highlight && graph.nodes.some((node) => node.id === highlight) ? highlight : selected?.id;
+  const examples = members.filter((node) => !node.superseded && !node.conflicted);
+  const shown = new Map<string, MemoryGraphNode>();
+  const first = event && examples.includes(event) ? event : examples[0];
+  if (first) shown.set(first.observation.title.trim().toLowerCase(), first);
+  for (const node of examples.length ? examples : members) {
+    const key = node.observation.title.trim().toLowerCase();
+    if (!shown.has(key)) shown.set(key, node);
+    if (shown.size === 3) break;
+  }
+  const featured = first?.observation;
+  const featuredId = useDebouncedValue(featured?.id, 250);
+  const detail = useEnvironmentQuery(
+    featuredId === undefined || featuredId !== featured?.id || featured.type === "session_summary"
+      ? null
+      : serverEnvironment.memoryObservation({
+          environmentId: props.environmentId,
+          input: { id: featuredId },
+        }),
+  );
+  const excerpt =
+    detail.data && detail.data.observation.id === featured?.id
+      ? sessionSummaryPreview(memoryContentForDisplay(detail.data.content)).replace(
+          /^(What|Decision|Learned|Context):\s*/i,
+          "",
+        )
+      : "";
+  const summaries = new Map(
+    props.sessions.map((session) => [session.summaryMemoryId, session.summary]),
+  );
+  const sessions = new Set(members.map((node) => node.observation.sessionId));
+  const gt = useGT();
+  const stories = new Map([
+    [
+      "preference",
+      {
+        title: gt`How you work`,
+        description: gt`Agents can follow your preferences and reuse decisions you’ve already made.`,
+      },
+    ],
+    [
+      "decision",
+      {
+        title: gt`Why you chose it`,
+        description: gt`Agents can check the reasoning behind a decision before proposing a change.`,
+      },
+    ],
+    [
+      "architecture",
+      {
+        title: gt`How the pieces fit`,
+        description: gt`Agents can check where a feature belongs and which boundaries to keep.`,
+      },
+    ],
+    [
+      "bugfix",
+      {
+        title: gt`Fixes worth reusing`,
+        description: gt`Agents can compare a new failure with past bugs and see what fixed them.`,
+      },
+    ],
+    [
+      "pattern",
+      {
+        title: gt`Patterns to follow`,
+        description: gt`Agents can find an established approach before writing new code.`,
+      },
+    ],
+    [
+      "config",
+      {
+        title: gt`How it runs`,
+        description: gt`Agents can look up the settings and commands that worked for this project.`,
+      },
+    ],
+    [
+      "discovery",
+      {
+        title: gt`What agents discovered`,
+        description: gt`Agents can check earlier fixes and discoveries before investigating a problem again.`,
+      },
+    ],
+    [
+      "learning",
+      {
+        title: gt`Lessons learned`,
+        description: gt`Agents can reuse lessons from past attempts and avoid repeating mistakes.`,
+      },
+    ],
+    [
+      "passive",
+      {
+        title: gt`Context from past work`,
+        description: gt`Agents can revisit details captured while you worked.`,
+      },
+    ],
+    [
+      "session_summary",
+      {
+        title: gt`Where you left off`,
+        description: gt`Agents can pick up unfinished work by reading summaries from past sessions.`,
+      },
+    ],
+    [
+      "manual",
+      {
+        title: gt`Your notes`,
+        description: gt`Agents can refer to instructions you saved for later.`,
+      },
+    ],
+  ]);
+  const story = stories.get(active ?? "") ?? {
+    title: gt`What else you saved`,
+    description: gt`Agents can look up project notes when a new task needs context.`,
+  };
 
   return (
-    <section className={`flex min-w-0 flex-col gap-3 ${PALETTE_CLASS}`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="text-sm font-medium">Brain map</h2>
-        <ToggleGroup
-          aria-label="Brain map view"
-          variant="segmented"
-          value={[view]}
-          onValueChange={(next) => {
-            if (next[0] === "map" || next[0] === "list") setView(next[0]);
-          }}
-        >
-          <Toggle value="map">Map</Toggle>
-          <Toggle value="list">List</Toggle>
-        </ToggleGroup>
+    <section className="grid min-w-0 items-center gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(15rem,28%)] @5xl:grid-cols-[minmax(9rem,16%)_minmax(0,1fr)_minmax(16rem,27%)]">
+      <div className="row-start-3 min-w-0 @3xl:hidden">
+        <Select value={active ?? null} onValueChange={setChoice}>
+          <SelectTrigger aria-label={gt`Memory type`} className="w-full">
+            <SelectValue>
+              {active ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: memoryColor(active) }}
+                  />
+                  <span className="truncate">{memoryTypeLabel(active)}</span>
+                  <span className="tabular-nums">{members.length}</span>
+                </span>
+              ) : null}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="start" alignItemWithTrigger={false}>
+            {kinds.map(([kind, nodes]) => (
+              <SelectItem key={kind} value={kind}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: memoryColor(kind) }}
+                  />
+                  <span className="truncate">{memoryTypeLabel(kind)}</span>
+                  <span className="ms-auto text-xs tabular-nums">{nodes.length}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
       </div>
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {groups.map(({ group, count }) => (
-          <li key={group} className="flex items-center gap-1.5">
+      <div
+        className="hidden min-w-0 flex-wrap gap-x-3 gap-y-1 overflow-y-auto py-1 @3xl:col-span-2 @3xl:row-start-2 @3xl:flex @3xl:max-h-40 @5xl:col-span-1 @5xl:row-start-1 @5xl:grid @5xl:max-h-[55dvh] @5xl:gap-y-0.5"
+        role="group"
+        aria-label={gt`Memory type`}
+      >
+        {kinds.map(([kind, nodes]) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={active === kind}
+            onClick={() => setChoice(kind)}
+            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-1 py-1.5 text-start text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:font-semibold aria-pressed:text-foreground @5xl:text-sm"
+          >
             <span
-              aria-hidden
-              className="size-2 rounded-full"
-              style={{ backgroundColor: GROUP_COLOR[group] }}
+              className="size-2.5 shrink-0 rounded-full in-aria-pressed:ring-1 in-aria-pressed:ring-inset in-aria-pressed:ring-foreground"
+              style={{ backgroundColor: memoryColor(kind) }}
             />
-            {MEMORY_GROUP_LABELS[group]} <span className="tabular-nums">{count}</span>
-          </li>
+            <span className="truncate">{memoryTypeLabel(kind)}</span>
+            <span className="ms-auto text-xs tabular-nums">{nodes.length}</span>
+          </button>
         ))}
-        {flagged ? (
-          <li className="flex items-center gap-1.5">
-            <TriangleAlertIcon aria-hidden className="size-3 text-warning" />
-            Contradicts another, or needs your call
-          </li>
-        ) : null}
-        {faded ? <li>Faded: replaced by a newer memory</li> : null}
-      </ul>
-      {view === "map" ? (
-        <MemoryMapPlot
-          graph={graph}
-          layout={layout}
-          selectedMemoryId={props.selectedMemoryId}
-          onOpenMemory={props.onOpenMemory}
-        />
-      ) : (
-        <MemoryMapList graph={graph} onOpenMemory={props.onOpenMemory} />
-      )}
-      {graph.hidden > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Showing the newest {graph.nodes.length.toLocaleString()}; pick a project to see the
-          others.
-        </p>
+      </div>
+      <MemoryPlot
+        graph={graph}
+        layout={layout}
+        focus={focus}
+        changed={changed}
+        active={active}
+        onSelectKind={setChoice}
+        onOpenMemory={(node) => {
+          setChoice(node.group);
+          props.onOpenMemory(node.observation.id);
+        }}
+      />
+      {active ? (
+        <div className="row-start-4 flex min-w-0 flex-col gap-3 @3xl:col-start-2 @3xl:row-start-1 @5xl:col-start-3">
+          <h2 className="text-balance text-2xl font-semibold leading-tight tracking-tight @4xl:text-3xl">
+            {story.title}
+          </h2>
+          <p className="text-sm leading-relaxed">{story.description}</p>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            <span
+              className="size-2 rounded-full"
+              style={{ backgroundColor: memoryColor(active) }}
+            />
+            <T>
+              Memories <Var>{members.length}</Var> · Sessions <Var>{sessions.size}</Var>
+            </T>
+          </div>
+          <ul className="divide-y">
+            {[...shown.values()].map((node) => {
+              const observation = node.observation;
+              const summary = summaries.get(observation.id);
+              return (
+                <li key={node.id}>
+                  <button
+                    type="button"
+                    className="group flex w-full cursor-pointer items-start gap-2 py-3 text-start text-sm leading-snug focus-visible:outline-2 focus-visible:outline-ring"
+                    onPointerEnter={() => setHighlight(node.id)}
+                    onPointerLeave={() => setHighlight(null)}
+                    onFocus={() => setHighlight(node.id)}
+                    onBlur={() => setHighlight(null)}
+                    onClick={() => props.onOpenMemory(observation.id)}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 font-medium wrap-anywhere underline-offset-3 group-hover:underline">
+                        {(summary && sessionSummaryPreview(summary)) || observation.title}
+                      </span>
+                      {featured?.id === observation.id &&
+                      excerpt &&
+                      excerpt !== observation.title ? (
+                        <span className="mt-1 line-clamp-3 text-sm leading-relaxed wrap-anywhere">
+                          {excerpt}
+                        </span>
+                      ) : null}
+                      <MemoryState node={node} />
+                      {observation.project ? (
+                        <span className="mt-1 block truncate text-xs text-muted-foreground">
+                          {observation.project}
+                        </span>
+                      ) : null}
+                    </span>
+                    <ArrowUpRightIcon
+                      aria-hidden
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
+      <div className="row-start-2 @3xl:col-span-2 @3xl:row-start-3 @5xl:col-span-3 @5xl:row-start-2">
+        <MemoryTimeline
+          times={history.times}
+          count={graph.nodes.length}
+          index={index}
+          onChange={(time) => {
+            setChoice(null);
+            setCursor(time);
+          }}
+          windowSize={props.windowSize}
+        />
+      </div>
     </section>
   );
 }
 
-function connectedIds(edges: MemoryGraph["edges"], focusId: string) {
-  const ids = new Set([focusId]);
-  for (const edge of edges) {
-    if (edge.source === focusId) ids.add(edge.target);
-    if (edge.target === focusId) ids.add(edge.source);
-  }
-  return ids;
-}
-
-function MemoryMapPlot(props: {
+function MemoryPlot(props: {
   readonly graph: MemoryGraph;
-  readonly layout: MemoryLayout;
-  readonly selectedMemoryId: number | null;
-  readonly onOpenMemory: (id: number) => void;
+  readonly layout: ReturnType<typeof layoutMemoryGraph>;
+  readonly focus: string | undefined;
+  readonly changed: ReadonlySet<string>;
+  readonly active: string | undefined;
+  readonly onSelectKind: (kind: string) => void;
+  readonly onOpenMemory: (node: MemoryGraphNode) => void;
 }) {
-  const { graph } = props;
-  const selectedId =
-    graph.nodes.find((node) => node.observation.id === props.selectedMemoryId)?.id ?? null;
-  const plotRef = useRef<HTMLDivElement | null>(null);
-  // The plot's width over its height, so the layout can spread to fill it.
-  const [aspect, setAspect] = useState(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the plot element's size before paint so the layout fits it
-  useLayoutEffect(() => {
-    const plot = plotRef.current;
-    if (plot === null) return;
-    return observeResize(plot, (entries) => {
-      const box = entries.at(-1)?.contentRect;
-      if (box && box.height > 0) setAspect(Math.round((box.width / box.height) * 20) / 20);
-    });
-  }, []);
-  const layout = fitLayoutToAspect(props.layout, aspect);
-  const [hover, setHover] = useState<{
-    readonly node: MemoryGraphNode;
-    readonly left: number;
-    readonly top: number;
-    readonly right: boolean;
-    readonly bottom: boolean;
-  } | null>(null);
-  const { x, y, width, height } = layout.viewBox;
-  const hoveredId = hover?.node.id ?? null;
-  // Hovering looks around; with nothing hovered, the open memory keeps its neighbors lit.
-  const focusId = hoveredId ?? selectedId;
-  const connected = focusId === null ? null : connectedIds(graph.edges, focusId);
+  const gt = useGT();
+  const [hover, setHover] = useState<string | null>(null);
+  const { graph, layout } = props;
+  const hovered = graph.nodes.find((node) => node.id === hover);
+  const point = hovered && layout.positions.get(hovered.id);
+  const focus = hovered?.id ?? props.focus;
+  const { paths, dots, rings } = brainDrawing(graph, layout.positions, focus, props.changed);
+  const id = useId();
+  const present = new Set(graph.nodes.map((node) => node.group));
+  const active = hovered?.group ?? props.active;
 
-  const showTooltip = (node: MemoryGraphNode, target: Element) => {
-    const plot = plotRef.current;
-    if (plot === null) return;
-    const bounds = plot.getBoundingClientRect();
-    const dot = target.getBoundingClientRect();
-    const left = dot.left + dot.width / 2 - bounds.left;
-    const top = dot.top + dot.height / 2 - bounds.top;
-    setHover({
-      node,
-      left,
-      top,
-      right: left > bounds.width / 2,
-      bottom: top > bounds.height / 2,
-    });
+  const nearest = (event: React.MouseEvent<SVGSVGElement>) => {
+    const matrix = event.currentTarget.getScreenCTM();
+    if (!matrix) return;
+    const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    let best = (11 / matrix.a) ** 2;
+    let target: MemoryGraphNode | undefined;
+    for (const node of graph.nodes) {
+      const p = layout.positions.get(node.id);
+      if (!p) continue;
+      const distance = (p.x - cursor.x) ** 2 + (p.y - cursor.y) ** 2;
+      if (distance < best) {
+        best = distance;
+        target = node;
+      }
+    }
+    return target;
   };
 
   return (
-    <div
-      ref={plotRef}
-      className="relative h-[26rem] w-full overflow-hidden rounded-lg border bg-card max-sm:h-80"
-      onPointerLeave={() => setHover(null)}
-    >
+    <div className="relative row-start-1 mx-auto aspect-[10/9] w-full max-w-[min(100%,max(25rem,calc((100dvh-21rem)*1.111)))] min-w-0 @3xl:col-start-1 @5xl:col-start-2">
       <svg
-        className="h-full w-full"
-        viewBox={`${x} ${y} ${width} ${height}`}
-        preserveAspectRatio="xMidYMid meet"
+        className={`size-full ${hovered ? "cursor-pointer" : ""}`}
+        viewBox="0 0 600 540"
         role="img"
-        aria-label={`${graph.nodes.length} memories and ${graph.edges.length} relations`}
+        aria-label={gt`Memory connections`}
+        onPointerMove={(event) => {
+          if (event.pointerType !== "touch") setHover(nearest(event)?.id ?? null);
+        }}
+        onPointerLeave={() => setHover(null)}
+        onClick={(event) => {
+          const node = nearest(event);
+          if (node) props.onOpenMemory(node);
+          else if (event.target instanceof SVGElement) {
+            const kind = event.target.dataset.kind;
+            if (kind) props.onSelectKind(kind);
+          }
+        }}
       >
-        <g className="text-border">
-          {graph.threads.map((thread) => {
-            const from = layout.positions.get(thread.source);
-            const to = layout.positions.get(thread.target);
-            if (!from || !to) return null;
-            return (
-              <line
-                key={`${thread.source}>${thread.target}`}
-                x1={from.x}
-                y1={from.y}
-                x2={to.x}
-                y2={to.y}
-                stroke="currentColor"
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-            );
-          })}
-        </g>
-        {graph.edges.map((edge) => {
-          const from = layout.positions.get(edge.source);
-          const to = layout.positions.get(edge.target);
-          if (!from || !to) return null;
-          const warning = edge.pending || edge.kind === "conflicts_with";
-          const dim =
-            connected !== null && !(connected.has(edge.source) && connected.has(edge.target));
-          return (
-            <line
-              key={edge.id}
-              x1={from.x}
-              y1={from.y}
-              x2={to.x}
-              y2={to.y}
+        <defs>
+          <clipPath id={id + "-half"}>
+            <path d={hemisphere} />
+          </clipPath>
+          {layout.regions.map((region, index) =>
+            region.start || region.end < 540 ? (
+              <clipPath key={region.kind} id={`${id}-band-${index}`}>
+                <rect
+                  x="0"
+                  width="300"
+                  y={region.start}
+                  height={Math.max(0, region.end - region.start)}
+                />
+              </clipPath>
+            ) : null,
+          )}
+          <radialGradient id={id + "-surface"} cx="53%" cy="43%" r="58%">
+            <stop offset="0%" stopColor="currentColor" stopOpacity={0.1} />
+            <stop offset="70%" stopColor="currentColor" stopOpacity={0.04} />
+            <stop offset="100%" stopColor="currentColor" stopOpacity={0.015} />
+          </radialGradient>
+          <filter id={id + "-soften"} x="-10%" y="-10%" width="120%" height="120%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+        </defs>
+        {[false, true].map((right) => (
+          <g
+            key={right ? "right" : "left"}
+            transform={right ? "translate(600 0) scale(-1 1)" : undefined}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path
+              d={hemisphere}
+              fill={`url(#${id}-surface)`}
               stroke="currentColor"
-              strokeWidth={warning ? 1.5 : 1}
-              strokeDasharray={edge.pending ? "3 2" : undefined}
-              strokeOpacity={dim ? 0.15 : 0.7}
-              className={warning ? "text-warning" : "text-muted-foreground"}
-              vectorEffect="non-scaling-stroke"
+              strokeWidth={1.4}
+              strokeOpacity={0.32}
             />
-          );
-        })}
-        {graph.nodes.map((node) => {
-          const position = layout.positions.get(node.id);
-          if (!position) return null;
-          const dim = connected !== null && !connected.has(node.id);
-          return (
-            <g
-              key={node.id}
-              transform={`translate(${position.x} ${position.y})`}
-              className="cursor-pointer"
-              opacity={dim ? 0.25 : node.superseded ? 0.35 : 1}
-              onPointerEnter={(event) => showTooltip(node, event.currentTarget)}
-              onClick={() => props.onOpenMemory(node.observation.id)}
-            >
-              {/* A target bigger than the dot, so small dots are easy to hit. */}
-              <circle r={MEMORY_NODE_RADIUS * 2} fill="transparent" />
-              {node.conflicted ? (
-                <circle
-                  r={MEMORY_NODE_RADIUS + 2.5}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                  className="text-warning"
-                  vectorEffect="non-scaling-stroke"
+            <g clipPath={`url(#${id}-half)`}>
+              {layout.regions.map((region, index) => {
+                const kind = region.kind;
+                if (region.right !== right || !present.has(kind)) return null;
+                return (
+                  <path
+                    key={kind}
+                    d={region.d}
+                    clipPath={
+                      region.start || region.end < 540 ? `url(#${id}-band-${index})` : undefined
+                    }
+                    data-kind={kind}
+                    className="cursor-pointer motion-safe:transition-[fill-opacity] motion-safe:duration-200"
+                    fill={memoryColor(kind)}
+                    fillOpacity={active === kind ? 0.32 : 0.105}
+                  />
+                );
+              })}
+              <g pointerEvents="none" fill="none">
+                <path
+                  d={brainFolds}
+                  stroke="var(--color-black)"
+                  strokeWidth={12}
+                  strokeOpacity={0.19}
+                  filter={`url(#${id}-soften)`}
                 />
-              ) : null}
-              {selectedId === node.id ? (
-                <circle
-                  r={MEMORY_NODE_RADIUS + 4}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  className="text-foreground"
-                  vectorEffect="non-scaling-stroke"
+                <path
+                  d={brainFolds}
+                  stroke="var(--color-white)"
+                  strokeWidth={2.5}
+                  strokeOpacity={0.22}
+                  transform="translate(0 3)"
                 />
-              ) : null}
-              <circle
-                r={
-                  hoveredId === node.id || selectedId === node.id
-                    ? MEMORY_NODE_RADIUS + 1
-                    : MEMORY_NODE_RADIUS
-                }
-                fill={GROUP_COLOR[node.group]}
-                stroke="var(--color-card)"
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
+                <path
+                  d={brainFolds}
+                  stroke="var(--color-black)"
+                  strokeWidth={3}
+                  strokeOpacity={0.35}
+                />
+                <path
+                  d={hemisphere}
+                  stroke="var(--color-black)"
+                  strokeWidth={16}
+                  strokeOpacity={0.24}
+                  filter={`url(#${id}-soften)`}
+                />
+              </g>
             </g>
-          );
-        })}
+          </g>
+        ))}
+        <g pointerEvents="none">
+          <g fill="none" stroke="currentColor">
+            <path
+              d={paths.threads}
+              strokeOpacity={focus ? 0.01 : Math.min(0.13, 22 / graph.nodes.length)}
+              strokeWidth={0.8}
+            />
+            <path
+              d={paths.relations}
+              strokeOpacity={focus ? 0.03 : Math.min(0.24, 180 / graph.nodes.length)}
+            />
+            <path
+              d={paths.warnings}
+              className="text-warning"
+              strokeDasharray="4 3"
+              strokeWidth={1.5}
+            />
+            <path d={paths.highlighted} strokeWidth={1.7} />
+          </g>
+          {[...dots].map(([key, entry]) => (
+            <path
+              key={key}
+              d={entry.path}
+              fill="none"
+              stroke={memoryColor(entry.group)}
+              strokeWidth={
+                (layout.radii.get(entry.group) ?? 3) * (entry.group === active ? 2.3 : 2)
+              }
+              strokeLinecap="round"
+              opacity={entry.dim ? 0.2 : focus || entry.group === active ? 1 : 0.72}
+            />
+          ))}
+          {rings.map(({ id, point, lit, warning }) => (
+            <circle
+              key={id}
+              cx={point.x}
+              cy={point.y}
+              r={lit ? 8 : 5}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={lit ? 2 : 1.4}
+              className={warning ? "text-warning" : "text-foreground"}
+            />
+          ))}
+        </g>
       </svg>
-      {hover ? (
+      {hovered && point ? (
         <div
-          className="surface-glass pointer-events-none absolute z-10 w-max max-w-72 rounded-xl border border-border/50 px-2.5 py-2 text-xs shadow-lg"
-          // Opens away from the nearest edges, so it never leaves the plot.
+          className="pointer-events-none absolute z-10 w-max max-w-[min(17rem,90%)] rounded-lg bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"
           style={{
-            left: hover.left,
-            top: hover.top,
-            transform: `translate(${hover.right ? "calc(-100% - 10px)" : "10px"}, ${hover.bottom ? "calc(-100% - 10px)" : "10px"})`,
+            left: `clamp(0px, calc(${point.x / 6}% - 6rem), max(0px, 100% - 17rem))`,
+            ...(point.y < 270
+              ? { top: `calc(${point.y / 5.4}% + 14px)` }
+              : { bottom: `calc(${(540 - point.y) / 5.4}% + 14px)` }),
           }}
         >
-          <div className="font-medium text-foreground">{hover.node.observation.title}</div>
-          <MemoryFacts observation={hover.node.observation} className="mt-1" />
-          {hover.node.conflicted ? (
-            <div className="mt-1 flex items-center gap-1 text-warning-foreground">
-              <TriangleAlertIcon aria-hidden className="size-3" />
-              Contradicts another, or needs your call
-            </div>
-          ) : null}
-          {hover.node.superseded ? (
-            <div className="mt-1 text-muted-foreground">Replaced by a newer memory</div>
-          ) : null}
+          <div className="line-clamp-3 font-medium wrap-anywhere">{hovered.observation.title}</div>
+          <span className="text-muted-foreground">{memoryTypeLabel(hovered.group)}</span>
+          <MemoryState node={hovered} />
         </div>
       ) : null}
     </div>
   );
 }
 
-/** The same memories as a table, for reading without color or a pointer. */
-function MemoryMapList(props: {
-  readonly graph: MemoryGraph;
-  readonly onOpenMemory: (id: number) => void;
-}) {
+export function MemoryState({ node }: { readonly node: MemoryGraphNode | undefined }) {
+  if (!node?.conflicted && !node?.superseded) return null;
   return (
-    <div className="max-h-[26rem] overflow-y-auto rounded-lg border">
-      <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-background text-xs text-muted-foreground">
-          <tr className="border-b text-start">
-            <th className="px-3 py-2 text-start font-medium">Memory</th>
-            <th className="px-3 py-2 text-start font-medium max-sm:hidden">Kind</th>
-            <th className="px-3 py-2 text-start font-medium max-md:hidden">Project</th>
-            <th className="px-3 py-2 text-end font-medium">Saved</th>
-          </tr>
-        </thead>
-        <tbody>
-          {props.graph.nodes.map((node) => (
-            <tr key={node.id} className="border-b last:border-b-0">
-              <td className="px-3 py-1.5">
-                <button
-                  type="button"
-                  className="flex cursor-pointer items-center gap-1.5 text-start underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                  onClick={() => props.onOpenMemory(node.observation.id)}
-                >
-                  {node.conflicted ? (
-                    <TriangleAlertIcon
-                      aria-label="Contradicts another, or needs your call"
-                      className="size-3 shrink-0 text-warning"
-                    />
-                  ) : null}
-                  <span className={node.superseded ? "text-muted-foreground line-through" : ""}>
-                    {node.observation.title}
-                  </span>
-                </button>
-              </td>
-              <td className="px-3 py-1.5 whitespace-nowrap text-muted-foreground max-sm:hidden">
-                <span className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: GROUP_COLOR[node.group] }}
-                  />
-                  {node.observation.type.replaceAll("_", " ")}
-                </span>
-              </td>
-              <td className="px-3 py-1.5 text-muted-foreground max-md:hidden">
-                {node.observation.project ?? ""}
-              </td>
-              <td className="px-3 py-1.5 text-end whitespace-nowrap text-muted-foreground tabular-nums">
-                {memoryTimeLabel(node.observation.createdAt)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <span className="flex flex-wrap gap-2 text-xs">
+      {node.conflicted ? (
+        <span className="flex items-center gap-1 text-warning-foreground">
+          <TriangleAlertIcon aria-hidden className="size-3" />
+          <T>Possible conflict</T>
+        </span>
+      ) : null}
+      {node.superseded ? (
+        <span className="text-muted-foreground">
+          <T>Replaced by a newer memory</T>
+        </span>
+      ) : null}
+    </span>
   );
 }

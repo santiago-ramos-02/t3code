@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { fitLayoutToAspect, layoutMemoryGraph } from "./memoryLayout";
+import { layoutMemoryGraph } from "./memoryLayout";
 
-const node = (id: string) => ({ id });
+const node = (id: string, group = "decision") => ({ id, group });
 
 describe("layoutMemoryGraph", () => {
   const graph = {
-    nodes: ["a", "b", "c", "d", "e", "f"].map(node),
+    nodes: ["a", "b", "c", "d", "e", "f"].map((id) => node(id)),
     edges: [{ source: "a", target: "b" }],
     threads: [
       { source: "c", target: "d" },
@@ -40,29 +40,53 @@ describe("layoutMemoryGraph", () => {
     };
     expect(distance("a", "b")).toBeLessThan(distance("a", "f"));
   });
-});
 
-describe("fitLayoutToAspect", () => {
-  const square = {
-    positions: new Map([
-      ["a", { x: -10, y: -10 }],
-      ["b", { x: 10, y: 10 }],
-    ]),
-    viewBox: { x: -20, y: -20, width: 40, height: 40 },
-  };
-
-  it("spreads a round layout across a wide plot", () => {
-    const wide = fitLayoutToAspect(square, 2);
-    expect(wide.viewBox).toEqual({ x: -40, y: -20, width: 80, height: 40 });
-    expect(wide.positions.get("a")).toEqual({ x: -20, y: -10 });
+  it("keeps every point distinct across both hemispheres at the full overview size", () => {
+    const { positions } = layoutMemoryGraph({
+      nodes: Array.from({ length: 2000 }, (_, index) =>
+        node(String(index), index % 2 ? "preference" : "decision"),
+      ),
+      edges: [],
+      threads: [],
+    });
+    const points = [...positions.values()];
+    expect(new Set(points.map(({ x, y }) => `${x}:${y}`)).size).toBe(2000);
+    expect(points.filter((point) => point.x < 300)).toHaveLength(1000);
+    expect(points.every((point) => Math.abs(point.x - 300) > 5)).toBe(true);
   });
 
-  it("stops before the map turns into streaks", () => {
-    expect(fitLayoutToAspect(square, 10).viewBox.width).toBe(120);
+  it("places every memory even when a single kind spans several pages", () => {
+    const nodes = Array.from({ length: 8407 }, (_, i) => node(String(i), "config"));
+    const { positions } = layoutMemoryGraph({ nodes, edges: [], threads: [] });
+    expect(new Set([...positions.values()].map((p) => `${p.x},${p.y}`)).size).toBe(nodes.length);
   });
 
-  it("leaves a layout that already fits alone", () => {
-    expect(fitLayoutToAspect(square, 1)).toBe(square);
-    expect(fitLayoutToAspect(square, 0)).toBe(square);
+  it("keeps a busy kind in its region when other kinds disappear", () => {
+    for (const group of [
+      "decision",
+      "preference",
+      "architecture",
+      "config",
+      "bugfix",
+      "project_note",
+      "manual",
+      "passive",
+      "learning",
+      "pattern",
+      "discovery",
+      "session_summary",
+    ]) {
+      const nodes = Array.from({ length: 2000 }, (_, index) => node(String(index), group));
+      const layout = layoutMemoryGraph({ nodes, edges: [], threads: [] });
+      expect(new Set([...layout.positions.values()].map((p) => `${p.x},${p.y}`)).size, group).toBe(
+        2000,
+      );
+      const withOther = layoutMemoryGraph({
+        nodes: [node("other", group === "decision" ? "pattern" : "decision"), ...nodes],
+        edges: [],
+        threads: [],
+      });
+      expect(withOther.positions.get("0")).toEqual(layout.positions.get("0"));
+    }
   });
 });

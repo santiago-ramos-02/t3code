@@ -13188,57 +13188,57 @@
   "98ee8f5ba993e3fd": "Video abspielen",
   "0d28925bafe62ee3": "Original öffnen",
   "9dbc2a4add6ed9b7": "Video herunterladen",
-  "c155ba907b337c9d": [
-    ["day"],
-    " · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Erinnerung"],
-        "other": [["count"], " Erinnerungen"]
-      }
-    ]
-  ],
-  "47190864ef8f70f5": [["total"], " in den letzten ", ["days"], " Tagen"],
-  "7f3451a7caab9b06": [
-    "Pro Tag gespeicherte Erinnerungen, letzte ",
-    ["days"],
-    " Tage: ",
-    ["total"],
-    " insgesamt, höchstens ",
-    ["max"],
-    " an einem Tag"
-  ],
-  "f2cd26a962a9ed37": "Pro Tag gespeichert",
-  "db046871e24073f1": "Heute",
-  "e53c0718918b9f60": "How you work",
-  "37e811a08ba29701": "What agents discovered",
-  "ac0c25b3b0d1588a": "Where you left off",
-  "f734e96dc38747c4": "What else you saved",
-  "0ef1f855501790d9": "Agents can follow your preferences and reuse decisions you’ve already made.",
-  "9c8bcf60b9592d4e": "Agents can check earlier fixes and discoveries before investigating a problem again.",
-  "31e09c34c6867318": "Agents can pick up unfinished work by reading summaries from past sessions.",
-  "bce1e07bd0a9ae7d": "Agents can look up project notes when a new task needs context.",
-  "76761b7ac7ebd970": "Decisions",
-  "19fdefffbf191155": "Findings",
-  "a9346ae6fb2973e6": "Sessions",
-  "72f41ba663201435": "Memory connections",
-  "eb70dc10f68ac141": [
-    "Memories ",
+  "1f052876c37e8314": [
     {
       "i": 1,
       "v": "v"
     },
-    " · Sessions ",
+    " gespeichert in den letzten ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " Tagen"
+  ],
+  "e53c0718918b9f60": "Wie du arbeitest",
+  "37e811a08ba29701": "Was die Agenten entdeckt haben",
+  "ac0c25b3b0d1588a": "Wo du aufgehört hast",
+  "f734e96dc38747c4": "Was du sonst gespeichert hast",
+  "0ef1f855501790d9": "Agenten können deine Vorlieben berücksichtigen und frühere Entscheidungen übernehmen.",
+  "bd2a0ca80666fae0": "Gründe für deine Wahl",
+  "fea7146539cf9204": "Agenten können frühere Entscheidungen nachvollziehen, bevor sie eine Änderung vorschlagen.",
+  "699de84f38083162": "Wie alles zusammenpasst",
+  "117db024e72e3923": "Agenten können prüfen, wohin eine Funktion gehört und welche Grenzen zu beachten sind.",
+  "17503cbb46bcb967": "Bewährte Lösungen",
+  "747e168ecde0247b": "Agenten können einen neuen Fehler mit früheren Fehlern und deren Lösungen vergleichen.",
+  "3b4824b7f5772b3c": "Bewährte Muster",
+  "235050a96eca0a93": "Agenten können nach einem bestehenden Ansatz suchen, bevor sie neuen Code schreiben.",
+  "9126075a7cd5194e": "So läuft das Projekt",
+  "52137e63bfb5e8f4": "Agenten können nachsehen, welche Einstellungen und Befehle für dieses Projekt funktioniert haben.",
+  "9c8bcf60b9592d4e": "Agenten können frühere Lösungen und Erkenntnisse prüfen, bevor sie ein Problem erneut untersuchen.",
+  "48fda66143ee79f7": "Bisherige Erfahrungen",
+  "28ba5ff042b1c120": "Agenten können aus früheren Versuchen lernen und dieselben Fehler vermeiden.",
+  "cbc6e8581989c9a5": "Kontext früherer Arbeiten",
+  "0dc9b64c5d6b2970": "Agenten können Details nachlesen, die während deiner Arbeit erfasst wurden.",
+  "31e09c34c6867318": "Agenten können anhand von Sitzungszusammenfassungen offene Aufgaben fortsetzen.",
+  "95730ada50b71e85": "Deine Notizen",
+  "efc3815289627d90": "Agenten können Anweisungen nachschlagen, die du für später gespeichert hast.",
+  "bce1e07bd0a9ae7d": "Agenten können in Projektnotizen nachschlagen, wenn eine neue Aufgabe Kontext erfordert.",
+  "72f41ba663201435": "Verknüpfte Erinnerungen",
+  "eb70dc10f68ac141": [
+    "Erinnerungen ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Sitzungen ",
     {
       "i": 2,
       "v": "v"
     }
   ],
-  "3ce969a247997522": "Possible conflict",
-  "f3be6c3191bd25e8": "Replaced",
-  "3fc3970d2d57ec7f": "Replaced by a newer memory",
+  "3ce969a247997522": "Möglicher Konflikt",
+  "3fc3970d2d57ec7f": "Durch eine neuere Erinnerung ersetzt",
   "d80cb3191c340e59": "Beziehungen",
   "cf9914ba7aa80d29": "eine gelöschte Erinnerung",
   "179a14b0fd45bf4d": "Gleiche Sitzung",
@@ -13256,6 +13256,11 @@
   ],
   "bcca08c7da80c8fb": "Davor",
   "a06666c0bddfd8a7": "Danach",
+  "02af7b86c7c27a06": ["Engram ", ["version"]],
+  "b4054db9b723aebc": "Engram",
+  "a4778f94fd522e2c": "Engram wird überprüft…",
+  "5597639b708d17e8": "Alle Engram-Prüfungen waren erfolgreich.",
+  "d00825a145c1fcd3": ["Engram-Prüfungen mit Problemen (", ["count"], ")"],
   "27e245e88ff3c1ad": "Ersetzt",
   "c182129ee6955745": "Ersetzt durch",
   "1b53ad3bbde4d9d2": "Widerspricht",
@@ -13265,6 +13270,7 @@
   "05903346b55fda0c": "Verwandt mit",
   "6cc36e5d7f598bd9": "Navigationspfad des Gedächtnisses",
   "2f17c09ca2fadad4": "Gedächtnis aktualisieren",
+  "c77a5d15f423fb66": "Speicheransicht",
   "b4ebcc99e5fb5b3d": "Keine Umgebung liest das Gedächtnis",
   "c4ddb2d77367a833": "Verbinde eine Umgebung, auf der ein T3 Code-Server läuft, der Engram lesen kann.",
   "784e4da940fd83ad": "Das Gedächtnis konnte nicht gelesen werden",
@@ -13273,9 +13279,10 @@
   "f3c5fef19fecf444": "Der Server in dieser Umgebung konnte nicht gestartet werden.",
   "4bea43b3a56cf8c5": "Noch keine Erinnerungen",
   "e62f734d6d6bb99e": "Agenten speichern hier Entscheidungen, Fixes und Erkenntnisse, während sie arbeiten.",
+  "aed4223a3d0642e4": "Keine aktuellen Erinnerungen in diesem Projekt",
+  "3c2016c23f374716": "Suche unter „Erkunden“ nach älteren Erinnerungen oder wähle ein anderes Projekt.",
   "98003eca723baeff": "Beliebiger Typ",
   "926cd2a9f18c0e54": "Gedächtnis durchsuchen",
-  "5ebee4f52bec45ff": "Was wissen Agenten über …",
   "e68cdd6cfd539b83": "Erinnerungstyp",
   "f3256ea3f327bd06": [
     "Keine Zusammenfassung · ",
@@ -13289,6 +13296,10 @@
     ]
   ],
   "226ac1d09d98dce3": "Gedächtnis",
+  "3020e61b3303056d": "Karte",
+  "10ed02c557b15597": "Erkunden",
+  "4589f842ca8e2e44": "Ältere Erinnerungen konnten nicht geladen werden.",
+  "17c779193b360c18": "Ältere Erinnerungen werden geladen…",
   "19a6b04527769b10": "Nutzdaten der Data-URL fehlen.",
   "b8c60be2df7aa20e": "Dieses eingebettete Medium konnte nicht decodiert werden.",
   "314c87d544d027f4": ["Die Datei konnte nicht abgerufen werden (HTTP ", ["status"], ")."],
@@ -17092,6 +17103,7 @@
   "16f5cf7d2ad87800": "Noch keine Sitzungen.",
   "eba0952029b22fe8": "Erinnerungen",
   "8a52857850f01073": "Noch keine Erinnerungen dieser Art.",
+  "58a56cb3f0905132": "Mehr anzeigen",
   "ffc4f51eab44b224": [
     "Keine Treffer für „",
     {
@@ -17100,10 +17112,11 @@
     },
     "“."
   ],
-  "8dcb6743dc763353": "Latest",
-  "3243c9ad2b542952": "Previous change",
-  "6314acf4b6299292": "Next change",
-  "bf3f05b2ba9d1ebc": "Memory timeline",
+  "7a27b300ec1846df": "1 Erinnerung",
+  "b4d12e16498ab395": [["count"], " Erinnerungen"],
+  "3243c9ad2b542952": "Vorherige Änderung",
+  "6314acf4b6299292": "Nächste Änderung",
+  "bf3f05b2ba9d1ebc": "Zeitverlauf der Erinnerungen",
   "eb630eef24d5c30a": "PID",
   "6d1395f41c06e0c9": "Typ",
   "a2d779b25fa4a143": "Beenden",
@@ -19534,27 +19547,27 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Neueste",
   "226c8074c802d035": [
-    "Latest ",
+    "Neueste ",
     {
       "i": 1,
       "v": "v"
     },
-    " memories"
+    " Erinnerungen"
   ],
   "5d6b6b9d86fa2af8": [
     {
       "i": 1,
       "v": "v"
     },
-    " of the latest ",
+    " der letzten ",
     {
       "i": 2,
       "v": "v"
     },
-    " memories"
+    " Erinnerungen"
   ],
   "1165a5b67e038f53": [
-    "Memories on map ",
+    "Erinnerungen auf der Karte ",
     {
       "i": 1,
       "v": "v"
@@ -19590,6 +19603,8 @@
   "6cecf6b05caea42f": "Keine Umgebungen",
   "51bac5d7ec223674": "Alle Umgebungen",
   "6a89b55580e58502": "Umgebungen durchsuchen",
+  "6fcae17ab981b30e": "Erinnerungen aus",
+  "f272b35bfcb976d2": "auf",
   "70443e30b2fc80c8": "Checkout-Bereich",
   "123cfce37039602e": "Checkout nicht verfügbar",
   "b5fcf7e670a2760b": "Alle Checkouts",
