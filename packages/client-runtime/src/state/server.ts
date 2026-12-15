@@ -9,6 +9,9 @@ import {
 import {
   type DesktopUpdateChannel,
   type EnvironmentId,
+  MemoryError,
+  type MemoryObservation,
+  type MemoryObservationPage,
   type ProviderInstanceId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
@@ -2428,6 +2431,29 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:memory:overview",
       tag: WS_METHODS.memoryOverview,
       staleTimeMs: 15_000,
+    }),
+    // Keep the archive separate from the overview shared by thread panels.
+    // Only an open Memory page asks for it, keyed by the newest page's boundary.
+    memoryArchive: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:memory:archive",
+      tag: WS_METHODS.memoryPage,
+      staleTimeMs: 30_000,
+      execute: Effect.fn("serverEnvironment.memoryArchive")(function* (
+        input: EnvironmentRpcInput<typeof WS_METHODS.memoryPage>,
+      ) {
+        const observations: MemoryObservation[] = [];
+        const seen = new Set<string>();
+        let cursor: string | null = input.cursor;
+        while (cursor !== null) {
+          if (seen.has(cursor))
+            return yield* new MemoryError({ detail: "Engram repeated an observation page." });
+          seen.add(cursor);
+          const page: MemoryObservationPage = yield* request(WS_METHODS.memoryPage, { cursor });
+          observations.push(...page.observations);
+          cursor = page.nextCursor;
+        }
+        return { observations, nextCursor: null };
+      }),
     }),
     memorySearch: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:memory:search",

@@ -111,12 +111,23 @@ export const MemoryDayCount = Schema.Struct({
 });
 export type MemoryDayCount = typeof MemoryDayCount.Type;
 
+export const MemoryPageInput = Schema.Struct({
+  cursor: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+});
+export const MemoryObservationPage = Schema.Struct({
+  observations: Schema.Array(MemoryObservation),
+  nextCursor: Schema.NullOr(Schema.String),
+});
+export type MemoryObservationPage = typeof MemoryObservationPage.Type;
+
 export const MemoryOverview = Schema.Struct({
   status: MemoryStatus,
   projects: Schema.Array(MemoryProject),
   observations: Schema.Array(MemoryObservation),
   // Whether there were more memories than the overview carries; the newest are kept.
   observationsTruncated: Schema.Boolean,
+  // Only servers with cursor pagination can extend this window.
+  nextCursor: Schema.optionalKey(Schema.String),
   // Saves over the last MEMORY_ACTIVITY_DAYS, counted from every memory, not only those carried.
   activity: Schema.Array(MemoryDayCount),
   relations: Schema.Array(MemoryRelation),

@@ -4,10 +4,11 @@ import * as NodeChildProcess from "node:child_process";
 import {
   MEMORY_ACTIVITY_DAYS,
   MemoryError,
-  type MemoryDayCount,
+  MemoryDayCount,
   type MemoryHealth,
   type MemoryObservation,
   type MemoryObservationDetail,
+  type MemoryObservationPage,
   type MemoryObsidianExportResult,
   type MemoryOverview,
   type MemorySearchResult,
@@ -45,6 +46,7 @@ export class Engram extends Context.Service<
   {
     readonly status: Effect.Effect<MemoryStatus>;
     readonly overview: Effect.Effect<MemoryOverview, MemoryError>;
+    readonly page: (cursor: string) => Effect.Effect<MemoryObservationPage, MemoryError>;
     readonly search: (input: {
       readonly query: string;
       readonly project?: string | undefined;
@@ -97,7 +99,16 @@ type EngramObservation = typeof EngramObservation.Type;
 // Only what counting saves per day needs, so reading back past the overview stays light.
 const EngramSave = Schema.Struct({ created_at: Schema.String, project: Optional(Schema.String) });
 
-const EngramHealth = Schema.Struct({ service: Schema.String, version: Optional(Schema.String) });
+const EngramHealth = Schema.Struct({
+  service: Schema.String,
+  version: Optional(Schema.String),
+  capabilities: Optional(Schema.Struct({ observation_pages: Optional(Schema.Boolean) })),
+});
+const EngramPage = Schema.Struct({
+  observations: Schema.Array(EngramObservation),
+  activity: Optional(Schema.Array(MemoryDayCount)),
+  next_cursor: Optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80))),
+});
 const EngramProjects = Schema.Struct({
   projects: Schema.Array(
     Schema.Struct({
@@ -270,26 +281,27 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
 
   const health = get("/health", EngramHealth, "2 seconds");
 
-  const running = (version: string | null | undefined): MemoryStatus => ({
-    state: "running",
-    version: version ?? null,
+  const running = (health: typeof EngramHealth.Type) => ({
+    state: "running" as const,
+    version: health.version ?? null,
+    observationPages: health.capabilities?.observation_pages === true,
   });
-  const unreachable: MemoryStatus = {
+  const unreachable = {
     state: "unreachable",
     version: null,
     problem: `Engram is installed, but its server is not running on port ${port}.`,
-  };
+  } satisfies MemoryStatus;
 
-  const status: Effect.Effect<MemoryStatus> = Effect.gen(function* () {
+  const availability = Effect.gen(function* () {
     const answered = yield* health.pipe(Effect.option);
-    if (answered._tag === "Some") return running(answered.value.version);
+    if (answered._tag === "Some") return running(answered.value);
     const found = yield* binary;
     if (found === null) return { state: "not-installed", version: null } satisfies MemoryStatus;
     return yield* startLock.withPermits(1)(
       Effect.gen(function* () {
         // Another caller may have started it while this one waited.
         const again = yield* health.pipe(Effect.option);
-        if (again._tag === "Some") return running(again.value.version);
+        if (again._tag === "Some") return running(again.value);
         const now = yield* Clock.currentTimeMillis;
         const last = yield* Ref.get(lastStartAt);
         if (last !== null && now - last < START_COOLDOWN_MS) return unreachable;
@@ -299,9 +311,35 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
           Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 20 }),
           Effect.option,
         );
-        return started._tag === "Some" ? running(started.value.version) : unreachable;
+        return started._tag === "Some" ? running(started.value) : unreachable;
       }),
     );
+  });
+
+  const publicStatus = (current: MemoryStatus): MemoryStatus =>
+    current.state === "running" ? { state: current.state, version: current.version } : current;
+  const status = Effect.map(availability, publicStatus);
+  const readPage = Effect.fn("Engram.readPage")(function* (cursor?: string) {
+    const params = new URLSearchParams({
+      all_projects: "true",
+      limit: String(OVERVIEW_OBSERVATION_LIMIT),
+    });
+    if (cursor !== undefined) params.set("cursor", cursor);
+    else
+      params.set(
+        "activity_since",
+        DateTime.formatIsoDateUtc(
+          DateTime.subtract(yield* DateTime.now, { days: MEMORY_ACTIVITY_DAYS - 1 }),
+        ),
+      );
+    const page = yield* get(`/observations/page?${params}`, EngramPage);
+    if (
+      page.observations.length > OVERVIEW_OBSERVATION_LIMIT ||
+      (page.next_cursor && (page.next_cursor === cursor || page.observations.length === 0))
+    ) {
+      return yield* fail("Engram returned an invalid observation page.");
+    }
+    return page;
   });
 
   const relations = Effect.gen(function* () {
@@ -318,7 +356,7 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
 
   // Engram lists memories newest first and cannot filter by date, so when the overview's newest
   // do not reach back over the whole window, larger pages are read until one does.
-  const countActivity = Effect.fn("Engram.countActivity")(function* (
+  const countLegacyActivity = Effect.fn("Engram.countActivity")(function* (
     newest: ReadonlyArray<typeof EngramSave.Type>,
   ) {
     const firstDay = DateTime.formatIsoDateUtc(
@@ -346,7 +384,7 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
   });
 
   const overview = Effect.gen(function* () {
-    const current = yield* status;
+    const current = yield* availability;
     if (current.state !== "running") {
       return {
         status: current,
@@ -358,20 +396,27 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
         sessions: [],
       } satisfies MemoryOverview;
     }
-    const [projects, observations, edges, sessions] = yield* Effect.all(
+    const [projects, page, edges, sessions] = yield* Effect.all(
       [
         get("/projects", EngramProjects),
-        // One more than the overview keeps, to tell whether there were more.
-        get(
-          `/observations?all_projects=true&sort=created_at:desc&limit=${OVERVIEW_OBSERVATION_LIMIT + 1}`,
-          Schema.Array(EngramObservation),
-        ),
+        // Original Engram has no cursor. Ask for one extra row to detect truncation.
+        current.observationPages
+          ? readPage()
+          : get(
+              `/observations?all_projects=true&sort=created_at:desc&limit=${OVERVIEW_OBSERVATION_LIMIT + 1}`,
+              Schema.Array(EngramObservation),
+            ).pipe(
+              Effect.map((observations) => ({ observations, next_cursor: null, activity: null })),
+            ),
         relations,
         get(`/sessions/recent?all_projects=true&limit=${RECENT_SESSIONS}`, EngramSessions),
       ],
       { concurrency: "unbounded" },
     );
-    const activity = yield* countActivity(observations);
+    const { observations, next_cursor: nextCursor } = page;
+    const activity = current.observationPages
+      ? (page.activity ?? [])
+      : yield* countLegacyActivity(observations);
     // Agents save a session's summary as a memory of its own; Engram's session rows carry none.
     const summaries = new Map<string, EngramObservation>();
     for (const observation of observations) {
@@ -380,14 +425,16 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
       }
     }
     return {
-      status: current,
+      status: publicStatus(current),
       projects: projects.projects.map((project) => ({
         name: project.name,
         observationCount: project.observation_count,
         sessionCount: project.session_count,
       })),
       observations: observations.slice(0, OVERVIEW_OBSERVATION_LIMIT).map(toObservation),
-      observationsTruncated: observations.length > OVERVIEW_OBSERVATION_LIMIT,
+      observationsTruncated:
+        Boolean(nextCursor) || observations.length > OVERVIEW_OBSERVATION_LIMIT,
+      ...(nextCursor ? { nextCursor } : {}),
       activity,
       relations: edges.map((relation) => ({
         syncId: relation.sync_id,
@@ -435,6 +482,13 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
   return Engram.of({
     status,
     overview,
+    page: Effect.fn("Engram.page")(function* (cursor) {
+      const page = yield* readPage(cursor);
+      return {
+        observations: page.observations.map(toObservation),
+        nextCursor: page.next_cursor ?? null,
+      };
+    }),
     search: Effect.fn("Engram.search")(function* ({ query: text, project, type }) {
       yield* requireRunning;
       if (text.trim().length === 0) return { results: [] };

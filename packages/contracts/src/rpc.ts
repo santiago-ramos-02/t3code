@@ -122,6 +122,8 @@ import {
   MemoryObsidianExportInput,
   MemoryObsidianExportResult,
   MemoryOverview,
+  MemoryObservationPage,
+  MemoryPageInput,
   MemorySearchInput,
   MemorySearchResult,
 } from "./memory.ts";
@@ -657,6 +659,7 @@ export const WS_METHODS = {
   boatPair: "boat.pair",
   boatMachineAction: "boat.machineAction",
   memoryOverview: "memory.overview",
+  memoryPage: "memory.page",
   memorySearch: "memory.search",
   memoryObservation: "memory.observation",
   memoryHealth: "memory.health",
@@ -1088,6 +1091,12 @@ const MemoryRpcError = Schema.Union([MemoryError, EnvironmentAuthorizationError]
 const WsMemoryOverviewRpc = Rpc.make(WS_METHODS.memoryOverview, {
   payload: Schema.Struct({}),
   success: MemoryOverview,
+  error: MemoryRpcError,
+});
+
+const WsMemoryPageRpc = Rpc.make(WS_METHODS.memoryPage, {
+  payload: MemoryPageInput,
+  success: MemoryObservationPage,
   error: MemoryRpcError,
 });
 
@@ -3274,6 +3283,7 @@ export const ForkWsRpcGroup = RpcGroup.make(
   WsCliProxyActionRpc,
   WsCliProxyManagementRpc,
   WsMemoryOverviewRpc,
+  WsMemoryPageRpc,
   WsMemorySearchRpc,
   WsMemoryObservationRpc,
   WsMemoryHealthRpc,

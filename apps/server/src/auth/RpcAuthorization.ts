@@ -116,6 +116,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.boatPair]: AuthOrchestrationOperateScope,
   [WS_METHODS.boatMachineAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.memoryOverview]: AuthOrchestrationReadScope,
+  [WS_METHODS.memoryPage]: AuthOrchestrationReadScope,
   [WS_METHODS.memorySearch]: AuthOrchestrationReadScope,
   [WS_METHODS.memoryObservation]: AuthOrchestrationReadScope,
   [WS_METHODS.memoryHealth]: AuthOrchestrationReadScope,

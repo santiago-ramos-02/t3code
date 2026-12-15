@@ -58,7 +58,8 @@ const httpClient = (fake: FakeEngram) =>
         );
       // A server that is not running answers nothing the service accepts.
       if (!fake.running) return respond(503, { error: "unavailable" });
-      if (url.pathname === "/health") return respond(200, { service: "engram", version: "3.0.0" });
+      if (url.pathname === "/health")
+        return respond(200, fake.routes["/health"] ?? { service: "engram", version: "3.0.0" });
       const route = fake.routes[url.pathname];
       return route === undefined ? respond(404, { error: "not found" }) : respond(200, route);
     }),
@@ -208,6 +209,51 @@ it.layer(NodeServices.layer)("Engram", (it) => {
     }),
   );
 
+  it.effect("only follows cursors on a server advertising observation pages", () =>
+    Effect.gen(function* () {
+      const server = fake({
+        "/health": { service: "engram", version: "dev", capabilities: { observation_pages: true } },
+        "/projects": { projects: [] },
+        "/sessions/recent": [],
+        "/conflicts": { total: 0, relations: [] },
+        "/observations/page": {
+          observations: [observation(2)],
+          next_cursor: "older/2",
+          activity: [{ day: "1970-01-01", project: "t3code", count: 2 }],
+        },
+      });
+      yield* withEngram(server, (engram) =>
+        Effect.gen(function* () {
+          const overview = yield* engram.overview;
+          expect(overview.observationsTruncated).toBe(true);
+          expect(overview.nextCursor).toBe("older/2");
+          expect(overview.activity[0]?.count).toBe(2);
+          expect(server.requests.filter((r) => r.url.startsWith("/observations"))).toEqual([
+            {
+              method: "GET",
+              url: "/observations/page?all_projects=true&limit=2000&activity_since=1969-12-03",
+            },
+          ]);
+          server.routes["/observations/page"] = { observations: [observation(1)] };
+          const older = yield* engram.page("older/2");
+          expect(server.requests.at(-1)?.url).toBe(
+            "/observations/page?all_projects=true&limit=2000&cursor=older%2F2",
+          );
+          expect(older.nextCursor).toBeNull();
+          expect(older.observations[0]?.id).toBe(1);
+          expect(older.observations[0]).not.toHaveProperty("content");
+          server.routes["/observations/page"] = {
+            observations: [observation(1)],
+            next_cursor: "older/2",
+          };
+          expect((yield* Effect.flip(engram.page("older/2"))).detail).toContain(
+            "invalid observation page",
+          );
+        }),
+      );
+    }),
+  );
+
   it.effect("says when there are more memories than the overview carries", () =>
     Effect.gen(function* () {
       const many = Array.from({ length: OVERVIEW_OBSERVATION_LIMIT + 1 }, (_, index) =>
@@ -224,6 +270,7 @@ it.layer(NodeServices.layer)("Engram", (it) => {
       );
       expect(overview.observations).toHaveLength(OVERVIEW_OBSERVATION_LIMIT);
       expect(overview.observationsTruncated).toBe(true);
+      expect(overview.nextCursor).toBeUndefined();
     }),
   );
 

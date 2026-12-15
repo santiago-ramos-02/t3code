@@ -59,6 +59,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.boatPair]: "boat",
   [WS_METHODS.boatMachineAction]: "boat",
   [WS_METHODS.memoryOverview]: "memory",
+  [WS_METHODS.memoryPage]: "memory",
   [WS_METHODS.memorySearch]: "memory",
   [WS_METHODS.memoryObservation]: "memory",
   [WS_METHODS.memoryHealth]: "memory",
