@@ -401,6 +401,9 @@ jobs:
   release:
     name: Publish personal nightly release
     needs: [sync, prepare, build_desktop]
+    # Hosted macOS runners often go unassigned; Windows and Linux still publish and the
+    # macOS files carry over from the last release (the publish step checks the rest).
+    if: ${{ !cancelled() && needs.sync.result == 'success' && needs.prepare.result == 'success' && needs.build_desktop.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -426,6 +429,38 @@ jobs:
           name: personal-wsl-runtime-x64
           path: release-assets
 
+      # Both arches share one updater manifest, so macOS ships whole or carries over whole.
+      # Installed Macs then find the previous build in this release instead of no manifest.
+      - name: Carry over macOS build when this run has none
+        id: mac
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ -f release-assets/nightly-mac.yml && -f release-assets/nightly-mac-x64.yml ]]; then
+            exit 0
+          fi
+          rm -f release-assets/nightly-mac*.yml release-assets/*.dmg release-assets/*.dmg.blockmap \
+            release-assets/*.zip release-assets/*.zip.blockmap
+          carried_from=""
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName --jq '.[].tagName'); do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+              | grep -qx nightly-mac.yml; then
+              carried_from="$tag"
+              break
+            fi
+          done
+          if [[ -z "$carried_from" ]]; then
+            echo "This run has no macOS build and no recent release has one to carry over." >&2
+            exit 1
+          fi
+          gh release download "$carried_from" --repo "$GITHUB_REPOSITORY" --dir release-assets \
+            --pattern nightly-mac.yml --pattern '*.dmg' --pattern '*.dmg.blockmap' \
+            --pattern '*.zip' --pattern '*.zip.blockmap'
+          echo "::warning::macOS builds did not finish; carrying over macOS files from $carried_from."
+          echo "carried_from=$carried_from" >> "$GITHUB_OUTPUT"
+
       - name: Merge macOS updater manifests
         shell: bash
         run: |
@@ -450,6 +485,7 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           UPSTREAM_SHA: ${{ needs.sync.outputs.upstream_sha }}
+          MAC_CARRIED_FROM: ${{ steps.mac.outputs.carried_from }}
         run: |
           set -euo pipefail
           for manifest in nightly.yml nightly-linux.yml nightly-mac.yml; do
@@ -483,6 +519,11 @@ jobs:
 
           Fork commit: ${BUILD_SHA}
           Upstream main: ${UPSTREAM_SHA}"
+          if [[ -n "$MAC_CARRIED_FROM" ]]; then
+            notes+="
+
+          macOS builds could not run; the macOS files are carried over from ${MAC_CARRIED_FROM}."
+          fi
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${assets[@]}" \
