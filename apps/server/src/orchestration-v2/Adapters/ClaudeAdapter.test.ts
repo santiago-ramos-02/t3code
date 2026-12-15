@@ -1173,7 +1173,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
                 Effect.ensuring(Effect.sync(() => log.push("exit"))),
               ),
             update: () => Effect.die("unused"),
-            updateIfIdle: () => Effect.die("unused"),
+            updateIfIdle: () => Effect.succeedNone,
             setInstallationResolver: () => Effect.void,
           }),
           query: {
@@ -4390,6 +4390,36 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
       assert.deepEqual(toolOutputImages(items.at(-1)?.output), [
         { mimeType: "image/png", data: "iVBORw0KGgo=" },
       ]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #56543 Claude's PowerShell tool is a shell command like Bash
+  it.effect.each(["Bash", "PowerShell"])("records a Claude %s call as a command", (toolName) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("List this folder");
+      const id = `${toolName}-call`;
+      yield* h.claude.emitAndWait(
+        F.assistantToolUse({ id, name: toolName, input: { command: "Get-ChildItem" } }),
+      );
+      yield* h.claude.emitAndWait(
+        F.toolResult(
+          { toolUseId: id, content: "README.md" },
+          { toolUseResult: { stdout: "README.md", stderr: "", interrupted: false } },
+        ),
+      );
+      yield* h.finishTurn("Listed");
+
+      const item = h.harness
+        .eventsOf("turn_item.updated")
+        .map((e) => e.turnItem)
+        .findLast((i) => i.nativeItemRef?.nativeId === id);
+      assert.deepInclude(item, {
+        type: "command_execution",
+        status: "completed",
+        input: "Get-ChildItem",
+        output: "README.md",
+      });
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
