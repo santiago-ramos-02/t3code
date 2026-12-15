@@ -16,7 +16,7 @@ import type * as Scope from "effect/Scope";
 
 import {
   ProviderAdapterOpenSessionError,
-  type ProviderAdapterV2OpenSessionInput,
+  type ProviderAdapterOpenSessionInput,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import { hostUserHome } from "../hostUserHome.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -38,7 +38,7 @@ import {
  * opens; threads with Gentle AI off get a launch without gentle-ai's footprint.
  */
 export type PrepareProviderSession<Runtime> = (
-  input: ProviderAdapterV2OpenSessionInput,
+  input: ProviderAdapterOpenSessionInput,
   runtime: Runtime,
 ) => Effect.Effect<Runtime, ProviderAdapterOpenSessionError, Scope.Scope>;
 
@@ -51,7 +51,7 @@ const gentleOffServices = Effect.gen(function* () {
   const footprints = yield* gentleAiFootprintLookup;
   const provide = <A, E>(
     driver: ProviderDriverKind,
-    input: ProviderAdapterV2OpenSessionInput,
+    input: ProviderAdapterOpenSessionInput,
     effect: Effect.Effect<
       A,
       E,

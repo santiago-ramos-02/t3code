@@ -61,7 +61,7 @@ const harness = Effect.fnUntraced(function* (request: string) {
   yield* TestClock.setTime(NOW);
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const now = yield* DateTime.now;
-  const events: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+  const events: Array<ProviderAdapter.ProviderAdapterEvent> = [];
   const appThread = {
     createdBy: "user",
     creationSource: "web",

@@ -18,7 +18,7 @@ import * as Queue from "effect/Queue";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-import { makeTurnInput } from "./AcpAdapterV2.testkit.ts";
+import { makeTurnInput } from "./AcpAdapter.testkit.ts";
 import {
   GENTLE_REVIEWER_ACTIVITY_ENV,
   makeGentleReviewerReporter,
@@ -29,7 +29,7 @@ import {
 const driver = ProviderDriverKind.make("claudeAgent");
 const instanceId = ProviderInstanceId.make("claude");
 const threadId = ThreadId.make("thread:gentle-reviewers");
-const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
   runtimeMode: "full-access",
   interactionMode: "default",
   cwd: "/workspace",
@@ -69,7 +69,7 @@ const line = (event: Record<string, unknown>) => JSON.stringify(event);
 const makeHarness = (options: { readonly withTurn: boolean }) =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
-    const events: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+    const events: Array<ProviderAdapter.ProviderAdapterEvent> = [];
     const turn = makeTurn(now);
     const reporter = makeGentleReviewerReporter({
       driver,
@@ -81,10 +81,10 @@ const makeHarness = (options: { readonly withTurn: boolean }) =>
     return { events, turn, reporter };
   });
 
-const subagents = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+const subagents = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) =>
   events.flatMap((event) => (event.type === "subagent.updated" ? [event.subagent] : []));
 
-const messages = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+const messages = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) =>
   events.flatMap((event) => (event.type === "message.updated" ? [event.message] : []));
 
 const services = Layer.mergeAll(IdAllocator.layer, NodeServices.layer).pipe(
@@ -180,7 +180,7 @@ describe("makeGentleReviewerReporter", () => {
 });
 
 describe("gentleReviewers", () => {
-  const openInput = (gentleAi: boolean): ProviderAdapter.ProviderAdapterV2OpenSessionInput => ({
+  const openInput = (gentleAi: boolean): ProviderAdapter.ProviderAdapterOpenSessionInput => ({
     threadId,
     providerSessionId: ProviderSessionId.make("provider-session:gentle-reviewers"),
     modelSelection: {
@@ -208,7 +208,7 @@ describe("gentleReviewers", () => {
   it.live("turns lines gentle-ai appends to the file into subagents", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const emitted = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      const emitted = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
       const turn = makeTurn(yield* DateTime.now);
       const gentleReviewers = yield* makeGentleReviewers;
       const environment = yield* gentleReviewers(openInput(true), {

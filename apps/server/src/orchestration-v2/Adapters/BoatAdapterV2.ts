@@ -233,7 +233,7 @@ export const makeBoatAdapterV2 = (input: {
   const driver = BOAT_DRIVER;
   const unsupported = (what: string) => `${what} is not available for Boat machine threads.`;
 
-  return ProviderAdapter.ProviderAdapterV2.of({
+  return ProviderAdapter.ProviderAdapter.of({
     instanceId,
     driver,
     getCapabilities: Effect.fn("BoatAdapterV2.getCapabilities")(function () {
@@ -244,8 +244,8 @@ export const makeBoatAdapterV2 = (input: {
     }),
     openSession: Effect.fn("BoatAdapterV2.openSession")(function* (session) {
       const scope = yield* Effect.scope;
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
-      const emit = (event: ProviderAdapter.ProviderAdapterV2Event) =>
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
+      const emit = (event: ProviderAdapter.ProviderAdapterEvent) =>
         Queue.offer(events, event).pipe(Effect.asVoid);
       const openedAt = yield* DateTime.now;
 
@@ -260,7 +260,7 @@ export const makeBoatAdapterV2 = (input: {
 
       /** Everything one turn needs, ready before it runs so an interrupt can reach it. */
       const prepareTurn = (
-        turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+        turn: ProviderAdapter.ProviderAdapterTurnInput,
         target: NonNullable<ReturnType<typeof boatTargetOf>>,
         machineThreadId: ThreadId,
       ) => {
@@ -667,7 +667,7 @@ export const makeBoatAdapterV2 = (input: {
               cause: unsupported("Forking"),
             }),
           ),
-      } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } satisfies ProviderAdapter.ProviderAdapterSessionRuntime;
     }),
   });
 };

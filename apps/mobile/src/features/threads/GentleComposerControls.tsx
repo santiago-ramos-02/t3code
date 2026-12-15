@@ -19,11 +19,10 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useEffect, useMemo, useState } from "react";
-import { msg, useGT } from "gt-react-native";
+import { getMessages, msg, useGT } from "gt-react-native";
 import { Alert, View } from "react-native";
 
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
-import { m } from "../../i18n/messages";
 import { Menu } from "../../components/ui/Menu";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
@@ -119,7 +118,7 @@ export function GentleComposerControls(props: {
     void readGentle({
       environmentId: props.environmentId,
       input: { instanceId: currentModelSelection.instanceId, cwd: props.projectCwd },
-    }).then((result) => {
+    }).then(async (result) => {
       if (!current) return;
       if (result._tag === "Success") {
         setGentleLoaded({ key: gentleKey, value: result.value });
@@ -130,7 +129,9 @@ export function GentleComposerControls(props: {
         setGentleError({
           key: gentleKey,
           message:
-            failure instanceof Error ? failure.message : m(msg("Could not read Gentle AI status.")),
+            failure instanceof Error
+              ? failure.message
+              : (await getMessages())(msg("Could not read Gentle AI status.")),
         });
       }
     });

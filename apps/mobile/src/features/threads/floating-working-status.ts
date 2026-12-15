@@ -1,7 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import type { BoatSleep } from "../boat/boat-draft";
 
@@ -50,7 +50,7 @@ export function connectionRetryLabel(
     readonly connectionState: EnvironmentConnectionPhase;
     readonly connectionAwaitingApproval?: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.connectionState === "reconnecting" && input.connectionAwaitingApproval) {
     return resolve(msg("Awaiting device approval"));
@@ -72,7 +72,7 @@ export function connectionFloatingStatus(
     /** Set while the thread's Boat machine is stopped; it reads as asleep, not disconnected. */
     readonly boatSleep?: BoatSleep | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): FloatingWorkingStatus | null {
   const environmentLabel = input.environmentLabel ?? resolve(msg("Environment"));
   const unavailable = (label: string): FloatingWorkingStatus => ({

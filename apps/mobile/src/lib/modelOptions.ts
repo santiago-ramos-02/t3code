@@ -3,8 +3,7 @@ import {
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, type M, mSource } from "gt-react-native";
 
 import type {
   ModelCapabilities,
@@ -24,7 +23,7 @@ import { resolveProviderForCwd } from "@t3tools/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
-function disallowedProviderText(organization: string | undefined, label: string): string {
+function disallowedProviderText(m: M, organization: string | undefined, label: string): string {
   return organization === undefined
     ? m(msg`Your organization policy does not allow the ${{ label }} provider.`)
     : m(msg`${{ organization }}'s policy does not allow the ${{ label }} provider.`);
@@ -166,7 +165,9 @@ export function serverConfigForCwd<C extends T3ServerConfig | null | undefined>(
   }
   let resolved = byCwd.get(cwd);
   if (!resolved) {
-    const providers = config.providers.map((provider) => resolveProviderForCwd(provider, cwd, m));
+    const providers = config.providers.map((provider) =>
+      resolveProviderForCwd(provider, cwd, mSource),
+    );
     resolved = providers.every((provider, index) => provider === config.providers[index])
       ? config
       : { ...config, providers };
@@ -220,6 +221,7 @@ export function describeUnavailableModelSelection(
   config: T3ServerConfig | null | undefined,
   selection: ModelSelection,
   projectId: ProjectId | null,
+  m: M = mSource,
 ): { readonly title: string; readonly detail: string } {
   const provider = config?.providers.find(
     (candidate) => candidate.instanceId === selection.instanceId,
@@ -236,7 +238,7 @@ export function describeUnavailableModelSelection(
     return {
       title: m(msg("Provider not allowed")),
       detail: m(
-        msg`${{ message: disallowedProviderText(config?.managedPolicy?.organization, label) }} Choose another model.`,
+        msg`${{ message: disallowedProviderText(m, config?.managedPolicy?.organization, label) }} Choose another model.`,
       ),
     };
   }

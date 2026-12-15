@@ -5,9 +5,9 @@ import type {
   ProviderThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { formatContextWindowTokens } from "./contextWindow";
 
 export type PromptCacheTurn = Pick<
@@ -249,7 +249,7 @@ export function promptCacheNextMessage(
   state: PromptCacheState,
   contextTokens: number | null,
   locale?: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const tokens = contextTokens === null ? null : formatContextWindowTokens(contextTokens, locale);
   switch (state.kind) {
@@ -285,7 +285,7 @@ export function promptCacheNextMessage(
 }
 
 /** Why the last turn rebuilt the cache, shown under its token split. */
-export function promptCacheMissReason(miss: PromptCacheMiss, resolve: MessageResolver = m) {
+export function promptCacheMissReason(miss: PromptCacheMiss, resolve: MessageResolver = mSource) {
   switch (miss.kind) {
     case "expired":
       return resolve(

@@ -59,7 +59,7 @@ const RUNTIME_POLICY = {
   runtimeMode: "full-access",
   interactionMode: "default",
   cwd: "/host/worktree",
-} satisfies ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+} satisfies ProviderAdapter.ProviderAdapterRuntimePolicy;
 
 type Call =
   | { readonly kind: "ensureProject"; readonly input: unknown }
@@ -165,9 +165,9 @@ const open = (machine: Machine) =>
       options: {
         readonly text?: string;
         readonly providerThread?: OrchestrationV2ProviderThread;
-        readonly attachments?: ProviderAdapter.ProviderAdapterV2TurnMessage["attachments"];
+        readonly attachments?: ProviderAdapter.ProviderAdapterTurnMessage["attachments"];
       } = {},
-    ): ProviderAdapter.ProviderAdapterV2TurnInput => {
+    ): ProviderAdapter.ProviderAdapterTurnInput => {
       const runId = derive.run({ threadId: HOST_THREAD_ID, ordinal });
       const attemptId = derive.runAttempt({ runId, attemptOrdinal: 1 });
       return {
@@ -196,10 +196,7 @@ const open = (machine: Machine) =>
   });
 
 const untilTerminal = (
-  events: Stream.Stream<
-    ProviderAdapter.ProviderAdapterV2Event,
-    ProviderAdapter.ProviderAdapterV2Error
-  >,
+  events: Stream.Stream<ProviderAdapter.ProviderAdapterEvent, ProviderAdapter.ProviderAdapterError>,
 ) =>
   events.pipe(
     Stream.takeUntil((event) => event.type === "turn.terminal"),
@@ -207,12 +204,12 @@ const untilTerminal = (
     Effect.map((collected) => [...collected]),
   );
 
-const ofType = <Type extends ProviderAdapter.ProviderAdapterV2Event["type"]>(
-  events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>,
+const ofType = <Type extends ProviderAdapter.ProviderAdapterEvent["type"]>(
+  events: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
   type: Type,
 ) =>
   events.filter(
-    (event): event is Extract<ProviderAdapter.ProviderAdapterV2Event, { type: Type }> =>
+    (event): event is Extract<ProviderAdapter.ProviderAdapterEvent, { type: Type }> =>
       event.type === type,
   );
 

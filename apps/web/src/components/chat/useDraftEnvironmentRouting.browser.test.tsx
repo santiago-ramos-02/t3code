@@ -20,7 +20,9 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ThreadId,
 } from "@t3tools/contracts";
+import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -46,6 +48,7 @@ const resources = vi.hoisted(() => ({
   boatHost: null as EnvironmentId | null,
   boatStatus: null as BoatStatus | null,
   startBoat: vi.fn<() => Promise<{ environmentId: EnvironmentId; projectId: ProjectId } | null>>(),
+  links: new Map<EnvironmentId, ReadonlyMap<EnvironmentId, string>>(),
 }));
 vi.mock("../../hooks/useBoat", () => ({
   useBoat: () => ({ hostEnvironmentId: resources.boatHost, status: resources.boatStatus }),
@@ -55,6 +58,12 @@ vi.mock("../../lib/boatDraftStart", () => ({
   startBoatDraft: resources.startBoat,
   clearBoatDraftStart: () => {},
   markBoatDraftSending: () => {},
+}));
+// The machines each environment links to, as the composer's send guard reads them.
+vi.mock(import("../../state/peerLinks"), async (original) => ({
+  ...(await original()),
+  useLinkedEnvironments: (environmentId: EnvironmentId | null) =>
+    (environmentId && resources.links.get(environmentId)) || new Map(),
 }));
 vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
   useLoadBalancedEnvironment: (
@@ -179,6 +188,7 @@ function setup() {
   resources.beforeRefs.mockReset().mockResolvedValue(undefined);
   resources.projects = [];
   resources.projectListeners.clear();
+  resources.links.clear();
   const a = EnvironmentId.make("machine-a");
   const b = EnvironmentId.make("machine-b");
   const draftId = DraftId.make("fresh-routing-draft");
@@ -390,6 +400,26 @@ it.each(["manual", "attachments", "promoted"] as const)(
     expect(store.getDraftSession(draftId)?.environmentId).toBe(a);
   },
 );
+
+it("routes to a machine that reads the other attached threads through a link", async () => {
+  const { a, b, draftId, input, store } = setup();
+  resources.links.set(a, new Map([[b, "machine-b"]]));
+  resources.refreshSelection.mockImplementation(async (ids) => ids[0] ?? null);
+  const onPrepared = vi.fn<(ready: boolean | null) => void>();
+  const attached = {
+    ...input,
+    referencedThreadContexts: [
+      threadContextRecord(scopeThreadRef(a, ThreadId.make("thread-on-a")), "On A"),
+      threadContextRecord(scopeThreadRef(b, ThreadId.make("thread-on-b")), "On B"),
+    ],
+  };
+  await using screen = await render(<Harness input={attached} onPrepared={onPrepared} />);
+  await screen.getByRole("button", { name: "Send" }).click();
+  await vi.waitFor(() => expect(onPrepared).toHaveBeenCalled());
+  expect(resources.refreshSelection).toHaveBeenCalledWith([a]);
+  expect(onPrepared).toHaveBeenCalledWith(true);
+  expect(store.getDraftSession(draftId)?.environmentId).toBe(a);
+});
 
 function fanoutSetup() {
   const routing = setup();

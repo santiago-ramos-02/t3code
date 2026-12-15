@@ -9,7 +9,7 @@ import {
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { deadlineStore } from "./clock.ts";
@@ -220,7 +220,7 @@ function withProjectModels(
 export function resolveProviderForCwd(
   provider: ServerProvider,
   cwd: string | null | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ServerProvider {
   const models = resolveProviderModelsForCwd(provider, cwd);
   const scoped =

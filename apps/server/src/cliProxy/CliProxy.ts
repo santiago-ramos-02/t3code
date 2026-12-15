@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- CLIProxyAPI runs as a detached program that outlives the server, which Effect's scoped ChildProcess cannot start, and its files live outside any project.
+// oxlint-disable effecttsgo/node-builtin-import -- CLIProxyAPI runs as a detached program that outlives the server, which Effect's scoped ChildProcess cannot start, and its files live outside any project.
 /**
  * CLIProxyAPI on this environment: installing, updating, running, and logging in to it, routing
  * Claude Code through it, and passing management calls to it. `management-key.secret` holds the

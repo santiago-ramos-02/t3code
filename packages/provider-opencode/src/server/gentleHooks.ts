@@ -21,7 +21,7 @@ export interface OpenCodeServerLaunch {
 export interface OpenCodeGentleHooksShape {
   /** Adjusts the server launch for one session. */
   readonly prepareSession?: (
-    input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+    input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     launch: OpenCodeServerLaunch,
   ) => Effect.Effect<
     OpenCodeServerLaunch,
@@ -30,8 +30,8 @@ export interface OpenCodeGentleHooksShape {
   >;
   /** Wraps the OpenCode 2 adapter, which serves every thread from one server. */
   readonly wrapSharedServerAdapter?: (
-    adapter: ProviderAdapter.ProviderAdapterV2["Service"],
-  ) => ProviderAdapter.ProviderAdapterV2["Service"];
+    adapter: ProviderAdapter.ProviderAdapter["Service"],
+  ) => ProviderAdapter.ProviderAdapter["Service"];
 }
 
 export class OpenCodeGentleHooks extends Context.Reference<OpenCodeGentleHooksShape>(

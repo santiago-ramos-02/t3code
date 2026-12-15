@@ -29,7 +29,7 @@ export interface PiSessionLaunch {
 
 /** The parts of the Pi adapter's turn that gentle-pi activity is attributed to. */
 export interface PiGentleTurn {
-  readonly turnInput: ProviderAdapter.ProviderAdapterV2TurnInput;
+  readonly turnInput: ProviderAdapter.ProviderAdapterTurnInput;
   readonly providerTurn: OrchestrationV2ProviderTurn;
 }
 
@@ -45,7 +45,7 @@ export interface PiGentleDeps<
   readonly driver: ProviderDriverKind;
   readonly instanceId: ProviderInstanceId;
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
-  readonly emit: (event: ProviderAdapter.ProviderAdapterV2Event) => Effect.Effect<void>;
+  readonly emit: (event: ProviderAdapter.ProviderAdapterEvent) => Effect.Effect<void>;
   readonly threadState: () => State | null;
   readonly updateProviderThread: (
     state: State,
@@ -86,7 +86,7 @@ export interface PiGentle<Turn extends PiGentleTurn> {
 export interface PiGentleHooksShape {
   /** Adjusts the process launch for one session. */
   readonly prepareSession?: (
-    input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+    input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     launch: PiSessionLaunch,
   ) => Effect.Effect<PiSessionLaunch, ProviderAdapter.ProviderAdapterOpenSessionError, Scope.Scope>;
   /** How long the cache one model call wrote lives, when its usage says. */

@@ -3,9 +3,9 @@ import type {
   ServerProviderVersionAdvisory,
   ServerProviderCompatibilityAdvisory,
 } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, part, plural } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const PROVIDER_STATUS_STYLES = {
   disabled: {
@@ -48,7 +48,10 @@ export function truncateProviderDetail(detail: string | null | undefined): strin
 }
 
 /** Label a discovered model count the way the settings UI phrases counts. */
-export function formatProviderModelCount(modelCount: number, resolve: MessageResolver = m): string {
+export function formatProviderModelCount(
+  modelCount: number,
+  resolve: MessageResolver = mSource,
+): string {
   return resolve(
     msg`${plural(
       { count: modelCount },
@@ -67,7 +70,7 @@ export function formatProviderModelCount(modelCount: number, resolve: MessageRes
  */
 export function getProviderReadyMeta(
   provider: ServerProvider | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!provider || provider.status !== "ready") return null;
   const parts: string[] = [];
@@ -92,7 +95,7 @@ export function resolveProviderCardDisplay(
     readonly isChecking: boolean;
     readonly driver?: string | undefined;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly statusKey: ProviderStatusKey;
   readonly headline: string;
@@ -163,7 +166,7 @@ export function resolveProviderCardDisplay(
 /** The server names a custom endpoint in English; other auth labels are product or plan names. */
 export function providerAuthLabel(
   auth: Pick<ServerProvider["auth"], "label" | "type">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   if (auth.type === "customEndpoint") return resolve(msg("Custom API endpoint"));
   return auth.label ?? auth.type;
@@ -191,7 +194,7 @@ function getProviderStatusKey(provider: ServerProvider | undefined): ProviderSta
 
 export function getProviderSummary(
   provider: ServerProvider | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (!provider) {
     return {
@@ -288,7 +291,7 @@ export function getProviderVersionAdvisoryPresentation(
   advisory: ServerProviderVersionAdvisory | undefined,
   compatibility?: ServerProviderCompatibilityAdvisory | undefined,
   showCompatibility = true,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly title: string;
   readonly detail: string;

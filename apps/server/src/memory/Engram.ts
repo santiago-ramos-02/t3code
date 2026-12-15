@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Engram's server is shared with the agents' own hooks, which start it too, so it runs detached and outlives the server; Effect's scoped ChildProcess cannot start that.
+// oxlint-disable effecttsgo/node-builtin-import -- Engram's server is shared with the agents' own hooks, which start it too, so it runs detached and outlives the server; Effect's scoped ChildProcess cannot start that.
 import * as NodeChildProcess from "node:child_process";
 
 import {

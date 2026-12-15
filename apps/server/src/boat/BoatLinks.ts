@@ -105,3 +105,13 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(BoatLinks, make);
+
+/** A server whose policy turns linked environments off: no machine links. */
+export const layerTest = Layer.succeed(
+  BoatLinks,
+  BoatLinks.of({
+    link: Effect.fn("BoatLinks.link")(function* () {
+      return yield* new BoatError({ detail: BOAT_LINKS_OFF });
+    }),
+  }),
+);

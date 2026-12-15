@@ -969,6 +969,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             selectThreadModel(
               { environmentId: props.environmentId, threadId: props.selectedThread.id },
               selection,
+              messages,
             )
           }
           shown={isExpanded && !voiceInput.isBusy}

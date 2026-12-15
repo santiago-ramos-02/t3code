@@ -621,6 +621,9 @@ export const make = Effect.gen(function* () {
     // Decoding checks gentle-ai's answer against the contract; the wire gets it re-encoded.
     return yield* spec.decodeResult(data).pipe(
       Effect.flatMap(spec.encodeResult),
+      Effect.tapError((cause) =>
+        Effect.logWarning("gentle-ai answer did not match the contract", { method, cause }),
+      ),
       Effect.mapError(
         () =>
           new GentleAiError({
@@ -804,3 +807,21 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(GentleAi, make);
+
+const unavailable = () =>
+  Effect.fail(new GentleAiError({ detail: "Gentle AI is not available here." }));
+
+/** A host without Gentle AI: it is not installed, and every action says so. */
+export const layerTest = Layer.succeed(
+  GentleAi,
+  GentleAi.of({
+    current: Effect.succeed(NOT_INSTALLED),
+    streamChanges: Stream.concat(Stream.make(NOT_INSTALLED), Stream.never),
+    refresh: Effect.void,
+    binary: Effect.succeed(null),
+    action: unavailable,
+    query: unavailable,
+    startJob: unavailable,
+    streamJob: Stream.concat(Stream.make(null), Stream.never),
+  }),
+);

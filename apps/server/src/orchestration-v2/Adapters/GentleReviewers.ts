@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - FileSystem.watch registers on a forked fiber, so a write made right after setup can be missed; the directory watch must be registered before its path is handed out.
+// oxlint-disable effecttsgo/node-builtin-import -- FileSystem.watch registers on a forked fiber, so a write made right after setup can be missed; the directory watch must be registered before its path is handed out.
 import * as NodeFS from "node:fs";
 
 import {
@@ -61,7 +61,7 @@ const decodeReviewerActivity = Schema.decodeUnknownOption(Schema.fromJsonString(
 const CHILD_PROMPT_ORDINAL = 100;
 const CHILD_RESULT_ORDINAL = 1_000_000;
 export interface GentleReviewerTurn {
-  readonly input: ProviderAdapter.ProviderAdapterV2TurnInput;
+  readonly input: ProviderAdapter.ProviderAdapterTurnInput;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
 }
 
@@ -69,7 +69,7 @@ export interface GentleReviewersDeps {
   readonly driver: ProviderDriverKind;
   readonly instanceId: ProviderInstanceId;
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
-  readonly emit: (event: ProviderAdapter.ProviderAdapterV2Event) => Effect.Effect<void>;
+  readonly emit: (event: ProviderAdapter.ProviderAdapterEvent) => Effect.Effect<void>;
   /** The turn whose shell command runs gentle-ai, if any. */
   readonly currentTurn: Effect.Effect<GentleReviewerTurn | null>;
 }
@@ -79,7 +79,7 @@ export interface GentleReviewersDeps {
  * session-scoped watcher. Off when the session runs without Gentle AI.
  */
 export type GentleReviewersHook = (
-  input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+  input: ProviderAdapter.ProviderAdapterOpenSessionInput,
   deps: GentleReviewersDeps,
 ) => Effect.Effect<Readonly<Record<string, string>>, never, Scope.Scope>;
 

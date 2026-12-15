@@ -4,9 +4,9 @@ import {
   type ProjectCloneSnapshot,
 } from "@t3tools/contracts";
 import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 /** The host reports the start steps; connecting is this client pairing with the new machine. */
 export type MachineStartStep = BoatStartStep | "connecting";
@@ -46,7 +46,7 @@ export function machineStartRows(
     readonly failed: boolean;
     readonly clone: ProjectCloneSnapshot | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<MachineStartRow> {
   const machineRows = input.steps.map((step, index): MachineStartRow => ({
     id: step,
