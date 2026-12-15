@@ -828,6 +828,8 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "boat-start":
     case "boat-action":
     case "theme-set":
+    case "widget-set":
+    case "widget-delete":
     case "mcp-server-update":
     case "mcp-server-remove":
     case "attachment-prepare":
