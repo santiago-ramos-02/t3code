@@ -2,7 +2,7 @@ import { EnvironmentId, type MemoryObservation, type MemoryOverview } from "@t3t
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { part, plural, T, useGT, Var } from "gt-react";
 import { NetworkIcon, SearchIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "../../env";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -70,6 +70,20 @@ export function MemoryPage() {
     void navigate({ search: (previous) => ({ ...previous, memory: id }), replace: true });
   const closeMemory = () =>
     void navigate({ search: ({ memory: _memory, ...previous }) => previous, replace: true });
+
+  const asideOpen = sideBySide && search.memory !== undefined;
+  const dismissAside = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat)
+      return;
+    event.preventDefault();
+    closeMemory();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- let popups handle Escape on document before the non-modal aside
+  useEffect(() => {
+    if (!asideOpen) return;
+    window.addEventListener("keydown", dismissAside);
+    return () => window.removeEventListener("keydown", dismissAside);
+  }, [asideOpen]);
 
   const { refresh } = overview;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- interval that re-reads Engram while the page is open and visible
@@ -244,6 +258,7 @@ export function MemoryPage() {
                   initialQuery={search.q ?? ""}
                   selectedMemoryId={search.memory ?? null}
                   onOpenMemory={openMemory}
+                  onCloseMemory={closeMemory}
                 />
               )}
               {running && environment ? (
@@ -270,7 +285,7 @@ export function MemoryPage() {
               ) : null}
             </WorkspacePageContainer>
           </ScrollArea>
-          {sideBySide && environmentId !== null && search.memory !== undefined ? (
+          {asideOpen && environmentId !== null ? (
             <MemoryDetailAside
               key={search.memory}
               environmentId={environmentId}
@@ -305,6 +320,7 @@ function MemoryContent(props: {
   readonly explore: boolean;
   readonly selectedMemoryId: number | null;
   readonly onOpenMemory: (id: number) => void;
+  readonly onCloseMemory: () => void;
 }) {
   const gt = useGT();
   const { overview, project } = props;
@@ -346,7 +362,10 @@ function MemoryContent(props: {
           relations={overview.relations}
           sessions={sessions}
           selectedMemoryId={props.selectedMemoryId}
-          onOpenMemory={props.onOpenMemory}
+          onSelectMemory={(id) => {
+            if (id !== null && id !== props.selectedMemoryId) props.onOpenMemory(id);
+            else if (props.selectedMemoryId !== null) props.onCloseMemory();
+          }}
         />
       </div>
     );

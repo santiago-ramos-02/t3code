@@ -26,7 +26,7 @@ interface MemoryBrainMapProps {
   readonly relations: readonly MemoryRelation[];
   readonly sessions: readonly MemorySession[];
   readonly selectedMemoryId: number | null;
-  readonly onOpenMemory: (id: number) => void;
+  readonly onSelectMemory: (id: number | null) => void;
 }
 
 export function MemoryBrainMap(props: MemoryBrainMapProps) {
@@ -36,7 +36,7 @@ export function MemoryBrainMap(props: MemoryBrainMapProps) {
       frame={memoryMapFrame(props, cursor)}
       environmentId={props.environmentId}
       sessions={props.sessions}
-      onOpenMemory={props.onOpenMemory}
+      onSelectMemory={props.onSelectMemory}
       onSeek={setCursor}
     />
   );
@@ -79,7 +79,7 @@ function memoryMapFrame(props: MemoryBrainMapProps, cursor: number | null) {
 }
 
 function MemoryMapView(
-  props: Pick<MemoryBrainMapProps, "environmentId" | "sessions" | "onOpenMemory"> & {
+  props: Pick<MemoryBrainMapProps, "environmentId" | "sessions" | "onSelectMemory"> & {
     readonly frame: ReturnType<typeof memoryMapFrame>;
     readonly onSeek: (time: number | null) => void;
   },
@@ -92,6 +92,15 @@ function MemoryMapView(
   const active = choice && groups.has(choice) ? choice : defaultKind;
   const members = active ? (groups.get(active) ?? []) : [];
   const focus = highlight && drawing.points.has(highlight) ? highlight : selected?.id;
+  const selectNode = (node: MemoryGraphNode | null) => {
+    setHighlight(null);
+    if (node) setChoice(node.group);
+    props.onSelectMemory(node?.observation.id ?? null);
+  };
+  const selectKind = (kind: string | null) => {
+    setChoice(kind);
+    selectNode(null);
+  };
   const examples = members.filter((node) => !node.superseded && !node.conflicted);
   const shown = new Map<string, MemoryGraphNode>();
   const first = event && examples.includes(event) ? event : examples[0];
@@ -210,7 +219,7 @@ function MemoryMapView(
   return (
     <section className="grid min-w-0 items-center gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(15rem,28%)] @5xl:grid-cols-[minmax(9rem,16%)_minmax(0,1fr)_minmax(16rem,27%)]">
       <div className="row-start-3 min-w-0 @3xl:hidden">
-        <Select value={active ?? null} onValueChange={setChoice}>
+        <Select value={active ?? null} onValueChange={selectKind}>
           <SelectTrigger aria-label={gt`Memory type`} className="w-full">
             <SelectValue>
               {active ? (
@@ -251,7 +260,7 @@ function MemoryMapView(
             key={kind}
             type="button"
             aria-pressed={active === kind}
-            onClick={() => setChoice(kind)}
+            onClick={() => selectKind(kind)}
             className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-1 py-1.5 text-start text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:font-semibold aria-pressed:text-foreground @5xl:text-sm"
           >
             <span
@@ -264,15 +273,13 @@ function MemoryMapView(
         ))}
       </div>
       <MemoryPlot
+        key={selected?.id}
         drawing={drawing}
         layout={layout}
         focus={focus}
         active={active}
-        onSelectKind={setChoice}
-        onOpenMemory={(node) => {
-          setChoice(node.group);
-          props.onOpenMemory(node.observation.id);
-        }}
+        onSelectKind={selectKind}
+        onSelectNode={selectNode}
       />
       {active ? (
         <div className="row-start-4 flex min-w-0 flex-col gap-3 @3xl:col-start-2 @3xl:row-start-1 @5xl:col-start-3">
@@ -302,7 +309,8 @@ function MemoryMapView(
                     onPointerLeave={() => setHighlight(null)}
                     onFocus={() => setHighlight(node.id)}
                     onBlur={() => setHighlight(null)}
-                    onClick={() => props.onOpenMemory(observation.id)}
+                    aria-pressed={selected?.id === node.id}
+                    onClick={() => selectNode(node)}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 font-medium wrap-anywhere underline-offset-3 group-hover:underline">
@@ -337,7 +345,7 @@ function MemoryMapView(
         <MemoryTimeline
           {...timeline}
           onChange={(time) => {
-            setChoice(null);
+            selectKind(null);
             props.onSeek(time);
           }}
         />
@@ -352,7 +360,7 @@ function MemoryPlot(props: {
   readonly focus: string | undefined;
   readonly active: string | undefined;
   readonly onSelectKind: (kind: string) => void;
-  readonly onOpenMemory: (node: MemoryGraphNode) => void;
+  readonly onSelectNode: (node: MemoryGraphNode | null) => void;
 }) {
   const gt = useGT();
   const [hover, setHover] = useState<string | null>(null);
@@ -387,11 +395,9 @@ function MemoryPlot(props: {
           const mouse =
             event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "mouse";
           const node = mouse && hovered ? hovered : nearest(event);
-          if (node) props.onOpenMemory(node);
-          else if (event.target instanceof SVGElement) {
-            const kind = event.target.dataset.kind;
-            if (kind) props.onSelectKind(kind);
-          }
+          const kind = event.target instanceof SVGElement ? event.target.dataset.kind : undefined;
+          if (!node && kind) props.onSelectKind(kind);
+          else props.onSelectNode(node ?? null);
         }}
       >
         <defs>
