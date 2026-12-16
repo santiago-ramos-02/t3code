@@ -8,7 +8,7 @@ import { useDebouncedValue } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { MemoryTimeline } from "./MemoryTimeline";
-import { brainDrawing, memoryColor, memoryRegions } from "./memoryClusters";
+import { brainDrawing, memoryColor } from "./memoryClusters";
 import { brainFolds, hemisphere, layoutMemoryGraph } from "./memoryLayout";
 import { memoryTypeLabel } from "./memoryParts";
 import { memoryHistory } from "./memoryHistory";
@@ -19,7 +19,7 @@ import {
   type MemoryGraphNode,
 } from "./memoryModel";
 
-export function MemoryBrainMap(props: {
+interface MemoryBrainMapProps {
   readonly graph: MemoryGraph;
   readonly windowSize: number | null;
   readonly environmentId: EnvironmentId;
@@ -27,10 +27,22 @@ export function MemoryBrainMap(props: {
   readonly sessions: readonly MemorySession[];
   readonly selectedMemoryId: number | null;
   readonly onOpenMemory: (id: number) => void;
-}) {
+}
+
+export function MemoryBrainMap(props: MemoryBrainMapProps) {
   const [cursor, setCursor] = useState<number | null>(null);
-  const [choice, setChoice] = useState<string | null>(null);
-  const [highlight, setHighlight] = useState<string | null>(null);
+  return (
+    <MemoryMapView
+      frame={memoryMapFrame(props, cursor)}
+      environmentId={props.environmentId}
+      sessions={props.sessions}
+      onOpenMemory={props.onOpenMemory}
+      onSeek={setCursor}
+    />
+  );
+}
+
+function memoryMapFrame(props: MemoryBrainMapProps, cursor: number | null) {
   const history = memoryHistory(props.graph, props.relations);
   const last = history.times.length - 1;
   const index =
@@ -45,19 +57,41 @@ export function MemoryBrainMap(props: {
   const changed = history.changedAt(time);
   const event = graph.nodes.find((node) => changed.has(node.id));
   const layout = layoutMemoryGraph(props.graph);
-  const groups = memoryRegions(graph.nodes);
-  const kinds = [...groups].toSorted(([a], [b]) => a.localeCompare(b));
+  const drawing = brainDrawing(graph, layout.positions, changed);
   const selected = graph.nodes.find((node) => node.observation.id === props.selectedMemoryId);
-  const active =
-    choice && groups.has(choice)
-      ? choice
-      : (event?.group ??
-        selected?.group ??
-        graph.nodes.find((node) => !node.conflicted && !node.superseded)?.group ??
-        graph.nodes[0]?.group);
+  return {
+    drawing,
+    layout,
+    event,
+    selected,
+    defaultKind:
+      event?.group ??
+      selected?.group ??
+      graph.nodes.find((node) => !node.conflicted && !node.superseded)?.group ??
+      graph.nodes[0]?.group,
+    timeline: {
+      times: history.times,
+      count: graph.nodes.length,
+      index,
+      windowSize: props.windowSize,
+    },
+  };
+}
+
+function MemoryMapView(
+  props: Pick<MemoryBrainMapProps, "environmentId" | "sessions" | "onOpenMemory"> & {
+    readonly frame: ReturnType<typeof memoryMapFrame>;
+    readonly onSeek: (time: number | null) => void;
+  },
+) {
+  const [choice, setChoice] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const { drawing, layout, selected, event, defaultKind, timeline } = props.frame;
+  const { groups } = drawing;
+  const kinds = [...groups].toSorted(([a], [b]) => a.localeCompare(b));
+  const active = choice && groups.has(choice) ? choice : defaultKind;
   const members = active ? (groups.get(active) ?? []) : [];
-  const focus =
-    highlight && graph.nodes.some((node) => node.id === highlight) ? highlight : selected?.id;
+  const focus = highlight && drawing.points.has(highlight) ? highlight : selected?.id;
   const examples = members.filter((node) => !node.superseded && !node.conflicted);
   const shown = new Map<string, MemoryGraphNode>();
   const first = event && examples.includes(event) ? event : examples[0];
@@ -230,10 +264,9 @@ export function MemoryBrainMap(props: {
         ))}
       </div>
       <MemoryPlot
-        graph={graph}
+        drawing={drawing}
         layout={layout}
         focus={focus}
-        changed={changed}
         active={active}
         onSelectKind={setChoice}
         onOpenMemory={(node) => {
@@ -302,14 +335,11 @@ export function MemoryBrainMap(props: {
       ) : null}
       <div className="row-start-2 @3xl:col-span-2 @3xl:row-start-3 @5xl:col-span-3 @5xl:row-start-2">
         <MemoryTimeline
-          times={history.times}
-          count={graph.nodes.length}
-          index={index}
+          {...timeline}
           onChange={(time) => {
             setChoice(null);
-            setCursor(time);
+            props.onSeek(time);
           }}
-          windowSize={props.windowSize}
         />
       </div>
     </section>
@@ -317,41 +347,28 @@ export function MemoryBrainMap(props: {
 }
 
 function MemoryPlot(props: {
-  readonly graph: MemoryGraph;
+  readonly drawing: ReturnType<typeof brainDrawing>;
   readonly layout: ReturnType<typeof layoutMemoryGraph>;
   readonly focus: string | undefined;
-  readonly changed: ReadonlySet<string>;
   readonly active: string | undefined;
   readonly onSelectKind: (kind: string) => void;
   readonly onOpenMemory: (node: MemoryGraphNode) => void;
 }) {
   const gt = useGT();
   const [hover, setHover] = useState<string | null>(null);
-  const { graph, layout } = props;
-  const hovered = graph.nodes.find((node) => node.id === hover);
-  const point = hovered && layout.positions.get(hovered.id);
-  const focus = hovered?.id ?? props.focus;
-  const { paths, dots, rings } = brainDrawing(graph, layout.positions, focus, props.changed);
+  const { drawing, layout } = props;
+  const { paths, dots, rings, groups, points } = drawing;
+  const point = hover ? points.get(hover) : undefined;
+  const hovered = point?.node;
+  const focus = point ?? (props.focus ? points.get(props.focus) : undefined);
   const id = useId();
-  const present = new Set(graph.nodes.map((node) => node.group));
   const active = hovered?.group ?? props.active;
 
   const nearest = (event: React.MouseEvent<SVGSVGElement>) => {
     const matrix = event.currentTarget.getScreenCTM();
-    if (!matrix) return;
+    if (!matrix || matrix.a <= 0) return;
     const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    let best = (11 / matrix.a) ** 2;
-    let target: MemoryGraphNode | undefined;
-    for (const node of graph.nodes) {
-      const p = layout.positions.get(node.id);
-      if (!p) continue;
-      const distance = (p.x - cursor.x) ** 2 + (p.y - cursor.y) ** 2;
-      if (distance < best) {
-        best = distance;
-        target = node;
-      }
-    }
-    return target;
+    return drawing.nearest(cursor.x, cursor.y, 11 / matrix.a);
   };
 
   return (
@@ -366,7 +383,10 @@ function MemoryPlot(props: {
         }}
         onPointerLeave={() => setHover(null)}
         onClick={(event) => {
-          const node = nearest(event);
+          // Click coordinates are rounded to whole pixels, which can pick the next dot over.
+          const mouse =
+            event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "mouse";
+          const node = mouse && hovered ? hovered : nearest(event);
           if (node) props.onOpenMemory(node);
           else if (event.target instanceof SVGElement) {
             const kind = event.target.dataset.kind;
@@ -416,7 +436,7 @@ function MemoryPlot(props: {
             <g clipPath={`url(#${id}-half)`}>
               {layout.regions.map((region, index) => {
                 const kind = region.kind;
-                if (region.right !== right || !present.has(kind)) return null;
+                if (region.right !== right || !groups.has(kind)) return null;
                 return (
                   <path
                     key={kind}
@@ -425,7 +445,7 @@ function MemoryPlot(props: {
                       region.start || region.end < 540 ? `url(#${id}-band-${index})` : undefined
                     }
                     data-kind={kind}
-                    className="cursor-pointer motion-safe:transition-[fill-opacity] motion-safe:duration-200"
+                    className="cursor-pointer"
                     fill={memoryColor(kind)}
                     fillOpacity={active === kind ? 0.32 : 0.105}
                   />
@@ -463,51 +483,91 @@ function MemoryPlot(props: {
             </g>
           </g>
         ))}
-        <g pointerEvents="none">
-          <g fill="none" stroke="currentColor">
-            <path
-              d={paths.threads}
-              strokeOpacity={focus ? 0.01 : Math.min(0.13, 22 / graph.nodes.length)}
-              strokeWidth={0.8}
-            />
-            <path
-              d={paths.relations}
-              strokeOpacity={focus ? 0.03 : Math.min(0.24, 180 / graph.nodes.length)}
-            />
-            <path
-              d={paths.warnings}
-              className="text-warning"
-              strokeDasharray="4 3"
-              strokeWidth={1.5}
-            />
-            <path d={paths.highlighted} strokeWidth={1.7} />
-          </g>
-          {[...dots].map(([key, entry]) => (
-            <path
-              key={key}
-              d={entry.path}
-              fill="none"
-              stroke={memoryColor(entry.group)}
-              strokeWidth={
-                (layout.radii.get(entry.group) ?? 3) * (entry.group === active ? 2.3 : 2)
-              }
-              strokeLinecap="round"
-              opacity={entry.dim ? 0.2 : focus || entry.group === active ? 1 : 0.72}
-            />
-          ))}
-          {rings.map(({ id, point, lit, warning }) => (
+      </svg>
+      {/* Composite the dense, fixed paths as a layer so crossing a gap only changes opacity. */}
+      <svg
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 size-full transform-gpu ${focus ? "opacity-25" : ""}`}
+        viewBox="0 0 600 540"
+      >
+        <g fill="none" stroke="currentColor">
+          <path
+            d={paths.threads}
+            strokeOpacity={Math.min(0.13, 22 / points.size)}
+            strokeWidth={0.8}
+          />
+          <path d={paths.relations} strokeOpacity={Math.min(0.24, 180 / points.size)} />
+        </g>
+        {[...dots].map(([key, entry]) => (
+          <path
+            key={key}
+            d={entry.path}
+            fill="none"
+            stroke={memoryColor(entry.group)}
+            strokeWidth={
+              (layout.radii.get(entry.group) ?? 3) * (entry.group === props.active ? 2.3 : 2)
+            }
+            strokeLinecap="round"
+            opacity={entry.dim ? 0.2 : entry.group === props.active ? 1 : 0.72}
+          />
+        ))}
+      </svg>
+      <svg
+        aria-hidden
+        className="pointer-events-none absolute inset-0 size-full transform-gpu"
+        viewBox="0 0 600 540"
+      >
+        <g fill="none" stroke="currentColor">
+          <path
+            d={paths.warnings}
+            className="text-warning"
+            strokeDasharray="4 3"
+            strokeWidth={1.5}
+          />
+          <path
+            d={focus ? focus.links.map((link) => link.path).join("") : paths.highlighted}
+            strokeWidth={1.7}
+          />
+          {rings.map(({ node, x, y, changed }) => {
+            const lit = !focus && changed;
+            if (!lit && (!node.conflicted || node === focus?.node)) return null;
+            return (
+              <circle
+                key={node.id}
+                cx={x}
+                cy={y}
+                r={lit ? 8 : 5}
+                strokeWidth={lit ? 2 : 1.4}
+                className={node.conflicted ? "text-warning" : "text-foreground"}
+              />
+            );
+          })}
+        </g>
+        {focus && (
+          <g>
+            {[...new Set([focus, ...focus.links.map((link) => link.neighbor)])].map(
+              ({ node, x, y }) =>
+                node.superseded && node !== focus.node ? null : (
+                  <circle
+                    key={node.id}
+                    cx={x}
+                    cy={y}
+                    r={(layout.radii.get(node.group) ?? 3) * (node.group === active ? 1.15 : 1)}
+                    fill={memoryColor(node.group)}
+                  />
+                ),
+            )}
             <circle
-              key={id}
-              cx={point.x}
-              cy={point.y}
-              r={lit ? 8 : 5}
+              cx={focus.x}
+              cy={focus.y}
+              r={8}
               fill="none"
               stroke="currentColor"
-              strokeWidth={lit ? 2 : 1.4}
-              className={warning ? "text-warning" : "text-foreground"}
+              strokeWidth={2}
+              className={focus.node.conflicted ? "text-warning" : "text-foreground"}
             />
-          ))}
-        </g>
+          </g>
+        )}
       </svg>
       {hovered && point ? (
         <div

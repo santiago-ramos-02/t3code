@@ -1,6 +1,7 @@
 import type { MemoryObservation, MemoryRelation } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { brainDrawing } from "./memoryClusters";
 import { memoryHistory } from "./memoryHistory";
 import {
   buildMemoryGraph,
@@ -70,6 +71,31 @@ describe("memory kinds", () => {
 });
 
 describe("buildMemoryGraph", () => {
+  it("picks the nearest visible memory across cell boundaries and follows links both ways", () => {
+    const graph = buildMemoryGraph(
+      [memory(1), memory(2), memory(3, { sessionId: "s2" })],
+      [link(2, 3, "related")],
+      null,
+    );
+    const drawing = brainDrawing(
+      graph,
+      new Map([
+        ["obs-1", { x: 15, y: 15 }],
+        ["obs-2", { x: 21, y: 21 }],
+        ["obs-3", { x: 49, y: 21 }],
+        ["hidden", { x: 19, y: 19 }],
+      ]),
+      new Set(),
+    );
+    expect(drawing.nearest(19, 19, 11)?.id).toBe("obs-2");
+    expect(drawing.nearest(19, 19, 2)).toBeUndefined();
+    expect(drawing.nearest(76, 21, 30)?.id).toBe("obs-3");
+    const neighbors = (id: string) =>
+      drawing.points.get(id)?.links.map(({ neighbor }) => neighbor.node.id);
+    expect(neighbors("obs-2")).toEqual(["obs-1", "obs-3"]);
+    expect(neighbors("obs-3")).toEqual(["obs-2"]);
+  });
+
   it("reveals a replacement only after the verdict, inside the same map window", () => {
     const verdict = { ...link(2, 1, "supersedes"), updatedAt: "2026-10-01 12:00:00" };
     const graph = buildMemoryGraph(

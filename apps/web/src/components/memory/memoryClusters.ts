@@ -1,5 +1,5 @@
-import type { MemoryGraph, MemoryGraphNode } from "./memoryModel";
-import { layoutMemoryGraph } from "./memoryLayout";
+import type { MemoryGraph, MemoryGraphNode, MemoryGraphThread } from "./memoryModel";
+import type { layoutMemoryGraph } from "./memoryLayout";
 
 // Type names remain the identity. A custom Engram type gets a stable hue and its own legend row.
 const colors = new Map([
@@ -24,55 +24,44 @@ export function memoryColor(kind: string) {
   return `hsl(${Math.abs(hash) % 360} 62% 55%)`;
 }
 
-export function memoryRegions(nodes: readonly MemoryGraphNode[]) {
-  const regions = new Map<string, MemoryGraphNode[]>();
-  for (const node of nodes) {
-    const bucket = regions.get(node.group);
-    if (bucket) bucket.push(node);
-    else regions.set(node.group, [node]);
-  }
-  return regions;
-}
-
 type Positions = ReturnType<typeof layoutMemoryGraph>["positions"];
 
-// One SVG path per kind and state, so moving the cursor never mounts thousands of elements.
+interface PlotPoint {
+  readonly node: MemoryGraphNode;
+  readonly x: number;
+  readonly y: number;
+  readonly links: { neighbor: PlotPoint; path: string }[];
+}
+
+const cell = (coordinate: number) => Math.floor(coordinate / 20);
+
+// The base paths and hit targets depend only on the visible timeline, never on the pointer.
 export function brainDrawing(
   graph: MemoryGraph,
   positions: Positions,
-  focus: string | undefined,
   changed: ReadonlySet<string>,
 ) {
-  const connected = new Set([focus]);
-  const paths = { threads: "", relations: "", warnings: "", highlighted: "" };
-  for (const edge of [...graph.threads, ...graph.edges]) {
-    const from = positions.get(edge.source);
-    const to = positions.get(edge.target);
-    if (!from || !to) continue;
-    const lit = edge.source === focus || edge.target === focus;
-    if (lit) {
-      connected.add(edge.source);
-      connected.add(edge.target);
-    }
-    const kind =
-      lit || (!focus && changed.has(edge.source) && changed.has(edge.target))
-        ? "highlighted"
-        : "pending" in edge && (edge.pending || ("kind" in edge && edge.kind === "conflicts_with"))
-          ? "warnings"
-          : "kind" in edge
-            ? "relations"
-            : "threads";
-    const mid = (from.x + to.x) / 2;
-    paths[kind] +=
-      `M${from.x} ${from.y}Q${mid} ${(from.y + to.y) / 2 + (from.x - to.x) * 0.1} ${to.x} ${to.y}`;
-  }
+  const points = new Map<string, PlotPoint>();
+  const cells = new Map<string, PlotPoint[]>();
   const dots = new Map<string, { group: string; dim: boolean; path: string }>();
   const rings = [];
+  const groups = new Map<string, MemoryGraphNode[]>();
   for (const node of graph.nodes) {
-    const point = positions.get(node.id);
-    if (!point) continue;
-    const lit = focus === node.id || (!focus && changed.has(node.id));
-    const dim = !lit && (node.superseded || (focus !== undefined && !connected.has(node.id)));
+    const members = groups.get(node.group);
+    if (members) members.push(node);
+    else groups.set(node.group, [node]);
+
+    const position = positions.get(node.id);
+    if (!position) continue;
+    const point: PlotPoint = { node, ...position, links: [] };
+    points.set(node.id, point);
+    const bucket = `${cell(point.x)}:${cell(point.y)}`;
+    const nearby = cells.get(bucket);
+    if (nearby) nearby.push(point);
+    else cells.set(bucket, [point]);
+
+    const lit = changed.has(node.id);
+    const dim = !lit && node.superseded;
     const key = `${dim}:${node.group}`;
     let entry = dots.get(key);
     if (!entry) {
@@ -80,7 +69,44 @@ export function brainDrawing(
       dots.set(key, entry);
     }
     entry.path += `M${point.x} ${point.y}h0.01`;
-    if (lit || node.conflicted) rings.push({ id: node.id, point, lit, warning: node.conflicted });
+    if (lit || node.conflicted) rings.push({ node, x: point.x, y: point.y, changed: lit });
   }
-  return { paths, dots, rings };
+
+  const paths = { threads: "", relations: "", warnings: "", highlighted: "" };
+  function addLink(edge: MemoryGraphThread, kind: "threads" | "warnings" | "relations") {
+    const from = points.get(edge.source);
+    const to = points.get(edge.target);
+    if (!from || !to) return;
+    const mid = (from.x + to.x) / 2;
+    const path = `M${from.x} ${from.y}Q${mid} ${(from.y + to.y) / 2 + (from.x - to.x) * 0.1} ${to.x} ${to.y}`;
+    from.links.push({ neighbor: to, path });
+    to.links.push({ neighbor: from, path });
+    if (changed.has(edge.source) && changed.has(edge.target)) paths.highlighted += path;
+    paths[kind] += path;
+  }
+  for (const thread of graph.threads) addLink(thread, "threads");
+  for (const edge of graph.edges) {
+    addLink(edge, edge.pending || edge.kind === "conflicts_with" ? "warnings" : "relations");
+  }
+
+  function nearest(x: number, y: number, radius: number) {
+    let best = radius ** 2;
+    let target: MemoryGraphNode | undefined;
+    for (let i = cell(x - radius); i <= cell(x + radius); i++) {
+      for (let j = cell(y - radius); j <= cell(y + radius); j++) {
+        const bucket = cells.get(`${i}:${j}`);
+        if (!bucket) continue;
+        for (const point of bucket) {
+          const distance = (point.x - x) ** 2 + (point.y - y) ** 2;
+          if (distance < best) {
+            best = distance;
+            target = point.node;
+          }
+        }
+      }
+    }
+    return target;
+  }
+
+  return { paths, dots, rings, groups, points, nearest };
 }
