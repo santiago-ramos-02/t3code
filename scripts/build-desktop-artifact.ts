@@ -1081,9 +1081,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// transcribe-cpp ships 13 runtime DLLs, and server-compile-cache adds one file per server chunk,
-// so the payload grows with the server: 146 files at 76 cached chunks.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 200;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;
+// Only native Windows builds can run the bundle to fill this cache, and it holds one file per
+// server chunk, so it grows with every code split and stays outside the budget.
+const WINDOWS_SERVER_COMPILE_CACHE_DIR = "resources/server-compile-cache";
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -3365,6 +3366,7 @@ const listPayloadFiles = Effect.fn("desktopArtifact.listPayloadFiles")(function*
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const pendingDirectories = [root];
+  const compileCacheDir = path.join(root, WINDOWS_SERVER_COMPILE_CACHE_DIR);
   const files: string[] = [];
 
   while (pendingDirectories.length > 0) {
@@ -3375,7 +3377,7 @@ const listPayloadFiles = Effect.fn("desktopArtifact.listPayloadFiles")(function*
       const entryPath = path.join(directory, name);
       const kind = yield* resolveEntryType(fs, entryPath, type);
       if (kind === "Directory") {
-        pendingDirectories.push(entryPath);
+        if (entryPath !== compileCacheDir) pendingDirectories.push(entryPath);
       } else if (kind === "File") {
         files.push(path.relative(root, entryPath));
       }
