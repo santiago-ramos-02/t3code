@@ -6,7 +6,7 @@
  */
 import type { OpenCodeSettings } from "@t3tools/provider-opencode/settings";
 import type { ProviderDriver, ProviderUsageReaderEnv } from "@t3tools/provider-core/server/driver";
-import { OpenCodeDriver, type OpenCodeDriverEnv } from "@t3tools/provider-opencode/server";
+import { OpenCodeDriver, type OpenCodeDriverEnv } from "@t3tools/provider-opencode/server/driver";
 import { OpenCodeGentleHooks } from "@t3tools/provider-opencode/server/gentleHooks";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

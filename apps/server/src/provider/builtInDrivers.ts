@@ -1,19 +1,19 @@
 import {
   AcpRegistryDriver,
   type AcpRegistryDriverEnv,
-} from "@t3tools/provider-acp-registry/server";
+} from "@t3tools/provider-acp-registry/server/driver";
 import { AntigravityDriver, type AntigravityDriverEnv } from "./Drivers/AntigravityDriver.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CursorDriver, type CursorDriverEnv } from "@t3tools/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@t3tools/provider-fx/server";
-import { MuseDriver, type MuseDriverEnv } from "@t3tools/provider-muse/server";
-import { OpenCodeDriver } from "@t3tools/provider-opencode/server";
+import { OpenCodeDriver } from "@t3tools/provider-opencode/server/driver";
 import {
   OpenCodeGentleDriver,
   type OpenCodeGentleDriverEnv,
 } from "./Drivers/OpenCodeGentleDriver.ts";
-import { PiDriver } from "@t3tools/provider-pi/server";
+import { MuseDriver, type MuseDriverEnv } from "@t3tools/provider-muse/server/driver";
+import { PiDriver } from "@t3tools/provider-pi/server/driver";
 import { PiGentleDriver, type PiGentleDriverEnv } from "./Drivers/PiGentleDriver.ts";
 import type {
   AnyProviderDriver,

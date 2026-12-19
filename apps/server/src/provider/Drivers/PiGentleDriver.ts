@@ -7,7 +7,7 @@
 import type { PiSettings } from "@t3tools/provider-pi/settings";
 import type { ProviderDriver, ProviderUsageReaderEnv } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server";
+import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server/driver";
 import { PiGentleHooks } from "@t3tools/provider-pi/server/gentleHooks";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
