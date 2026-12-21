@@ -154,6 +154,81 @@ describe("Pi desktop RPC session", () => {
     }),
   );
 
+  it.effect("rejects a request over 64 KiB before sending", () =>
+    Effect.gen(function* () {
+      const { session, sent } = yield* makeFakePi(() => capabilities);
+
+      const error = yield* failureOf(session.call("list_jobs", { filter: "x".repeat(70_000) }));
+
+      assert.strictEqual(error.code, "invalid_request");
+      assert.deepStrictEqual(
+        desktopCalls(sent).map((call) => call.method),
+        ["capabilities"],
+      );
+    }),
+  );
+
+  it.effect("answers concurrent calls by their own requestId", () =>
+    Effect.gen(function* () {
+      const { session, sent } = yield* makeFakePi((method) =>
+        method === "capabilities"
+          ? { ok: true, data: { methods: ["list_jobs", "list_subagents"], events: [] } }
+          : undefined,
+      );
+      yield* session.call("capabilities", {});
+
+      const jobs = yield* Effect.forkChild(session.call("list_jobs", {}));
+      const agents = yield* Effect.forkChild(session.call("list_subagents", {}));
+      yield* TestClock.adjust(Duration.millis(1));
+      const requestIdOf = (method: string) =>
+        desktopCalls(sent).find((call) => call.method === method)?.requestId ?? "";
+      // The second call is answered first.
+      yield* session.handleUiRequest(
+        widget({
+          kind: "response",
+          requestId: requestIdOf("list_subagents"),
+          ok: true,
+          data: { agents: [] },
+        }),
+      );
+      yield* session.handleUiRequest(
+        widget({
+          kind: "response",
+          requestId: requestIdOf("list_jobs"),
+          ok: true,
+          data: { jobs: [] },
+        }),
+      );
+
+      assert.deepStrictEqual(yield* Fiber.join(jobs), { jobs: [] });
+      assert.deepStrictEqual(yield* Fiber.join(agents), { agents: [] });
+    }),
+  );
+
+  it.effect("ignores a late reply after its call timed out", () =>
+    Effect.gen(function* () {
+      let jobsAsked = 0;
+      const { session, sent } = yield* makeFakePi((method) => {
+        if (method === "capabilities") return capabilities;
+        // The first list_jobs is never answered; the next one is.
+        return jobsAsked++ === 0 ? undefined : { ok: true, data: { jobs: [] } };
+      });
+
+      const timedOut = yield* Effect.forkChild(failureOf(session.call("list_jobs", {}, 5_000)));
+      yield* TestClock.adjust(Duration.seconds(6));
+      assert.strictEqual((yield* Fiber.join(timedOut)).code, "timeout");
+      const lateRequestId =
+        desktopCalls(sent).find((call) => call.method === "list_jobs")?.requestId ?? "";
+
+      const handled = yield* session.handleUiRequest(
+        widget({ kind: "response", requestId: lateRequestId, ok: true, data: { jobs: ["late"] } }),
+      );
+
+      assert.isTrue(handled);
+      assert.deepStrictEqual(yield* session.call("list_jobs", {}), { jobs: [] });
+    }),
+  );
+
   it.effect("times out when no reply arrives", () =>
     Effect.gen(function* () {
       const { session } = yield* makeFakePi((method) =>

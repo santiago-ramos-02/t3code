@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, ThreadId } from "./baseSchemas.ts";
+import type { RuntimeMode } from "./providerPolicy.ts";
 
 /**
  * Gentle Desktop RPC (`gentle-shell.desktop-rpc/v1`): the control channel gentle-shell exposes to
@@ -468,3 +469,22 @@ export type GentleDesktopCallInput = typeof GentleDesktopCallInput.Type;
 
 export const GentleDesktopSubscribeInput = Schema.Struct({ threadId: ThreadId });
 export type GentleDesktopSubscribeInput = typeof GentleDesktopSubscribeInput.Type;
+
+/**
+ * The Gentle permission mode a thread's access mode sets. `super-yolo` has no T3 equivalent and
+ * removes every guard, so it is never chosen; Pi has no classifier mode, so T3's `auto` stays as
+ * guarded as supervised.
+ */
+export function gentlePermissionModeFor(
+  runtimeMode: RuntimeMode,
+): Exclude<GentleDesktopPermissionMode, "super-yolo"> {
+  switch (runtimeMode) {
+    case "full-access":
+      return "yolo";
+    case "auto-accept-edits":
+      return "auto";
+    case "approval-required":
+    case "auto":
+      return "normal";
+  }
+}

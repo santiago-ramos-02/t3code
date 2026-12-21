@@ -84,6 +84,34 @@ it.layer(GentleDesktop.layer)("GentleDesktop", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("keeps one thread's calls on its own session", () =>
+    Effect.gen(function* () {
+      const gentleDesktop = yield* GentleDesktop.GentleDesktop;
+      const registry = yield* PiDesktopSessionRegistry;
+      const first = ThreadId.make("thread-first");
+      const second = ThreadId.make("thread-second");
+      const firstPi = yield* makeSession();
+      const secondPi = yield* makeSession();
+      yield* registry.register(first, firstPi.session);
+      yield* registry.register(second, secondPi.session);
+
+      yield* gentleDesktop.call(first, {
+        method: "set_permission_mode",
+        params: { mode: "auto", persist: false },
+      });
+      yield* gentleDesktop.call(second, { method: "list_jobs" });
+
+      assert.deepStrictEqual(
+        firstPi.calls.map((call) => call.method),
+        ["set_permission_mode"],
+      );
+      assert.deepStrictEqual(
+        secondPi.calls.map((call) => call.method),
+        ["list_jobs"],
+      );
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("fails an answer that is not the documented shape", () =>
     Effect.gen(function* () {
       const gentleDesktop = yield* GentleDesktop.GentleDesktop;
