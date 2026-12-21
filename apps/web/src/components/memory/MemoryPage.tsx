@@ -1,4 +1,9 @@
-import { EnvironmentId, type MemoryObservation, type MemoryOverview } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type MemoryObservation,
+  type MemoryObservationPage,
+  type MemoryOverview,
+} from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { part, plural, T, useGT, Var } from "gt-react";
 import { NetworkIcon, SearchIcon } from "lucide-react";
@@ -35,6 +40,7 @@ import {
   type MemoryGraphNode,
   relationsInProject,
   sessionSummaryPreview,
+  withOlderMemories,
 } from "./memoryModel";
 
 // Engram does not announce changes, so an open page reads it again on this interval.
@@ -101,11 +107,28 @@ export function MemoryPage() {
       ? serverEnvironment.memoryArchive({ environmentId, input: { cursor: newest.nextCursor } })
       : null,
   );
+  // Each new memory moves the archive's boundary, so its query starts over. What was loaded stays
+  // on the page until the new answer arrives.
+  const [loaded, setLoaded] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly archive: MemoryObservationPage;
+    readonly observations: readonly MemoryObservation[];
+  } | null>(null);
+  if (environmentId !== null && newest && archive.data && loaded?.archive !== archive.data) {
+    setLoaded({
+      environmentId,
+      archive: archive.data,
+      observations: [...newest.observations, ...archive.data.observations],
+    });
+  }
+  const older =
+    archive.data?.observations ??
+    (loaded?.environmentId === environmentId ? loaded.observations : null);
   const data =
-    newest && archive.data
+    newest?.nextCursor && older
       ? {
           ...newest,
-          observations: [...newest.observations, ...archive.data.observations],
+          observations: withOlderMemories(newest.observations, older),
           observationsTruncated: false,
         }
       : newest;
@@ -213,7 +236,7 @@ export function MemoryPage() {
                     <T>Try again</T>
                   </InlineButton>
                 </div>
-              ) : archive.isPending && !archive.data ? (
+              ) : archive.isPending && !older ? (
                 <div role="status" className="text-sm">
                   <T>Loading older memories…</T>
                 </div>

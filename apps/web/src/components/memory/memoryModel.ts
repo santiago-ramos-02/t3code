@@ -23,6 +23,15 @@ export const memoryIsoTime = (value: string) => {
   return Number.isNaN(time) ? "" : new Date(time).toISOString();
 };
 
+/** The newest memories, then the older ones that are not already among them. */
+export function withOlderMemories(
+  newest: readonly MemoryObservation[],
+  older: readonly MemoryObservation[],
+) {
+  const ids = new Set(newest.map(({ id }) => id));
+  return [...newest, ...older.filter(({ id }) => !ids.has(id))];
+}
+
 /** How a relation reads from the memory on each side of it. */
 export function memoryRelationLabel(
   kind: string,

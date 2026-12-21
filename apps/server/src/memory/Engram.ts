@@ -72,6 +72,10 @@ const engramDay = (createdAt: string) => createdAt.slice(0, 10);
 const START_COOLDOWN_MS = 60_000;
 // The newest memories the overview carries; the brain map and lists work from these.
 export const OVERVIEW_OBSERVATION_LIMIT = 2000;
+// Upstream Engram has no pages and no "all"; this asks for more memories than anyone keeps.
+const EVERY_OBSERVATION = 1_000_000;
+// Marks the cursors this service makes for upstream Engram, apart from those Engram makes.
+const LIST_CURSOR = /^t3-after:(\d+)$/;
 const RELATIONS_PAGE = 500;
 const RECENT_SESSIONS = 50;
 const SNIPPET_CHARS = 240;
@@ -342,6 +346,34 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
     return page;
   });
 
+  // Upstream Engram answers its list only from the newest down, so one read serves every page cut
+  // from it, and the re-reads an open Memory page causes as agents keep saving.
+  const [everyObservation, forgetEveryObservation] = yield* Effect.cachedInvalidateWithTTL(
+    get(
+      `/observations?all_projects=true&sort=created_at:desc&limit=${EVERY_OBSERVATION}`,
+      Schema.Array(EngramObservation),
+    ).pipe(Effect.map((observations) => observations.map(toObservation))),
+    "1 minute",
+  );
+  const readListPage = Effect.fn("Engram.readListPage")(function* (afterId: number) {
+    const locate = everyObservation.pipe(
+      Effect.tapError(() => forgetEveryObservation),
+      Effect.map((all) => ({ all, start: all.findIndex(({ id }) => id === afterId) + 1 })),
+    );
+    let { all, start } = yield* locate;
+    if (start === 0) {
+      yield* forgetEveryObservation;
+      ({ all, start } = yield* locate);
+    }
+    if (start === 0) return yield* fail("Engram's memories changed. Refresh to load them again.");
+    const end = start + OVERVIEW_OBSERVATION_LIMIT;
+    const last = all[end - 1];
+    return {
+      observations: all.slice(start, end),
+      nextCursor: last && end < all.length ? `t3-after:${last.id}` : null,
+    };
+  });
+
   const relations = Effect.gen(function* () {
     const all: Array<(typeof EngramRelations.Type)["relations"][number]> = [];
     for (let offset = 0; ; offset += RELATIONS_PAGE) {
@@ -399,14 +431,24 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
     const [projects, page, edges, sessions] = yield* Effect.all(
       [
         get("/projects", EngramProjects),
-        // Original Engram has no cursor. Ask for one extra row to detect truncation.
+        // Upstream Engram has no cursor. Ask for one extra row to detect truncation.
         current.observationPages
           ? readPage()
           : get(
               `/observations?all_projects=true&sort=created_at:desc&limit=${OVERVIEW_OBSERVATION_LIMIT + 1}`,
               Schema.Array(EngramObservation),
             ).pipe(
-              Effect.map((observations) => ({ observations, next_cursor: null, activity: null })),
+              Effect.map((observations) => {
+                const last = observations[OVERVIEW_OBSERVATION_LIMIT - 1];
+                return {
+                  observations,
+                  next_cursor:
+                    last && observations.length > OVERVIEW_OBSERVATION_LIMIT
+                      ? `t3-after:${last.id}`
+                      : null,
+                  activity: null,
+                };
+              }),
             ),
         relations,
         get(`/sessions/recent?all_projects=true&limit=${RECENT_SESSIONS}`, EngramSessions),
@@ -432,8 +474,7 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
         sessionCount: project.session_count,
       })),
       observations: observations.slice(0, OVERVIEW_OBSERVATION_LIMIT).map(toObservation),
-      observationsTruncated:
-        Boolean(nextCursor) || observations.length > OVERVIEW_OBSERVATION_LIMIT,
+      observationsTruncated: Boolean(nextCursor),
       ...(nextCursor ? { nextCursor } : {}),
       activity,
       relations: edges.map((relation) => ({
@@ -483,6 +524,8 @@ export const makeEngram = Effect.fn("makeEngram")(function* (
     status,
     overview,
     page: Effect.fn("Engram.page")(function* (cursor) {
+      const listCursor = LIST_CURSOR.exec(cursor);
+      if (listCursor) return yield* readListPage(Number(listCursor[1]));
       const page = yield* readPage(cursor);
       return {
         observations: page.observations.map(toObservation),
