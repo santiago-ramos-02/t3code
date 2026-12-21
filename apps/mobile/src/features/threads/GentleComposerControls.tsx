@@ -12,6 +12,7 @@ import {
   gentleOddMenuFeatures,
   gentleOddThreadFeaturePaths,
 } from "@t3tools/client-runtime/gentle-ai";
+import { GENTLE_NO_THREAD } from "@t3tools/client-runtime/state/gentle-desktop";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -26,6 +27,7 @@ import { ComposerInlineControl } from "../../components/ComposerToolbar";
 import { Menu } from "../../components/ui/Menu";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import { useGentleDesktopState } from "../../state/gentleDesktop";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -38,6 +40,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { useGentleAiQuery } from "../settings/SettingsGentleAiRouteScreen";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { GentleRoseIcon } from "./GentleRoseIcon";
+import { useGentleBackgroundSubagentsMenu } from "./gentleDesktop/agents/useGentleBackgroundSubagentsMenu";
+import { useGentleThreadMenu } from "./gentleDesktop/profiles/useGentleThreadMenu";
+import { useGentleSessionMenu } from "./gentleDesktop/session/useGentleSessionMenu";
 import { useGentleProfileMenu } from "./useGentleProfileMenu";
 
 /**
@@ -190,6 +195,33 @@ export function GentleComposerControls(props: {
     onModelSelectionChange: props.onUpdateModelSelection,
     onApplied: () => setGentleRefresh((value) => value + 1),
   });
+  // Its own profile, permission mode and session controls need the thread's live session, which a
+  // new thread lacks.
+  const gentleSessionThread = canChangeGentle
+    ? undefined
+    : { id: props.selectedThread.id, runtimeMode: props.selectedThread.runtimeMode };
+  const gentleSessionLive = isPiThread && gentleEnabled && props.connectionState === "connected";
+  const gentleThread = useGentleThreadMenu({
+    environmentId: props.environmentId,
+    thread: gentleSessionThread,
+    enabled: gentleSessionLive,
+    profiles: gentleEnabled ? (gentleState?.profiles ?? []) : [],
+  });
+  const gentleBackground = useGentleBackgroundSubagentsMenu({
+    environmentId: props.environmentId,
+    threadId: gentleSessionThread?.id ?? null,
+    enabled: gentleSessionLive,
+  });
+  const gentleSessionState = useGentleDesktopState({
+    environmentId: props.environmentId,
+    threadId: gentleSessionThread?.id ?? GENTLE_NO_THREAD,
+    enabled: gentleSessionLive && gentleSessionThread !== undefined,
+  });
+  const gentleSession = useGentleSessionMenu({
+    environmentId: props.environmentId,
+    threadId: gentleSessionThread?.id ?? GENTLE_NO_THREAD,
+    state: gentleSessionState,
+  });
   const gentleMenuActions: MenuAction[] = [
     ...(canChangeGentle
       ? [
@@ -201,6 +233,9 @@ export function GentleComposerControls(props: {
         ]
       : []),
     ...(gentleProfiles.action === null ? [] : [gentleProfiles.action]),
+    ...gentleThread.actions,
+    ...gentleBackground.actions,
+    ...gentleSession.actions,
     ...(gentleOddListed
       ? [
           {
@@ -251,6 +286,9 @@ export function GentleComposerControls(props: {
         actions={gentleMenuActions}
         onPressAction={({ nativeEvent }) => {
           if (gentleProfiles.handle(nativeEvent.event)) return;
+          if (gentleThread.handle(nativeEvent.event)) return;
+          if (gentleBackground.handle(nativeEvent.event)) return;
+          if (gentleSession.handle(nativeEvent.event)) return;
           if (nativeEvent.event === "enable" && canChangeGentle) {
             props.onUpdateModelSelection({
               ...currentModelSelection,

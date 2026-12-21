@@ -440,6 +440,22 @@
       "types": "./src/state/device.ts",
       "default": "./src/state/device.ts"
     },
+    "./state/gentle-desktop": {
+      "types": "./src/state/gentleDesktop.ts",
+      "default": "./src/state/gentleDesktop.ts"
+    },
+    "./state/gentle-desktop-agents": {
+      "types": "./src/state/gentleDesktopAgents.ts",
+      "default": "./src/state/gentleDesktopAgents.ts"
+    },
+    "./state/gentle-desktop-session": {
+      "types": "./src/state/gentleDesktopSession.ts",
+      "default": "./src/state/gentleDesktopSession.ts"
+    },
+    "./state/gentle-ai-project-review-source": {
+      "types": "./src/state/gentleAiProjectReviewSource.ts",
+      "default": "./src/state/gentleAiProjectReviewSource.ts"
+    },
     "./state/deviceHubAccess": {
       "types": "./src/state/deviceHubAccess.ts",
       "default": "./src/state/deviceHubAccess.ts"

@@ -8,6 +8,7 @@ import { readToolOutputImage } from "@t3tools/shared/toolOutput";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
 import {
+  gentleAiEnabled,
   ProviderDriverKind,
   type ChatAttachment,
   type ModelSelection,
@@ -41,6 +42,7 @@ import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -106,6 +108,8 @@ import {
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
+import { makePiDesktopSession, PiDesktopSessionRegistry } from "./desktopRpc.ts";
+import { makeGentlePermissionSync } from "./gentlePermission.ts";
 import { piUsageLimit } from "./usageLimit.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
@@ -447,6 +451,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const desktopSessions = yield* PiDesktopSessionRegistry;
   const { continuationRequests } = options;
 
   const protocolError = (detail: string, payload?: unknown) =>
@@ -978,6 +983,25 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
         );
       });
+
+      // Gentle's desktop channel (see desktopRpc): calls and events of a Gentle AI thread's session.
+      const desktop = yield* makePiDesktopSession({ request });
+      yield* Effect.addFinalizer(() => desktop.close);
+      // The thread's access mode drives Gentle's permission mode: once the session is up, and
+      // again before a turn whose access mode changed since.
+      const gentlePermission = gentleAiEnabled(input.modelSelection.options)
+        ? makeGentlePermissionSync(desktop)
+        : undefined;
+      if (gentlePermission !== undefined) {
+        yield* desktopSessions.register(input.threadId, desktop);
+        yield* gentlePermission.want(input.runtimePolicy.runtimeMode);
+        yield* gentlePermission.attempt.pipe(
+          // Gentle's channel may not be loaded yet when Pi has just started.
+          Effect.retry({ schedule: Schedule.spaced("2 seconds"), times: 4 }),
+          Effect.ignore,
+          Effect.forkScoped,
+        );
+      }
 
       const nonNegativeInteger = (input: unknown, key: string): number | undefined => {
         const value = recordNumber(input, key);
@@ -3143,6 +3167,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             }),
           );
           if (event === undefined || activeConnection !== connection) continue;
+          // Answers must not wait behind a turn that holds the permit.
+          if (event["type"] === "extension_ui_request" && (yield* desktop.handleUiRequest(event))) {
+            continue;
+          }
           yield* sessionEventPermit.withPermits(1)(
             Effect.gen(function* () {
               if (activeConnection !== connection) return;
@@ -4323,6 +4351,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               turnInput.message.creationSource === "provider";
             if (!continuation) yield* applySelection(turnInput.modelSelection);
             yield* syncBackgroundCompaction(continuation);
+            if (gentlePermission !== undefined) {
+              yield* gentlePermission.sync(turnInput.runtimePolicy.runtimeMode);
+            }
             if (turnInput.appThread.title !== appliedSessionName) {
               yield* request({
                 type: "set_session_name",

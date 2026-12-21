@@ -20,6 +20,14 @@ import type * as Scope from "effect/Scope";
 
 import type { PiRpcRecord } from "./rpc.ts";
 
+// The server reaches a thread's live Gentle session through the registry the adapter fills.
+export {
+  PiDesktopSessionRegistry,
+  type PiDesktopEvent,
+  type PiDesktopSession,
+  type PiDesktopSessions,
+} from "./desktopRpc.ts";
+
 /** The process launch of one Pi session. */
 export interface PiSessionLaunch {
   readonly args: ReadonlyArray<string>;

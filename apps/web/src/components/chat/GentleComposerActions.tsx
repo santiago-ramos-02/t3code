@@ -1,3 +1,4 @@
+import { GENTLE_NO_THREAD } from "@t3tools/client-runtime/state/gentle-desktop";
 import {
   gentleProfileModelChange,
   gentleProfileModelLabel,
@@ -33,12 +34,28 @@ import {
   PlusIcon,
   RefreshCwIcon,
 } from "lucide-react";
+import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
+import { useGentleDesktopState } from "../../state/gentleDesktop";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { GentleRoseIcon } from "../GentleRoseIcon";
+import {
+  GentleThreadConfirmDialog,
+  GentleThreadMenuGroup,
+} from "./gentleDesktop/profiles/GentleThreadProfile";
+import {
+  useGentleThreadProfile,
+  type GentleThreadTarget,
+} from "./gentleDesktop/profiles/useGentleThreadProfile";
+import {
+  GentleBackgroundSubagentsConfirmation,
+  GentleBackgroundSubagentsMenuGroup,
+  useGentleBackgroundSubagents,
+} from "./gentleDesktop/agents/GentleBackgroundSubagentsMenu";
+import { GentleSessionMenuItems } from "./gentleDesktop/session/GentleSessionMenu";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import {
   Menu,
@@ -85,6 +102,7 @@ function GentleComposerActions({
   readThreadTrail,
   onStartThread,
   onWritePrompt,
+  thread,
 }: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
@@ -105,7 +123,10 @@ function GentleComposerActions({
   readonly onStartThread: (prompt: string) => void;
   /** Writes this request into this thread's composer, with Gentle AI on, ready to review and send. */
   readonly onWritePrompt: (prompt: string) => void;
+  /** The thread once it is sent and has a live session, which its own profile and mode need. */
+  readonly thread: GentleThreadTarget | undefined;
 }) {
+  const gt = useGT();
   const read = useAtomCommand(serverEnvironment.readPiGentleComposer, {
     reportFailure: false,
     reportDefect: false,
@@ -159,6 +180,19 @@ function GentleComposerActions({
     { enabled: claudeProxied && gentleAiStatus?.claudeProfiles === true },
   );
   const { startJob } = useGentleAiJob(environmentId);
+  const threadProfile = useGentleThreadProfile({ environmentId, thread, enabled: pi && enabled });
+  const sessionThreadId = thread?.id ?? GENTLE_NO_THREAD;
+  const sessionLive = pi && enabled && thread !== undefined;
+  const sessionState = useGentleDesktopState({
+    environmentId,
+    threadId: sessionThreadId,
+    enabled: sessionLive,
+  });
+  const backgroundSubagents = useGentleBackgroundSubagents({
+    environmentId,
+    threadId: sessionThreadId,
+    enabled: sessionLive,
+  });
   const requestKey = `${environmentId}:${instanceId}:${cwd}:${refresh}`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the server's Pi Gentle state over an RPC command (no query atom exists) and drops answers for a stale request key
@@ -173,13 +207,13 @@ function GentleComposerActions({
       } else if (!isAtomCommandInterrupted(result)) {
         const failure = squashAtomCommandFailure(result);
         setLoaded(null);
-        setError(failure instanceof Error ? failure.message : "Could not read Gentle AI status.");
+        setError(failure instanceof Error ? failure.message : gt`Could not read Gentle AI status.`);
       }
     });
     return () => {
       current = null;
     };
-  }, [cwd, environmentId, instanceId, pi, read, requestKey]);
+  }, [cwd, environmentId, gt, instanceId, pi, read, requestKey]);
 
   // In Pi, nothing Gentle-related shows unless the server confirms Pi loads gentle-pi here.
   if (pi && loaded?.available !== true) return null;
@@ -208,7 +242,7 @@ function GentleComposerActions({
       if (result._tag !== "Success") {
         if (!isAtomCommandInterrupted(result)) {
           const failure = squashAtomCommandFailure(result);
-          setError(failure instanceof Error ? failure.message : "Could not apply the profile.");
+          setError(failure instanceof Error ? failure.message : gt`Could not apply the profile.`);
           setErrorOpen(true);
         }
         return;
@@ -219,8 +253,8 @@ function GentleComposerActions({
       if (change.kind === "unavailable") {
         toastManager.add({
           type: "warning",
-          title: `Applied ${profile.name}`,
-          description: `${change.model} is not in Pi's model list, so this thread keeps its model.`,
+          title: gt`Applied ${{ name: profile.name }}`,
+          description: gt`${{ model: change.model }} is not in Pi's model list, so this thread keeps its model.`,
         });
       }
     });
@@ -241,8 +275,10 @@ function GentleComposerActions({
                 render={<button type="button" />}
                 aria-label={
                   enabled
-                    ? `Gentle AI${currentProfile ? `, profile ${currentProfile}` : ""}`
-                    : "Gentle AI off"
+                    ? currentProfile
+                      ? gt`Gentle AI, profile ${{ profile: currentProfile }}`
+                      : gt`Gentle AI`
+                    : gt`Gentle AI off`
                 }
                 data-composer-shortcut="composer.gentle"
                 className="text-muted-foreground transition-colors duration-200 hover:text-foreground data-popup-open:text-foreground"
@@ -252,7 +288,7 @@ function GentleComposerActions({
             <ComposerBanner.Icon className="[&>svg]:size-5">
               <GentleRoseIcon />
             </ComposerBanner.Icon>
-            <ComposerBanner.Content>Gentle AI</ComposerBanner.Content>
+            <ComposerBanner.Content>{gt`Gentle AI`}</ComposerBanner.Content>
             <ComposerBanner.Actions>
               <ChevronDownIcon className="size-3 opacity-60" aria-hidden />
             </ComposerBanner.Actions>
@@ -261,7 +297,7 @@ function GentleComposerActions({
             {canChange ? (
               <>
                 <MenuCheckboxItem checked={enabled} onCheckedChange={onEnabledChange}>
-                  Gentle AI
+                  {gt`Gentle AI`}
                 </MenuCheckboxItem>
                 <MenuSeparator />
               </>
@@ -270,7 +306,7 @@ function GentleComposerActions({
               <>
                 <MenuGroup>
                   <MenuGroupLabel>
-                    {effectiveProfile?.pinned ? "Profile · pinned here" : "Profile"}
+                    {effectiveProfile?.pinned ? gt`Profile · pinned here` : gt`Profile`}
                   </MenuGroupLabel>
                   <MenuRadioGroup value={effectiveProfile?.name ?? ""}>
                     {profiles.map((profile) => (
@@ -286,7 +322,7 @@ function GentleComposerActions({
                           name={profile.name}
                           detail={
                             applying === profile.name
-                              ? "Applying…"
+                              ? gt`Applying…`
                               : gentleProfileModelLabel(modelSelection, profile, models)
                           }
                         />
@@ -297,10 +333,29 @@ function GentleComposerActions({
                 <MenuSeparator />
               </>
             ) : null}
+            {pi && thread !== undefined ? (
+              <GentleThreadMenuGroup
+                thread={threadProfile}
+                profiles={profiles}
+                runtimeMode={thread.runtimeMode}
+                floatingLayer={floatingLayer}
+              />
+            ) : null}
+            {sessionLive ? (
+              <>
+                <GentleBackgroundSubagentsMenuGroup controller={backgroundSubagents} />
+                {backgroundSubagents.supported ? <MenuSeparator /> : null}
+                <GentleSessionMenuItems
+                  environmentId={environmentId}
+                  threadId={sessionThreadId}
+                  state={sessionState}
+                />
+              </>
+            ) : null}
             {claudeData !== null && claudeData.profiles.length > 0 ? (
               <>
                 <MenuGroup>
-                  <MenuGroupLabel>Profile</MenuGroupLabel>
+                  <MenuGroupLabel>{gt`Profile`}</MenuGroupLabel>
                   <MenuRadioGroup value={claudeData.active ?? ""}>
                     <MenuRadioItem
                       value=""
@@ -308,7 +363,7 @@ function GentleComposerActions({
                       closeOnClick
                       onClick={() => applyClaudeProfile(null)}
                     >
-                      <ProfileItemLabel name="Default" />
+                      <ProfileItemLabel name={gt({ context: "default profile" })`Default`} />
                     </MenuRadioItem>
                     {claudeData.profiles.map((profile) => (
                       <MenuRadioItem
@@ -329,20 +384,20 @@ function GentleComposerActions({
             {oddListed ? (
               <MenuSub>
                 <MenuSubTrigger>
-                  <FileTextIcon aria-hidden /> Feature documents
+                  <FileTextIcon aria-hidden /> <T>Feature documents</T>
                 </MenuSubTrigger>
                 <MenuSubPopup {...floatingLayer} className="max-w-sm">
                   {oddFeatures.data === null ? (
                     <MenuItem disabled>
                       {oddFeatures.error ?? (
                         <>
-                          <Spinner className="size-3.5" /> Reading…
+                          <Spinner className="size-3.5" /> <T>Reading…</T>
                         </>
                       )}
                     </MenuItem>
                   ) : oddMenu.length === 0 ? (
                     <MenuItem disabled>
-                      {oddFeatures.data.features.length === 0 ? "None yet" : "All finished"}
+                      {oddFeatures.data.features.length === 0 ? gt`None yet` : gt`All finished`}
                     </MenuItem>
                   ) : (
                     [true, false].map((inThread) => {
@@ -350,7 +405,9 @@ function GentleComposerActions({
                       return entries.length === 0 ? null : (
                         <MenuGroup key={inThread ? "thread" : "other"}>
                           <MenuGroupLabel>
-                            {inThread ? "In this thread" : "Continue"}
+                            {inThread
+                              ? gt`In this thread`
+                              : gt({ context: "continue a feature document" })`Continue`}
                           </MenuGroupLabel>
                           {entries.map(({ feature }) => (
                             <MenuItem
@@ -377,27 +434,29 @@ function GentleComposerActions({
                   )}
                   <MenuSeparator />
                   <MenuItem onClick={() => onWritePrompt(GENTLE_ODD_NEW_SPEC_PROMPT)}>
-                    <PlusIcon aria-hidden /> New spec
+                    <PlusIcon aria-hidden /> <T>New spec</T>
                   </MenuItem>
                 </MenuSubPopup>
               </MenuSub>
             ) : null}
             {error ? (
               <MenuItem onClick={() => setErrorOpen(true)}>
-                <ClipboardListIcon aria-hidden /> Show error
+                <ClipboardListIcon aria-hidden /> <T>Show error</T>
               </MenuItem>
             ) : null}
             {pi ? (
               <MenuItem onClick={() => setRefresh((value) => value + 1)}>
-                <RefreshCwIcon aria-hidden /> Refresh
+                <RefreshCwIcon aria-hidden /> <T>Refresh</T>
               </MenuItem>
             ) : null}
           </MenuPopup>
         </Menu>
+        <GentleThreadConfirmDialog thread={threadProfile} floatingLayer={floatingLayer} />
+        <GentleBackgroundSubagentsConfirmation controller={backgroundSubagents} />
         <Dialog open={errorOpen} onOpenChange={setErrorOpen}>
           <DialogPopup {...floatingLayer} className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Gentle AI</DialogTitle>
+              <DialogTitle>{gt`Gentle AI`}</DialogTitle>
             </DialogHeader>
             <DialogPanel>
               <p className="text-sm text-destructive">{error}</p>
@@ -434,6 +493,7 @@ export function GentleComposerSlot({
   modelLocked,
   onStartThread,
   onWritePrompt,
+  thread,
   ...props
 }: {
   /** Changes whenever the menu's answers may have: another thread, run, model or project. */
@@ -453,6 +513,8 @@ export function GentleComposerSlot({
   readonly readThreadTrail: () => GentleOddThreadTrail | null;
   readonly onStartThread: (prompt: string, modelSelection: ModelSelection) => void;
   readonly onWritePrompt: (prompt: string) => void;
+  /** The sent thread this menu is for; absent for a draft, which has no Gentle session yet. */
+  readonly thread?: GentleThreadTarget | undefined;
 }) {
   const setModelSelection = useComposerDraftStore((store) => store.setModelSelection);
   const setStickyModelSelection = useComposerDraftStore((store) => store.setStickyModelSelection);
@@ -466,6 +528,7 @@ export function GentleComposerSlot({
       instanceId={modelSelection.instanceId}
       pi={pi}
       cwd={cwd}
+      thread={thread}
       enabled={enabled}
       canChange={isDraft && !multipleModels}
       modelSelection={modelSelection}

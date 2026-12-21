@@ -49,6 +49,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.gentleAiStartJob]: "gentle-ai",
   [WS_METHODS.gentleAiSubscribeStatus]: "gentle-ai",
   [WS_METHODS.gentleAiSubscribeJob]: "gentle-ai",
+  [WS_METHODS.gentleDesktopCall]: "gentle-ai",
+  [WS_METHODS.gentleDesktopSubscribe]: "gentle-ai",
   [WS_METHODS.cliProxySubscribeStatus]: "cli-proxy",
   [WS_METHODS.cliProxyAction]: "cli-proxy",
   [WS_METHODS.cliProxyManagement]: "cli-proxy",

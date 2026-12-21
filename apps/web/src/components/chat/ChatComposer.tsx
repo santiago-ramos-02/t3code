@@ -5124,6 +5124,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             cwd={gitCwd}
             draftTarget={composerDraftTarget}
             isDraft={isLocalDraftThread}
+            thread={
+              isLocalDraftThread || activeThread === undefined
+                ? undefined
+                : { id: activeThread.id, runtimeMode: activeThread.runtimeMode }
+            }
             multipleModels={multipleModelSelections !== null}
             environmentId={environmentId}
             pi={selectedProvider === "pi"}

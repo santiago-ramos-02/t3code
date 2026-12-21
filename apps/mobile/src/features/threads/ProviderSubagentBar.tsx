@@ -4,7 +4,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { isOrchestrationV2WorkActive, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -24,6 +24,8 @@ export function ProviderSubagentBar(props: {
   readonly onOpenParent: (() => void) | null;
   /** Set for providers whose children T3 reads on demand instead of streaming. */
   readonly inspect: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null;
+  /** Controls a provider adds beside "Work" and "Open parent", such as Gentle's transcript. */
+  readonly actions?: ReactNode;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -97,6 +99,7 @@ export function ProviderSubagentBar(props: {
           onPress={() => setInspecting(true)}
         />
       ) : null}
+      {props.actions}
       {props.onOpenParent ? (
         <Button label={gt`Open parent`} tone="secondary" onPress={props.onOpenParent} />
       ) : null}

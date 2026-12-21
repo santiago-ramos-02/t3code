@@ -9,6 +9,7 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { gentleJobIdOfTask } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import { subagentCardDetail } from "@t3tools/client-runtime/state/subagent-display";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
@@ -30,6 +31,7 @@ import {
   type ThreadPullRequestLink,
   type TurnItemId,
 } from "@t3tools/contracts";
+import { GentleJobRowControls } from "./gentleDesktop/agents/GentleJobRowControls.tsx";
 import {
   isPullRequestWatchTask,
   type PendingBackgroundWorkTask,
@@ -321,6 +323,7 @@ function CommandOutput(props: {
 function WorkRow(props: {
   readonly row: Sections["work"][number];
   readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
   readonly streams: boolean;
 }) {
   const theme = useTheme();
@@ -358,6 +361,13 @@ function WorkRow(props: {
           </Text>
           {elapsed}
         </View>
+      ) : null}
+      {gentleJobIdOfTask(item.taskId) !== null ? (
+        <GentleJobRowControls
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          taskId={item.taskId}
+        />
       ) : null}
       {command || execution ? (
         <View
@@ -669,6 +679,7 @@ export function ThreadBackgroundWorkScreen() {
                 key={row.item.taskId}
                 row={row}
                 environmentId={environmentId}
+                threadId={threadRef.threadId}
                 streams={streams}
               />
             ))}

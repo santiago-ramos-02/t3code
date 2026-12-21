@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as BoatMachines from "./boat/BoatMachines.ts";
 import * as CliProxy from "./cliProxy/CliProxy.ts";
 import * as GentleAi from "./gentleAi/GentleAi.ts";
+import * as GentleDesktop from "./gentleAi/GentleDesktop.ts";
 import * as Engram from "./memory/Engram.ts";
 import { RpcInstrumentation } from "./observability/RpcInstrumentation.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -16,6 +17,7 @@ const ServerForkWsRpcGroup = ForkWsRpcGroup.middleware(RpcInstrumentation);
 export const layer = ServerForkWsRpcGroup.toLayer(
   Effect.gen(function* () {
     const gentleAi = yield* GentleAi.GentleAi;
+    const gentleDesktop = yield* GentleDesktop.GentleDesktop;
     const cliProxy = yield* CliProxy.CliProxy;
     const boat = yield* BoatMachines.BoatMachines;
     const engram = yield* Engram.Engram;
@@ -30,6 +32,8 @@ export const layer = ServerForkWsRpcGroup.toLayer(
       [WS_METHODS.gentleAiStartJob]: (input) => gentleAi.startJob(input.method, input.params),
       [WS_METHODS.gentleAiSubscribeStatus]: () => gentleAi.streamChanges,
       [WS_METHODS.gentleAiSubscribeJob]: () => gentleAi.streamJob,
+      [WS_METHODS.gentleDesktopCall]: (input) => gentleDesktop.call(input.threadId, input.call),
+      [WS_METHODS.gentleDesktopSubscribe]: (input) => gentleDesktop.subscribe(input.threadId),
       [WS_METHODS.cliProxySubscribeStatus]: () => cliProxy.streamChanges,
       [WS_METHODS.cliProxyAction]: (input) => cliProxy.action(input.action),
       [WS_METHODS.cliProxyManagement]: (input) => cliProxy.management(input),
