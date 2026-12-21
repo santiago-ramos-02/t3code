@@ -95,6 +95,13 @@ import {
   GentleAiStatus,
 } from "./gentleAi.ts";
 import {
+  GentleDesktopCallInput,
+  GentleDesktopError,
+  GentleDesktopResult,
+  GentleDesktopSessionState,
+  GentleDesktopSubscribeInput,
+} from "./gentleDesktop.ts";
+import {
   CliProxyActionInput,
   CliProxyError,
   CliProxyManagementInput,
@@ -657,6 +664,8 @@ export const WS_METHODS = {
   gentleAiStartJob: "gentleAi.startJob",
   gentleAiSubscribeJob: "gentleAi.subscribeJob",
   gentleAiSubscribeStatus: "gentleAi.subscribeStatus",
+  gentleDesktopCall: "gentleDesktop.call",
+  gentleDesktopSubscribe: "gentleDesktop.subscribe",
   cliProxySubscribeStatus: "cliProxy.subscribeStatus",
   cliProxyAction: "cliProxy.action",
   cliProxyManagement: "cliProxy.management",
@@ -1031,6 +1040,21 @@ const WsGentleAiSubscribeStatusRpc = Rpc.make(WS_METHODS.gentleAiSubscribeStatus
 const WsGentleAiSubscribeJobRpc = Rpc.make(WS_METHODS.gentleAiSubscribeJob, {
   payload: Schema.Struct({}),
   success: Schema.NullOr(GentleAiJob),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+// One Gentle desktop RPC on a Pi thread's live Gentle session.
+const WsGentleDesktopCallRpc = Rpc.make(WS_METHODS.gentleDesktopCall, {
+  payload: GentleDesktopCallInput,
+  success: GentleDesktopResult,
+  error: Schema.Union([GentleDesktopError, EnvironmentAuthorizationError]),
+});
+
+// What a thread's Gentle session reports now, then every change; unavailable without a live one.
+const WsGentleDesktopSubscribeRpc = Rpc.make(WS_METHODS.gentleDesktopSubscribe, {
+  payload: GentleDesktopSubscribeInput,
+  success: GentleDesktopSessionState,
   error: EnvironmentAuthorizationError,
   stream: true,
 });
@@ -3326,6 +3350,8 @@ export const ForkWsRpcGroup = RpcGroup.make(
   WsGentleAiStartJobRpc,
   WsGentleAiSubscribeJobRpc,
   WsGentleAiSubscribeStatusRpc,
+  WsGentleDesktopCallRpc,
+  WsGentleDesktopSubscribeRpc,
   WsBoatSubscribeStatusRpc,
   WsBoatConfigureRpc,
   WsBoatSpawnRpc,

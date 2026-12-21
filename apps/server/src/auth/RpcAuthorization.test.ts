@@ -100,6 +100,15 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("lets readers watch a thread's Gentle session but needs operate scope to call it", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.gentleDesktopSubscribe)).toBe(
+      AuthOrchestrationReadScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.gentleDesktopCall)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+  });
+
   it("still lets readers load settings the way installed Swift clients ask", () => {
     expect(requiredScopeForRpcMethod("server.getSettings")).toBe(AuthOrchestrationReadScope);
   });

@@ -424,6 +424,10 @@
       "types": "./src/state/device.ts",
       "default": "./src/state/device.ts"
     },
+    "./state/gentle-desktop": {
+      "types": "./src/state/gentleDesktop.ts",
+      "default": "./src/state/gentleDesktop.ts"
+    },
     "./state/deviceHubAccess": {
       "types": "./src/state/deviceHubAccess.ts",
       "default": "./src/state/deviceHubAccess.ts"

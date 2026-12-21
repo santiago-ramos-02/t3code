@@ -260,6 +260,7 @@ import * as ResourceMonitorBinary from "./resourceTelemetry/ResourceMonitorBinar
 import * as ProcessGroupMetrics from "./resourceTelemetry/ProcessGroupMetrics.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as GentleAi from "./gentleAi/GentleAi.ts";
+import * as GentleDesktop from "./gentleAi/GentleDesktop.ts";
 import * as BoatLinks from "./boat/BoatLinks.ts";
 import * as BoatMachines from "./boat/BoatMachines.ts";
 import * as MachineGitTools from "./boat/machineGitTools.ts";
@@ -916,6 +917,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       Keybindings.layer,
       UsageLimitSources.layer,
       GentleAi.layer,
+      GentleDesktop.layer,
       CliProxy.layer,
       BoatMachines.layer.pipe(
         Layer.provide(ProcessRunner.layer),

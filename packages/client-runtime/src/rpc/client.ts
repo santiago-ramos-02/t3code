@@ -65,6 +65,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.providerInstallSubscribe
   | typeof WS_METHODS.gentleAiSubscribeJob
   | typeof WS_METHODS.gentleAiSubscribeStatus
+  | typeof WS_METHODS.gentleDesktopSubscribe
   | typeof WS_METHODS.cliProxySubscribeStatus
   | typeof WS_METHODS.boatSubscribeStatus
   | typeof ORCHESTRATION_V2_WS_METHODS.subscribeShell

@@ -8,6 +8,7 @@ import { readToolOutputImage } from "@t3tools/shared/toolOutput";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
 import {
+  gentleAiEnabled,
   ProviderDriverKind,
   type ChatAttachment,
   type ModelSelection,
@@ -106,6 +107,7 @@ import {
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
+import { makePiDesktopSession, PiDesktopSessionRegistry } from "./desktopRpc.ts";
 import { piUsageLimit } from "./usageLimit.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
@@ -447,6 +449,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const desktopSessions = yield* PiDesktopSessionRegistry;
   const { continuationRequests } = options;
 
   const protocolError = (detail: string, payload?: unknown) =>
@@ -978,6 +981,13 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
         );
       });
+
+      // Gentle's desktop channel (see desktopRpc): calls and events of a Gentle AI thread's session.
+      const desktop = yield* makePiDesktopSession({ request });
+      yield* Effect.addFinalizer(() => desktop.close);
+      if (gentleAiEnabled(input.modelSelection.options)) {
+        yield* desktopSessions.register(input.threadId, desktop);
+      }
 
       const nonNegativeInteger = (input: unknown, key: string): number | undefined => {
         const value = recordNumber(input, key);
@@ -3143,6 +3153,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             }),
           );
           if (event === undefined || activeConnection !== connection) continue;
+          // Answers must not wait behind a turn that holds the permit.
+          if (event["type"] === "extension_ui_request" && (yield* desktop.handleUiRequest(event))) {
+            continue;
+          }
           yield* sessionEventPermit.withPermits(1)(
             Effect.gen(function* () {
               if (activeConnection !== connection) return;
