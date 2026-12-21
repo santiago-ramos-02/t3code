@@ -1,3 +1,4 @@
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { Button, InlineButton } from "../../ui/button";
@@ -7,6 +8,7 @@ import { Skeleton } from "../../ui/skeleton";
 import { Switch } from "../../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "../settingsLayout";
 import { GentleAiConfirm } from "./GentleAiConfirm";
+import { gentleAiReviewCloneSource } from "@t3tools/client-runtime/state/gentle-ai-project-review-source";
 import {
   gentleAiProjectReview,
   gentleAiProjectReviewConsent,
@@ -28,12 +30,13 @@ const controlSkeleton = <Skeleton shape="pill" className="h-5 w-9" />;
 
 /** The switch for reviewing agents' changes before delivery, for every project. */
 function GentleAiReviewRow({ environmentId, disabled, startJob, onError }: GentleAiSectionProps) {
+  const gt = useGT();
   const mode = useGentleAiQuery(environmentId, "review.status", {});
   return (
     <SettingsRow
-      title="Review before delivery"
+      title={gt`Review before delivery`}
       description={
-        mode.error ?? "Checks agents' changes before they deliver them, in every project."
+        mode.error ?? gt`Checks agents' changes before they deliver them, in every project.`
       }
       control={
         mode.data === null ? (
@@ -42,7 +45,7 @@ function GentleAiReviewRow({ environmentId, disabled, startJob, onError }: Gentl
           )
         ) : (
           <Switch
-            aria-label="Review before delivery"
+            aria-label={gt`Review before delivery`}
             checked={gentleAiReviewGlobalEnabled(mode.data)}
             disabled={disabled}
             onCheckedChange={(checked) =>
@@ -62,12 +65,13 @@ function GentleAiReviewRow({ environmentId, disabled, startJob, onError }: Gentl
  * is chosen at the top of Settings, like every other project setting in T3 Code.
  */
 export function GentleAiReviewSection(props: GentleAiSectionProps) {
+  const gt = useGT();
   return (
-    <SettingsSection title="Review">
+    <SettingsSection title={gt`Review`}>
       <GentleAiReviewRow {...props} />
       <SettingsRow
-        title="One project's settings"
-        description="Choose a project at the top of this page for its review and tools such as CodeGraph. Pi's settings for a project are on Pi's page."
+        title={gt`One project's settings`}
+        description={gt`Choose a project at the top of this page for its review and tools such as CodeGraph. Pi's settings for a project are on Pi's page.`}
       />
     </SettingsSection>
   );
@@ -107,6 +111,9 @@ function ProjectReviewRows({
     { enabled: reviewConsent },
   );
   const store = useGentleAiQuery(environmentId, "reviewStore.survey", { cwd });
+  const m = useMessages();
+  const gt = useGT();
+  const clearLabel = gt({ context: "clear review history" })`Clear`;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [includeInFlight, setIncludeInFlight] = useState(false);
   // The environment's latest job, when it was a reset, reports what it removed.
@@ -132,22 +139,18 @@ function ProjectReviewRows({
   return (
     <>
       <SettingsRow
-        title="Review before delivery"
+        title={gt`Review before delivery`}
         description={
           mode.error ??
-          (review === null
-            ? "Checks agents' changes before they deliver them."
-            : review.overridden
-              ? "Off in this project only."
-              : review.canTurnOn
-                ? "Follows the setting for every project."
-                : "Off for every project. Turn it on under All projects at the top.")
+          (mode.data === null
+            ? gt`Checks agents' changes before they deliver them.`
+            : m(gentleAiReviewCloneSource(mode.data)))
         }
         resetAction={
           review?.overridden ? (
             <SettingResetButton
-              ariaLabel="Reset review before delivery"
-              tooltip="Use the setting for all projects"
+              ariaLabel={gt`Reset review before delivery`}
+              tooltip={gt`Use the setting for all projects`}
               disabled={disabled}
               onClick={() => setHere(true)}
             />
@@ -160,7 +163,7 @@ function ProjectReviewRows({
             )
           ) : (
             <Switch
-              aria-label="Review before delivery in this project"
+              aria-label={gt`Review before delivery in this project`}
               checked={review.checked}
               disabled={disabled || (!review.checked && !review.canTurnOn)}
               onCheckedChange={setHere}
@@ -170,11 +173,11 @@ function ProjectReviewRows({
       />
       {reviewConsent ? (
         <SettingsRow
-          title="Review without asking"
+          title={gt`Review without asking`}
           description={
             consent.error ??
             askFirst?.description ??
-            "Asks before reviewing each risky change in this project."
+            gt`Asks before reviewing each risky change in this project.`
           }
           control={
             askFirst === null ? (
@@ -183,7 +186,7 @@ function ProjectReviewRows({
               )
             ) : (
               <Switch
-                aria-label="Review without asking in this project"
+                aria-label={gt`Review without asking in this project`}
                 checked={askFirst.checked}
                 disabled={disabled || !askFirst.available}
                 onCheckedChange={(always) =>
@@ -195,7 +198,7 @@ function ProjectReviewRows({
         />
       ) : null}
       <SettingsRow
-        title="Review history"
+        title={gt`Review history`}
         description={storeStatus}
         control={
           <Button
@@ -209,20 +212,20 @@ function ProjectReviewRows({
               setConfirmOpen(true);
             }}
           >
-            Clear
+            {clearLabel}
           </Button>
         }
       />
       <GentleAiConfirm
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Clear review history?"
+        title={gt`Clear review history?`}
         description={
           counts !== null && counts.inFlight > 0
-            ? `Removes this checkout's review history. Reviews still in progress (${counts.inFlight}) block it unless you remove them too. This cannot be undone.`
-            : "Removes this checkout's review history. This cannot be undone."
+            ? gt`Removes this checkout's review history. Reviews still in progress (${{ inFlight: counts.inFlight }}) block it unless you remove them too. This cannot be undone.`
+            : gt`Removes this checkout's review history. This cannot be undone.`
         }
-        confirmLabel="Clear"
+        confirmLabel={clearLabel}
         destructive
         onConfirm={() =>
           run(
@@ -237,7 +240,7 @@ function ProjectReviewRows({
                 checked={includeInFlight}
                 onCheckedChange={(checked) => setIncludeInFlight(checked === true)}
               />
-              Also remove reviews in progress
+              <T>Also remove reviews in progress</T>
             </Label>
           </div>
         ) : null}
@@ -255,10 +258,11 @@ function ToolRows({
   onError,
   cwd,
 }: GentleAiSectionProps & { readonly cwd: string }) {
+  const gt = useGT();
   const tools = useGentleAiQuery(environmentId, "tools.list", { cwd });
   const names = gentleAiNames(status);
   if (tools.error)
-    return <SettingsRow title="Community tools unavailable" description={tools.error} />;
+    return <SettingsRow title={gt`Community tools unavailable`} description={tools.error} />;
   if (tools.data === null)
     return (
       <SettingsRow
@@ -277,7 +281,7 @@ function ToolRows({
             tone="muted"
             render={<a href={tool.repoUrl} rel="noreferrer noopener" target="_blank" />}
           >
-            Repository
+            <T>Repository</T>
           </InlineButton>
         </>
       }
@@ -293,7 +297,9 @@ function ToolRows({
             )
           }
         >
-          {gentleAiToolInstalled(tool) ? "Reinstall" : "Install"}
+          {gentleAiToolInstalled(tool)
+            ? gt({ context: "reinstall a tool" })`Reinstall`
+            : gt({ context: "install a tool" })`Install`}
         </Button>
       }
     />

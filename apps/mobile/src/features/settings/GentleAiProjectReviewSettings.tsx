@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, GentleAiJobMethod, GentleAiParams } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
+import { useGT, useMessages } from "gt-react-native";
 import { Alert, Pressable } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -22,6 +23,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { canMaintainEnvironment } from "./environment-maintenance";
+import { gentleAiReviewCloneSource } from "@t3tools/client-runtime/state/gentle-ai-project-review-source";
 import { useGentleAiQuery } from "./SettingsGentleAiRouteScreen";
 
 /**
@@ -50,6 +52,8 @@ function ProjectReview(props: {
   const { environmentId, workspaceRoot: cwd } = props;
   const session = useAtomValue(environmentSession.sessionStateValueAtom(environmentId));
   const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
+  const m = useMessages();
+  const gt = useGT();
   const mode = useGentleAiQuery(environmentId, "review.status", { cwd });
   const store = useGentleAiQuery(environmentId, "reviewStore.survey", { cwd });
   const consent = useGentleAiQuery(
@@ -71,7 +75,7 @@ function ProjectReview(props: {
     void start({ environmentId, input: { method, params } }).then((result) => {
       if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
       const failure = squashAtomCommandFailure(result);
-      Alert.alert("Gentle AI", failure instanceof Error ? failure.message : "Try again.");
+      Alert.alert(gt`Gentle AI`, failure instanceof Error ? failure.message : gt`Try again.`);
     });
 
   const review = mode.data === null ? null : gentleAiProjectReview(mode.data);
@@ -80,22 +84,17 @@ function ProjectReview(props: {
       ? null
       : gentleAiProjectReviewConsent(mode.data, consent.data);
   const counts = store.data === null ? null : gentleAiReviewStoreSummary(store.data);
+  const clearLabel = gt({ context: "clear review history" })`Clear`;
   const canClear = counts !== null && (counts.removable > 0 || counts.inFlight > 0);
 
   return (
-    <SettingsSection title={`Gentle AI · ${props.environmentLabel}`}>
+    <SettingsSection title={gt`Gentle AI · ${{ environment: props.environmentLabel }}`}>
       <SettingsSwitchRow
         icon="checkmark.circle"
-        label="Review before delivery"
+        label={gt`Review before delivery`}
         subtitle={
           mode.error ??
-          (review === null
-            ? "Reading…"
-            : review.overridden
-              ? "Off in this project only."
-              : review.canTurnOn
-                ? "Follows the setting for every project."
-                : "Off for every project. Turn it on from Gentle AI settings.")
+          (mode.data === null ? gt`Reading…` : m(gentleAiReviewCloneSource(mode.data)))
         }
         value={review?.checked ?? false}
         disabled={disabled || review === null || (!review.checked && !review.canTurnOn)}
@@ -104,8 +103,8 @@ function ProjectReview(props: {
       {props.reviewConsent ? (
         <SettingsSwitchRow
           icon="bolt.circle"
-          label="Review without asking"
-          subtitle={consent.error ?? (askFirst === null ? "Reading…" : askFirst.description)}
+          label={gt`Review without asking`}
+          subtitle={consent.error ?? (askFirst === null ? gt`Reading…` : askFirst.description)}
           value={askFirst?.checked ?? false}
           disabled={disabled || askFirst === null || !askFirst.available}
           onValueChange={(always) =>
@@ -115,24 +114,24 @@ function ProjectReview(props: {
       ) : null}
       <ListRowLayout
         icon="doc.text"
-        label="Review history"
+        label={gt`Review history`}
         description={
-          store.error ?? (counts === null ? "Reading…" : gentleAiReviewHistoryLabel(counts))
+          store.error ?? (counts === null ? gt`Reading…` : gentleAiReviewHistoryLabel(counts))
         }
         disabled={disabled || !canClear}
         accessory={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Clear review history"
+            accessibilityLabel={gt`Clear review history`}
             disabled={disabled || !canClear}
             onPress={() =>
               Alert.alert(
-                "Clear review history?",
-                "Removes this checkout's review history. This cannot be undone.",
+                gt`Clear review history?`,
+                gt`Removes this checkout's review history. This cannot be undone.`,
                 [
-                  { text: "Cancel", style: "cancel" },
+                  { text: gt`Cancel`, style: "cancel" },
                   {
-                    text: "Clear",
+                    text: clearLabel,
                     style: "destructive",
                     onPress: () => startJob("reviewStore.reset", { cwd }),
                   },
@@ -141,7 +140,7 @@ function ProjectReview(props: {
             }
             className="min-h-11 justify-center rounded-full bg-subtle-strong px-4 disabled:opacity-40"
           >
-            <Text className="text-sm font-t3-medium text-foreground">Clear</Text>
+            <Text className="text-sm font-t3-medium text-foreground">{clearLabel}</Text>
           </Pressable>
         }
       />
