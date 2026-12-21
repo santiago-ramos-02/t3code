@@ -99,6 +99,12 @@ const VALGRIND_FRAME_LOCATION_PATTERN = new RegExp(
   String.raw`^==\d+== +(?:at|by) 0x[\dA-F]+: .+ \((?! )((?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*:\d+)\)$`,
   "du",
 );
+// rustc points at a Rust source as given after an arrow, e.g. ` --> src/main.rs:2:18`.
+// The path runs to the line and column that end the row, spaces included.
+const RUSTC_LOCATION_PATTERN = new RegExp(
+  String.raw`(?<=^ *--> )(?! )(?:[A-Za-z]:)?(?:${BARE_CHAR}|[ \\/])+\.rs:\d+:\d+$`,
+  "u",
+);
 // psql names a `-f` or `\i` script as given, e.g. `psql:setup.sql:2: ERROR:  syntax error`.
 // The path runs to the line, spaces included.
 const PSQL_LOCATION_PATTERN = new RegExp(
@@ -248,9 +254,9 @@ const GO_CONFIG_LOCATION_PATTERN = /^go\.(?:mod|work):\d+(?=: )/u;
 const BASH_SPACED_SCRIPT_PATTERN =
   /^(?:(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)(?=[^:"`<>\r\n]* )[^:"`<>\r\n]*[^\s:\\/"'`<>\r\n]|(?=[^:|[\]"`<>\r\n]*[\\/])(?=[^:|[\]"`<>\r\n]* )[\p{L}\p{M}\p{N}._$@](?:[^\s:|[\]"`<>]| (?! ))*[^\s:\\/"'`<>|[\]]|(?=[^:\r\n]* )[^:\s][^:\r\n]*\.(?:sh|bash))(?=: line \d+: )/u;
 // Lua does not quote a script path with spaces in an error, after the program, or in a traceback,
-// e.g. `lua: my dir/t.lua:2: boom` and `\tmy dir/t.lua:2: in main chunk`.
+// e.g. `lua: my dir/t.lua:2: boom`, `luajit: my dir/t.lua:2: boom` and `\tmy dir/t.lua:2: in main chunk`.
 const LUA_SPACED_LOCATION_PATTERN = new RegExp(
-  String.raw`^(?:luac?(?:5\.\d)?: |\s+(?=\S)(?=[^:]*\.lua:\d+: in ))((?=[^:]* )(?!\s)(?:${BARE_CHAR}|[ /])+\.lua:\d+)(?=: )`,
+  String.raw`^(?:lua(?:c|jit)?(?:5\.\d)?: |\s+(?=\S)(?=[^:]*\.lua:\d+: in ))((?=[^:]* )(?!\s)(?:${BARE_CHAR}|[ /])+\.lua:\d+)(?=: )`,
   "du",
 );
 // Icarus Verilog does not quote paths with spaces either, e.g. `my dir/bad.v:3: syntax error`.
@@ -906,10 +912,22 @@ function extractUnframedLinks(
     const text = trimClosingDelimiters(raw, emphasis);
     const uri = new URL(text);
     const position = /:(\d+)(?::(\d+))?$/u.exec(uri.pathname + uri.search + uri.hash);
-    const filename = uri.pathname.slice(0, position?.index).replace(/^\/([a-z])%3a\//iu, "/$1:/");
+    // Only a Node stack frame reads a line and column after its query or fragment; an ordinary
+    // file URL keeps its own query and fragment, including a literal trailing `:number`.
+    const filePosition =
+      position && (location !== undefined || position.index < uri.pathname.length)
+        ? position
+        : null;
+    const filename = uri.pathname
+      .slice(0, filePosition?.index)
+      .replace(/^\/([a-z])%3a\//iu, "/$1:/");
     if (filename === "/" || /%00|^\/(?:\/|%2f|%5c)/iu.test(filename)) return [];
-    const hash = position ? `#L${position[1]}${position[2] ? `C${position[2]}` : ""}` : uri.hash;
-    return [{ kind: "path", text: `file://${filename}${hash}`, start, end: start + text.length }];
+    const trailing = filePosition
+      ? `#L${filePosition[1]}${filePosition[2] ? `C${filePosition[2]}` : ""}`
+      : `${uri.search}${uri.hash}`;
+    return [
+      { kind: "path", text: `file://${filename}${trailing}`, start, end: start + text.length },
+    ];
   });
   const urlMatches = collectMatches(
     line,
@@ -1027,6 +1045,10 @@ function extractUnframedLinks(
   const valgrindFrameFile = valgrindFrame?.indices?.[1]
     ? { 0: valgrindFrame[1] ?? "", index: valgrindFrame.indices[1][0] }
     : null;
+  const rustcFile =
+    continues || !separatedLine.includes("--> ")
+      ? null
+      : RUSTC_LOCATION_PATTERN.exec(separatedLine);
   const psqlFile =
     continues || !separatedLine.startsWith("psql:")
       ? null
@@ -1072,6 +1094,7 @@ function extractUnframedLinks(
       ...(includeFile ? [includeFile] : []),
       ...(gdbFrameFile ? [gdbFrameFile] : []),
       ...(valgrindFrameFile ? [valgrindFrameFile] : []),
+      ...(rustcFile ? [rustcFile] : []),
       ...(psqlFile ? [psqlFile] : []),
       ...(xmllintFile ? [xmllintFile] : []),
       ...(xsltprocFile ? [xsltprocFile] : []),
