@@ -994,7 +994,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         : undefined;
       if (gentlePermission !== undefined) {
         yield* desktopSessions.register(input.threadId, desktop);
-        yield* gentlePermission.attempt(input.runtimePolicy.runtimeMode).pipe(
+        yield* gentlePermission.want(input.runtimePolicy.runtimeMode);
+        yield* gentlePermission.attempt.pipe(
           // Gentle's channel may not be loaded yet when Pi has just started.
           Effect.retry({ schedule: Schedule.spaced("2 seconds"), times: 4 }),
           Effect.ignore,

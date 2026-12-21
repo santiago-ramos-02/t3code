@@ -35,35 +35,53 @@ const apply = Effect.fn("GentlePermission.apply")(function* (
   yield* session.call("set_permission_mode", { mode: target, persist: false }, SYNC_TIMEOUT_MS);
 });
 
+/** The longest a turn waits on Gentle before it starts anyway. */
+const TURN_BUDGET = "5 seconds";
+
 export interface GentlePermissionSync {
-  /** One attempt; fails with Gentle's error so a caller can try again. */
-  readonly attempt: (runtimeMode: RuntimeMode) => Effect.Effect<void, GentleDesktopError>;
-  /** One attempt that logs a failure and carries on: a turn never waits on Gentle's answer. */
+  /** Records the thread's access mode as the one Gentle should follow. */
+  readonly want: (runtimeMode: RuntimeMode) => Effect.Effect<void>;
+  /** Applies the latest wanted mode; fails with Gentle's error so a caller can try again. */
+  readonly attempt: Effect.Effect<void, GentleDesktopError>;
+  /** Wants the turn's mode and applies it, logging a failure: a turn never waits past its budget. */
   readonly sync: (runtimeMode: RuntimeMode) => Effect.Effect<void>;
 }
 
 export const makeGentlePermissionSync = (session: PiDesktopSession): GentlePermissionSync => {
   // The session start and the first turn can both sync; one at a time keeps them from racing.
   const permit = Semaphore.makeUnsafe(1);
-  // Only a change of the thread's mode reaches Gentle, so a mode the user set in Gentle itself
-  // (a chat command, the terminal) lasts until they next change the thread's access mode.
+  // Each attempt applies the latest wanted mode, so a late session-start retry never undoes a
+  // newer turn's mode. Only a change of the thread's mode reaches Gentle, so a mode the user set
+  // in Gentle itself (a chat command, the terminal) lasts until the thread's access mode changes.
+  let wanted: RuntimeMode | undefined;
   let applied: RuntimeMode | undefined;
-  const attempt = (runtimeMode: RuntimeMode) =>
-    permit.withPermits(1)(
-      runtimeMode === applied
-        ? Effect.void
-        : apply(session, runtimeMode).pipe(
-            Effect.tap(() =>
-              Effect.sync(() => {
-                applied = runtimeMode;
-              }),
-            ),
-          ),
-    );
+  const want = (runtimeMode: RuntimeMode) =>
+    Effect.sync(() => {
+      wanted = runtimeMode;
+    });
+  const attempt = permit.withPermits(1)(
+    Effect.suspend(() => {
+      const target = wanted;
+      if (target === undefined || target === applied) return Effect.void;
+      return apply(session, target).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            applied = target;
+          }),
+        ),
+      );
+    }),
+  );
   return {
+    want,
     attempt,
     sync: (runtimeMode) =>
-      attempt(runtimeMode).pipe(
+      want(runtimeMode).pipe(
+        Effect.andThen(attempt),
+        Effect.timeoutOrElse({
+          duration: TURN_BUDGET,
+          orElse: () => Effect.logWarning("Gentle's permission mode did not answer in time."),
+        }),
         Effect.catch((error) =>
           Effect.logWarning("Could not sync Gentle's permission mode.", {
             code: error.code,
