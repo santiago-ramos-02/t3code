@@ -120,6 +120,30 @@ In Pi threads, the subagents one turn starts appear together as an **ODD workflo
 the phase each one works in, such as exploring, implementing, or checking. Open the workflow to
 see its agents and open any agent's own thread.
 
+## Control a running Pi thread
+
+While a Pi thread with Gentle AI on is running, T3 Code reaches into its Gentle session:
+
+- **Subagents and jobs.** In the subagent bar, open a Gentle subagent to follow its transcript
+  as it works, or stop it. Background jobs in the thread's background work show their latest
+  output and can be stopped.
+- **Access mode.** The thread's access mode sets Gentle's permission mode for that session:
+  supervised runs Gentle in Normal, auto-accept edits in Auto, and full access in YOLO. T3 Code
+  never chooses Super-YOLO and never saves the mode as Gentle's default. A mode you change inside
+  Gentle lasts until you next change the thread's access mode; the Gentle menu shows it while it
+  differs.
+- **This thread's profile.** The Gentle menu shows which profile the thread runs and why, and can
+  use another profile in this thread only or clear that choice. The project and global profiles
+  above it are unchanged.
+- **Background subagents** turn on or off from the Gentle menu, after Gentle's own confirmation.
+- **Credentials** lists each provider the session can use and reloads them, so a sign-in you
+  just made in a terminal reaches the running session without a restart.
+- **Open design** opens a design the agent is drawing in T3 Code's preview. On mobile it needs
+  the environment's preview tunnel.
+
+These controls appear once the thread's Pi session is running and its gentle-pi version offers
+them.
+
 ## Turn Gentle AI off for a thread
 
 In a new thread, open the Gentle AI chip in the composer and clear **Gentle AI**; the
