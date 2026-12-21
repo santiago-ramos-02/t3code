@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
 import { gentleDesktopSupports } from "@t3tools/client-runtime/state/gentle-desktop";
 import {
-  gentleCredentialDetail,
+  gentleCredentialGroups,
   gentleCredentialsReloadHeadline,
   gentleDesignPageUrl,
 } from "@t3tools/client-runtime/state/gentle-desktop-session";
@@ -50,20 +50,22 @@ export function useGentleSessionMenu(input: {
   const canOpenDesign =
     permitted && gentleDesktopSupports(state, "get_design_canvas") && canvas?.running === true;
 
-  const providerLine = (provider: GentleDesktopAuthProvider) => {
-    const name = provider.displayName ?? provider.provider;
-    const detail = gentleCredentialDetail(provider, resolve);
-    return gt`${{ name }}: ${{ detail }}`;
-  };
   const providerLines = (
     providers: ReadonlyArray<GentleDesktopAuthProvider>,
     truncated: boolean,
-  ) => [
-    providers.length === 0
-      ? gt`This session knows no providers.`
-      : providers.map(providerLine).join("\n"),
-    ...(truncated ? [gt`Only the first providers are listed.`] : []),
-  ];
+  ) => {
+    if (providers.length === 0) return [gt`This session knows no providers.`];
+    const { configured, notConfigured } = gentleCredentialGroups(providers, resolve);
+    return [
+      ...(configured.length === 0
+        ? []
+        : [configured.map(({ name, detail }) => gt`${{ name }}: ${{ detail }}`).join("\n")]),
+      ...(notConfigured === null
+        ? []
+        : [gt`${{ name: notConfigured.label }}: ${{ detail: notConfigured.names }}`]),
+      ...(truncated ? [gt`Only the first providers are listed.`] : []),
+    ];
+  };
 
   const reload = async () => {
     setBusy(true);
@@ -135,11 +137,12 @@ export function useGentleSessionMenu(input: {
     ? {
         id: "gentle-credentials",
         title: gt`Credentials`,
-        image: "key",
+        image: "lock",
         subactions: [
           {
             id: CREDENTIALS_STATUS,
             title: gt`View credentials`,
+            image: "eye",
             ...(busy ? { attributes: { disabled: true } } : {}),
           },
           ...(canReloadCredentials
@@ -161,7 +164,7 @@ export function useGentleSessionMenu(input: {
     ? {
         id: "gentle-design",
         title: gt`Open design`,
-        image: "paintpalette",
+        image: "paintbrush",
         subactions:
           tunnelOff || designs.length === 0
             ? [

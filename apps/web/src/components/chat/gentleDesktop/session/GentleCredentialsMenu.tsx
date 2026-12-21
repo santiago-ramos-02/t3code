@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { gentleDesktopSupports } from "@t3tools/client-runtime/state/gentle-desktop";
 import {
-  gentleCredentialDetail,
+  gentleCredentialGroups,
   gentleCredentialsReloadHeadline,
 } from "@t3tools/client-runtime/state/gentle-desktop-session";
 import type {
@@ -102,27 +102,7 @@ export function GentleCredentialsMenu(props: {
             <T>This session knows no providers.</T>
           </div>
         ) : (
-          <ul className="px-1 py-0.5">
-            {snapshot.providers.map((provider) => (
-              <li
-                key={provider.provider}
-                className="flex items-baseline gap-3 rounded-sm px-1 py-1 text-sm"
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {provider.displayName ?? provider.provider}
-                </span>
-                <span
-                  className={
-                    provider.configured
-                      ? "shrink-0 text-xs"
-                      : "shrink-0 text-muted-foreground text-xs"
-                  }
-                >
-                  {gentleCredentialDetail(provider, resolve)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <CredentialList groups={gentleCredentialGroups(snapshot.providers, resolve)} />
         )}
         {snapshot?.truncated === true ? (
           <div className="px-2 py-1 text-muted-foreground text-xs">
@@ -158,5 +138,32 @@ export function GentleCredentialsMenu(props: {
         ) : null}
       </MenuSubPopup>
     </MenuSub>
+  );
+}
+
+/** Configured providers as rows, then every unconfigured one named in a single muted line. */
+function CredentialList(props: { readonly groups: ReturnType<typeof gentleCredentialGroups> }) {
+  const { configured, notConfigured } = props.groups;
+  return (
+    <div className="px-1 py-0.5">
+      {configured.length === 0 ? null : (
+        <ul>
+          {configured.map((provider) => (
+            <li
+              key={provider.provider}
+              className="flex items-baseline gap-3 rounded-sm px-1 py-1 text-sm"
+            >
+              <span className="min-w-0 flex-1 truncate">{provider.name}</span>
+              <span className="shrink-0 text-xs">{provider.detail}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {notConfigured === null ? null : (
+        <p className="px-1 py-1 text-muted-foreground text-xs">
+          <span className="font-medium">{notConfigured.label}</span>: {notConfigured.names}
+        </p>
+      )}
+    </div>
   );
 }

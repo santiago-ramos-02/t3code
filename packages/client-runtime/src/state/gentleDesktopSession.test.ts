@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   gentleCredentialDetail,
+  gentleCredentialGroups,
   gentleCredentialsReloadHeadline,
   gentleDesignPageUrl,
 } from "./gentleDesktopSession.ts";
@@ -54,6 +55,50 @@ describe("gentleCredentialDetail", () => {
     expect(gentleCredentialDetail({ configured: false, type: null, source: null })).toBe(
       "Not configured",
     );
+  });
+});
+
+describe("gentleCredentialGroups", () => {
+  it("lists configured providers first and names the rest in one line", () => {
+    expect(
+      gentleCredentialGroups([
+        {
+          provider: "bedrock",
+          displayName: "Amazon Bedrock",
+          configured: false,
+          type: null,
+          source: null,
+        },
+        {
+          provider: "openai",
+          displayName: "OpenAI",
+          configured: true,
+          type: "oauth",
+          source: "stored",
+        },
+        { provider: "groq", configured: false, type: null, source: null },
+        {
+          provider: "google",
+          displayName: "Google",
+          configured: true,
+          type: "api_key",
+          source: "environment",
+        },
+      ]),
+    ).toEqual({
+      configured: [
+        { provider: "openai", name: "OpenAI", detail: "OAuth · Pi credential store" },
+        { provider: "google", name: "Google", detail: "API key · Environment" },
+      ],
+      notConfigured: { label: "Not configured", names: "Amazon Bedrock, groq" },
+    });
+  });
+
+  it("has no not-configured line when every provider is configured", () => {
+    expect(
+      gentleCredentialGroups([{ provider: "openai", configured: true, type: null, source: null }])
+        .notConfigured,
+    ).toBeNull();
   });
 });
 

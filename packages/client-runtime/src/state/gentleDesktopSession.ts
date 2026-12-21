@@ -42,6 +42,35 @@ export function gentleCredentialDetail(
   return type ?? source ?? resolve(msg("Configured"));
 }
 
+/**
+ * A session's credentials as a reader scans them: each configured provider with its detail, then
+ * every other provider's name in one line, since Pi lists dozens it has no credential for.
+ */
+export function gentleCredentialGroups(
+  providers: ReadonlyArray<GentleDesktopAuthProvider>,
+  resolve: M = mSource,
+) {
+  const unconfigured = providers.filter((provider) => !provider.configured);
+  return {
+    configured: providers
+      .filter((provider) => provider.configured)
+      .map((provider) => ({
+        provider: provider.provider,
+        name: provider.displayName ?? provider.provider,
+        detail: gentleCredentialDetail(provider, resolve),
+      })),
+    notConfigured:
+      unconfigured.length === 0
+        ? null
+        : {
+            label: resolve(msg("Not configured")),
+            names: unconfigured
+              .map((provider) => provider.displayName ?? provider.provider)
+              .join(", "),
+          },
+  };
+}
+
 /** What a credentials reload did, in one sentence. */
 export function gentleCredentialsReloadHeadline(
   outcome: Pick<GentleDesktopCredentialsReload, "aborted" | "failedProviders">,
