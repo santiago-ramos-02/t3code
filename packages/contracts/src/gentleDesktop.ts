@@ -440,13 +440,6 @@ export const GENTLE_DESKTOP_UNAVAILABLE_STATE: GentleDesktopSessionState = {
   capabilities: { methods: [], events: [] },
 };
 
-/** Error codes T3 Code adds to Gentle's own (`invalid_request`, `not_found`, `jobs_unavailable`, ...). */
-export const GENTLE_DESKTOP_LOCAL_ERROR_CODES = [
-  "unavailable",
-  "timeout",
-  "invalid_response",
-] as const;
-
 /**
  * A failed call. `code` is Gentle's own error code, or `unavailable` for a thread that is not a
  * Pi thread with Gentle AI on, has no live session, or whose Gentle lacks the method; `timeout`

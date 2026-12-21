@@ -18,7 +18,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { piRecordField, piRecordNumber, piRecordString, type PiRpcRecord } from "./rpc.ts";
 
-export const PI_DESKTOP_COMMAND = "gentle:desktop";
+const PI_DESKTOP_COMMAND = "gentle:desktop";
 export const PI_DESKTOP_WIDGET_KEY = "gentle-desktop-rpc";
 
 const PI_DESKTOP_SCHEMA = "gentle-shell.desktop-rpc/v1";

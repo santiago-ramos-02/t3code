@@ -30,7 +30,7 @@ import {
 } from "./runtime.ts";
 
 /** Gentle has no event for a subagent's transcript or a job's output, so an open view polls. */
-export const GENTLE_POLL_INTERVAL_MS = 2_000;
+const GENTLE_POLL_INTERVAL_MS = 2_000;
 
 const JOB_NATIVE_PREFIX = "gentle:job:";
 const AGENT_NATIVE_PREFIX = "gentle:";
@@ -92,7 +92,7 @@ export function deriveGentleSubagentBarTarget(
   return agentId === "" ? null : { rootThreadId, agentId, projectedActive };
 }
 
-export function findGentleAgent(
+function findGentleAgent(
   agents: ReadonlyArray<GentleDesktopSubagent> | undefined,
   agentId: string | null,
 ): GentleDesktopSubagent | undefined {
@@ -105,7 +105,7 @@ const ACTIVE_AGENT_STATUSES: ReadonlySet<GentleDesktopSubagent["status"]> = new 
   "waiting",
 ]);
 
-export const isGentleAgentActive = (agent: Pick<GentleDesktopSubagent, "status">) =>
+const isGentleAgentActive = (agent: Pick<GentleDesktopSubagent, "status">) =>
   ACTIVE_AGENT_STATUSES.has(agent.status);
 
 /** Gentle cancels a queued or running subagent; a waiting one is waiting on its parent. */
@@ -233,10 +233,10 @@ export function gentleDesktopErrorMessage(error: unknown, resolve: M = mSource):
   return errorDisplayMessage(error, resolve) ?? resolve(msg("Something went wrong. Try again."));
 }
 
-export const readGentleSubagentThread = (result: GentleDesktopResult) =>
+const readGentleSubagentThread = (result: GentleDesktopResult) =>
   result.method === "get_subagent_thread" ? result.data : null;
 
-export const readGentleJobOutput = (result: GentleDesktopResult): GentleDesktopJobOutput | null =>
+const readGentleJobOutput = (result: GentleDesktopResult): GentleDesktopJobOutput | null =>
   result.method === "get_job_output" ? result.data : null;
 
 export const readGentleBackgroundSubagentsState = (result: GentleDesktopResult) =>
@@ -342,7 +342,7 @@ export function startGentleJobOutputRead(input: {
   });
 }
 
-export const gentleSubagentThreadCall = (
+const gentleSubagentThreadCall = (
   id: string,
   sinceVersion: number | undefined,
 ): GentleDesktopCall => ({
@@ -354,10 +354,8 @@ export const gentleSubagentThreadCall = (
  * Whether a Gentle subagent can still gain transcript items: Gentle's own word when it lists the
  * agent, otherwise what the thread shows.
  */
-export const isGentleSubagentLive = (
-  agent: GentleDesktopSubagent | undefined,
-  projectedActive: boolean,
-) => (agent === undefined ? projectedActive : isGentleAgentActive(agent));
+const isGentleSubagentLive = (agent: GentleDesktopSubagent | undefined, projectedActive: boolean) =>
+  agent === undefined ? projectedActive : isGentleAgentActive(agent);
 
 const POLICY_LABELS = { on: msg("On"), off: msg("Off") } as const;
 
