@@ -1,4 +1,6 @@
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { MemoryObservation } from "@t3tools/contracts";
+import { type M, mSource, part, plural, T, useGT, useMessages } from "gt-react";
 import {
   BlocksIcon,
   BrainIcon,
@@ -11,20 +13,19 @@ import {
   LightbulbIcon,
   type LucideIcon,
   ScrollTextIcon,
+  RadarIcon,
   ShapesIcon,
   SlidersHorizontalIcon,
-  SparklesIcon,
   UserRoundIcon,
 } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { memoryIsoTime } from "./memoryModel";
 
 /** How long ago an Engram time was, or the time itself when it cannot be read. */
-export const memoryTimeLabel = (value: string) => {
+export const memoryTimeLabel = (value: string, resolve: M = mSource) => {
   const iso = memoryIsoTime(value);
-  return iso === "" ? value : formatRelativeTimeLabel(iso);
+  return iso === "" ? value : formatRelativeTimeLabel(iso, resolve);
 };
 
 const ICON_BY_TYPE: Record<string, LucideIcon> = {
@@ -36,7 +37,7 @@ const ICON_BY_TYPE: Record<string, LucideIcon> = {
   bugfix: BugIcon,
   discovery: CompassIcon,
   learning: LightbulbIcon,
-  passive: SparklesIcon,
+  passive: RadarIcon,
   session_summary: ScrollTextIcon,
 };
 
@@ -77,6 +78,8 @@ export function MemoryFacts(props: {
   readonly className?: string;
 }) {
   const { observation } = props;
+  const gt = useGT();
+  const messages = useMessages();
   const iso = memoryIsoTime(observation.createdAt);
   const edits = observation.revisionCount - 1;
   return (
@@ -93,19 +96,23 @@ export function MemoryFacts(props: {
       {observation.project ? (
         <li className="flex min-w-0 items-center gap-1">
           <FolderIcon aria-hidden />
-          <span className="sr-only">Project </span>
+          <span className="sr-only">
+            <T>Project</T>{" "}
+          </span>
           <span className="truncate">{observation.project}</span>
         </li>
       ) : null}
       <li className="flex items-center gap-1">
         <ClockIcon aria-hidden />
-        <span className="sr-only">Saved </span>
-        <time dateTime={iso || undefined}>{memoryTimeLabel(observation.createdAt)}</time>
+        <span className="sr-only">
+          <T>Saved</T>{" "}
+        </span>
+        <time dateTime={iso || undefined}>{memoryTimeLabel(observation.createdAt, messages)}</time>
       </li>
       {edits > 0 ? (
         <li className="flex items-center gap-1">
           <HistoryIcon aria-hidden />
-          Updated {edits} {edits === 1 ? "time" : "times"}
+          {gt`${plural({ count: edits }, { one: part`Updated ${{ count: edits }} time`, other: part`Updated ${{ count: edits }} times` })}`}
         </li>
       ) : null}
     </ul>
