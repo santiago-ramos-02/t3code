@@ -101,11 +101,14 @@ export function useGentleThreadMenu(input: {
       return;
     }
     const notes = gentleNotesSummary(answer.notes);
-    Alert.alert(
+    const outcome =
       answer.status === "applied"
         ? gt`Using ${{ profile: answer.profile }} in this thread`
-        : gt`${{ profile: answer.profile }} was not applied`,
-      notes.text === "" ? undefined : notes.text,
+        : gt`${{ profile: answer.profile }} was not applied`;
+    // Android draws an empty body for a title-only alert, so the outcome is always the message.
+    Alert.alert(
+      gt`This thread's profile`,
+      notes.text === "" ? outcome : `${outcome}\n\n${notes.text}`,
     );
   };
 
@@ -115,6 +118,7 @@ export function useGentleThreadMenu(input: {
     setBusy(null);
     if (result?.method !== "clear_profile_binding") return;
     Alert.alert(
+      gt`This thread's profile`,
       result.data.status === "not_cleared"
         ? gt`Gentle could not clear this thread's profile`
         : result.data.status === "cleared"
@@ -135,29 +139,33 @@ export function useGentleThreadMenu(input: {
             image: "person.crop.circle",
             subactions: [
               {
+                // Names the profile in use and why, as web's "This thread" group does.
                 id: "thread-profile-why",
-                title: gt`${select(
-                  { kind: binding.kind },
-                  {
-                    explicit: "Chosen for this thread",
-                    inherited: "The profile this thread started with",
-                    follow: "Follows the shared profile",
-                    other: "Read live from the shared profile",
-                  },
-                )}`,
-                ...(binding.origin === null || binding.kind === "explicit"
-                  ? {}
-                  : {
-                      subtitle: gt`From ${select(
-                        { origin: binding.origin },
-                        {
-                          local: "this clone's pin",
-                          repo: "the repository",
-                          global: "the global default",
-                          other: "this thread",
-                        },
-                      )}`,
-                    }),
+                title: binding.profile ?? gt`No profile, the default routing`,
+                subtitle: [
+                  gt`${select(
+                    { kind: binding.kind },
+                    {
+                      explicit: "Chosen for this thread",
+                      inherited: "The profile this thread started with",
+                      follow: "Follows the shared profile",
+                      other: "Read live from the shared profile",
+                    },
+                  )}`,
+                  ...(binding.origin === null || binding.kind === "explicit"
+                    ? []
+                    : [
+                        gt`From ${select(
+                          { origin: binding.origin },
+                          {
+                            local: "this clone's pin",
+                            repo: "the repository",
+                            global: "the global default",
+                            other: "this thread",
+                          },
+                        )}`,
+                      ]),
+                ].join(" · "),
                 attributes: { disabled: true },
               },
               ...(canApply
@@ -174,7 +182,7 @@ export function useGentleThreadMenu(input: {
                     {
                       id: CLEAR_EVENT,
                       title: gt`Clear this thread's profile`,
-                      image: "person.crop.circle.badge.xmark",
+                      image: "person.fill.xmark",
                       ...disabled,
                     },
                   ]
@@ -189,7 +197,7 @@ export function useGentleThreadMenu(input: {
             id: "thread-permission",
             title: gt`Gentle permission: ${{ mode: drift }}`,
             subtitle: gt`This thread's access mode sets ${{ mode: gentlePermissionModeFor(thread.runtimeMode) }}`,
-            image: "lock.shield",
+            image: "lock",
             attributes: { disabled: true },
           },
         ]),

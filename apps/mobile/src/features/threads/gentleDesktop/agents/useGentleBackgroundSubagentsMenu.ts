@@ -109,7 +109,7 @@ export function useGentleBackgroundSubagentsMenu(input: {
             id: EVENT,
             title: gt`Background subagents`,
             subtitle: description.problem ?? description.summary,
-            image: "square.stack.3d.up",
+            image: "person.2",
             state: state.effective === "on" ? "on" : "off",
             ...(changing || state.capability === "absent"
               ? { attributes: { disabled: true } }

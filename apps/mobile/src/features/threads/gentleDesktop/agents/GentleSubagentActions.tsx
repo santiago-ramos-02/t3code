@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../../../components/ui/AppText";
 import { Button } from "../../../../components/ui/Button";
+import { IconButton } from "../../../../components/ui/IconButton";
 import { Sheet } from "../../../../components/ui/Sheet";
 import { useGentleDesktopState } from "../../../../state/gentleDesktop";
 import {
@@ -84,9 +85,11 @@ function GentleSubagentControls(props: {
   if (!canReadTranscript && !stoppable && !canReadJobs) return null;
   return (
     <>
-      <Button
-        label={canReadTranscript ? gt`Transcript` : gt`Jobs`}
-        tone="secondary"
+      {/* An icon, so the bar's whole agent name still fits beside "Open parent" on a phone. */}
+      <IconButton
+        accessibilityLabel={canReadTranscript ? gt`Transcript` : gt`Jobs`}
+        icon={canReadTranscript ? "doc.text" : "server.rack"}
+        variant="tonal"
         onPress={() => setOpen(true)}
       />
       {open ? (
