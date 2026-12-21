@@ -372,11 +372,13 @@ const make = Effect.gen(function* () {
       // Both are scoped to the provider session, as every key a caller passes is:
       // the forwarder scopes the launch's, and the record's names it.
       const key = input.clientRequestId ?? (yield* random.uuidV4());
+      // An explicit strategy wins. Otherwise a remote worktree branches from the peer project's default branch, fetching only its configured remote.
+      // Shared is explicit so the peer's own new-thread default (possibly worktree) does not apply.
       const launchWorkspaceStrategy =
         workspaceStrategy ??
         (input.isolation === "worktree"
           ? { type: "worktree" as const, startFromOrigin: true }
-          : undefined);
+          : { type: "root" as const });
       const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
       const launched = yield* forwarding
@@ -386,10 +388,7 @@ const make = Effect.gen(function* () {
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),
-          // An explicit strategy wins. Otherwise a remote worktree branches from the peer project's default branch, fetching only its configured remote.
-          ...(launchWorkspaceStrategy === undefined
-            ? {}
-            : { workspaceStrategy: launchWorkspaceStrategy }),
+          workspaceStrategy: launchWorkspaceStrategy,
           message: task,
           clientRequestId: `delegate:${scope.thread.threadId}:${key}`,
           // The thread there shows it is this thread's subagent, with a way back.
