@@ -91,7 +91,7 @@ function GentleSubagentControls(props: {
       {canReadTranscript ? (
         <Button size="sm" variant="ghost" onClick={() => setTranscriptOpen(true)}>
           <ScrollTextIcon />
-          <span className="@max-[420px]/composer-surface:sr-only">
+          <span className="@max-[640px]/composer-surface:sr-only">
             <T>Transcript</T>
           </span>
         </Button>
@@ -99,7 +99,7 @@ function GentleSubagentControls(props: {
       {stoppable ? (
         <Button size="sm" variant="ghost" disabled={stopping} onClick={() => void requestStop()}>
           {stopping ? <Spinner aria-hidden role="presentation" /> : <SquareIcon />}
-          <span className="@max-[420px]/composer-surface:sr-only">
+          <span className="@max-[640px]/composer-surface:sr-only">
             {stopping ? <T>Stopping…</T> : <T>Stop</T>}
           </span>
         </Button>
@@ -107,7 +107,7 @@ function GentleSubagentControls(props: {
       {canReadJobs ? (
         <Button size="sm" variant="ghost" onClick={() => setJobsOpen(true)}>
           <ListChecksIcon />
-          <span className="@max-[420px]/composer-surface:sr-only">
+          <span className="@max-[640px]/composer-surface:sr-only">
             <T>Jobs</T>
           </span>
         </Button>
