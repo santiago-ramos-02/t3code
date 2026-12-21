@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
+import { gentleJobIdOfTask } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -25,6 +26,7 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { InlineButton } from "../ui/button";
 import { BackgroundWorkStatus } from "./AgentElapsed";
+import { GentleJobRowControls } from "./gentleDesktop/agents/GentleJobRowControls";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -99,7 +101,9 @@ function buildBackgroundSections(
         (describedApart && description !== lineLabel) ||
         (!!command && command.trim() !== lineLabel) ||
         !!childThreadId ||
-        !!agent;
+        !!agent ||
+        // A Gentle job's row adds its output and Stop, which the line does not offer.
+        gentleJobIdOfTask(task.taskId) !== null;
       return {
         task,
         item,
@@ -350,6 +354,13 @@ function BackgroundWorkDetailsContent(
                           </span>
                           {status}
                         </div>
+                      ) : null}
+                      {gentleJobIdOfTask(task.taskId) !== null ? (
+                        <GentleJobRowControls
+                          environmentId={props.environmentId}
+                          threadId={props.threadId}
+                          taskId={task.taskId}
+                        />
                       ) : null}
                       {command || outputItemId ? (
                         <ShellCommandBlock

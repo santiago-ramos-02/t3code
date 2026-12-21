@@ -38,6 +38,7 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
 
 import { render } from "../../../test/render";
 import { backgroundWorkNowItems } from "./ThreadActivityBanners";
+import { GentleJobRowView } from "./gentleDesktop/agents/GentleJobRowControls";
 import { ThreadNow } from "./ThreadNow";
 
 it("offers to open a subagent running in a linked environment", async () => {
@@ -181,4 +182,26 @@ it("offers Details for a task the line already shows only when the line is cut o
   await screen.rerender(view(601));
   await screen.getByRole("button", { name: "Details", exact: true }).click();
   await expect.element(page.getByText("Command output stream")).toBeVisible();
+});
+
+it("offers a Gentle job's output and a Stop that reads as stopping until the job ends", async () => {
+  const stop = vi.fn();
+  const view = (stopping: boolean) => (
+    <GentleJobRowView
+      row={{ jobId: "j1", canReadOutput: true, stoppable: true, stopping }}
+      expanded={false}
+      output={null}
+      error={null}
+      onToggleOutput={() => undefined}
+      onStop={stop}
+    />
+  );
+  await using screen = await render(view(false));
+  await expect.element(screen.getByRole("button", { name: "Output", exact: true })).toBeVisible();
+  await screen.getByRole("button", { name: "Stop", exact: true }).click();
+  expect(stop).toHaveBeenCalledOnce();
+  await screen.rerender(view(true));
+  await expect
+    .element(screen.getByRole("button", { name: "Stopping…", exact: true }))
+    .toBeDisabled();
 });

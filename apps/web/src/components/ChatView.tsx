@@ -385,6 +385,7 @@ import type {
 } from "./chat/MessagesTimeline";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
+import { GentleSubagentActions } from "./chat/gentleDesktop/agents/GentleSubagentActions";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
@@ -4573,12 +4574,18 @@ export default function ChatView(props: ChatViewProps) {
                                 status={providerSubagentStatus}
                                 onOpenParent={parentThreadLink?.open ?? null}
                                 actions={
-                                  selectedProviderEntry?.driverKind === "antigravity" ? (
-                                    <NativeChildWorkDialog
+                                  <>
+                                    {selectedProviderEntry?.driverKind === "antigravity" ? (
+                                      <NativeChildWorkDialog
+                                        environmentId={environmentId}
+                                        threadId={threadId}
+                                      />
+                                    ) : null}
+                                    <GentleSubagentActions
                                       environmentId={environmentId}
-                                      threadId={threadId}
+                                      projection={serverProjection}
                                     />
-                                  ) : null
+                                  </>
                                 }
                               />
                             ) : null}

@@ -1418,6 +1418,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 providerSubagentProvider?.models,
               )}
               status={providerSubagentStatus}
+              gentle={{ environmentId, projection }}
               inspect={
                 providerSubagentProvider?.driver === "antigravity"
                   ? { environmentId, threadId }

@@ -1,3 +1,4 @@
+import type { GentleSubagentProjection } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
@@ -13,6 +14,7 @@ import type { DetailRoutes } from "../../routes.ts";
 import { Button } from "../../ui/Button.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
+import { useGentleSubagentBar } from "./gentleDesktop/agents/GentleSubagentActions.tsx";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar.tsx";
 
 /**
@@ -27,11 +29,20 @@ export function ProviderSubagentBar(props: {
   readonly onOpenParent: (() => void) | null;
   /** Set for providers whose children T3 reads on demand instead of streaming. */
   readonly inspect: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null;
+  /** The thread's Gentle subagent, whose transcript, Stop and jobs the bar offers. */
+  readonly gentle?: {
+    readonly environmentId: EnvironmentId;
+    readonly projection: GentleSubagentProjection | null;
+  };
 }) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const { status } = props;
+  const gentle = useGentleSubagentBar({
+    environmentId: props.gentle?.environmentId ?? null,
+    projection: props.gentle?.projection ?? null,
+  });
   const live = status !== null && isOrchestrationV2WorkActive(status.status);
   const nowMs = useSecondClock(live);
   const visibleStatus = formatProviderSubagentStatus(status, nowMs, m);
@@ -40,67 +51,71 @@ export function ProviderSubagentBar(props: {
     : visibleStatus;
 
   return (
-    <ReadOnlyComposerBar>
-      <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
-          {props.provider ? (
-            <ProviderIcon
-              driver={props.provider.driver}
-              iconUrl={props.provider.iconUrl}
-              size={16}
-            />
-          ) : null}
-          <Text
-            fontSize={14}
-            fontWeight="bold"
-            color={theme.foreground}
-            numberOfLines={1}
-            iosRenderer="label"
-            layout={{ flexShrink: 1, minWidth: 0 }}
-          >
-            {props.modelLabel}
-          </Text>
-          {props.effortLabel === null ? null : (
-            <Text fontSize={14} color={theme.secondary} numberOfLines={1} iosRenderer="label">
-              {props.effortLabel}
+    <>
+      {gentle.panel}
+      <ReadOnlyComposerBar>
+        <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
+            {props.provider ? (
+              <ProviderIcon
+                driver={props.provider.driver}
+                iconUrl={props.provider.iconUrl}
+                size={16}
+              />
+            ) : null}
+            <Text
+              fontSize={14}
+              fontWeight="bold"
+              color={theme.foreground}
+              numberOfLines={1}
+              iosRenderer="label"
+              layout={{ flexShrink: 1, minWidth: 0 }}
+            >
+              {props.modelLabel}
             </Text>
-          )}
+            {props.effortLabel === null ? null : (
+              <Text fontSize={14} color={theme.secondary} numberOfLines={1} iosRenderer="label">
+                {props.effortLabel}
+              </Text>
+            )}
+          </View>
+          {/* Nitro Text has no accessibilityLabel. The mask keeps the clock outside VoiceOver's tree. */}
+          <MaskedView
+            maskElement={
+              <Text fontSize={12} numberOfLines={1} iosRenderer="label">
+                {visibleStatus}
+              </Text>
+            }
+          >
+            <Text
+              fontSize={12}
+              numberOfLines={1}
+              iosRenderer="label"
+              color="#00000000"
+              style={{ background: theme.secondary }}
+            >
+              {m(msg`${{ statusLabel }}. It runs on its own and cannot take messages.`)}
+            </Text>
+          </MaskedView>
         </View>
-        {/* Nitro Text has no accessibilityLabel. The mask keeps the clock outside VoiceOver's tree. */}
-        <MaskedView
-          maskElement={
-            <Text fontSize={12} numberOfLines={1} iosRenderer="label">
-              {visibleStatus}
-            </Text>
-          }
-        >
-          <Text
-            fontSize={12}
-            numberOfLines={1}
-            iosRenderer="label"
-            color="#00000000"
-            style={{ background: theme.secondary }}
-          >
-            {m(msg`${{ statusLabel }}. It runs on its own and cannot take messages.`)}
-          </Text>
-        </MaskedView>
-      </View>
-      {props.inspect ? (
-        <Button
-          label={m(msg({ context: "noun, opens the subagent's work log" })`Work`)}
-          tone="secondary"
-          compact
-          onPress={() => navigation.push("NativeChildWork", props.inspect!)}
-        />
-      ) : null}
-      {props.onOpenParent ? (
-        <Button
-          label={m(msg("Open parent"))}
-          tone="secondary"
-          compact
-          onPress={props.onOpenParent}
-        />
-      ) : null}
-    </ReadOnlyComposerBar>
+        {props.inspect ? (
+          <Button
+            label={m(msg({ context: "noun, opens the subagent's work log" })`Work`)}
+            tone="secondary"
+            compact
+            onPress={() => navigation.push("NativeChildWork", props.inspect!)}
+          />
+        ) : null}
+        {gentle.action}
+        {props.onOpenParent ? (
+          <Button
+            label={m(msg("Open parent"))}
+            tone="secondary"
+            compact
+            onPress={props.onOpenParent}
+          />
+        ) : null}
+      </ReadOnlyComposerBar>
+    </>
   );
 }

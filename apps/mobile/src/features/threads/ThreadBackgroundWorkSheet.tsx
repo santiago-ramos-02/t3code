@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { gentleJobIdOfTask } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import { subagentCardDetail } from "@t3tools/client-runtime/state/subagent-display";
 import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
 import {
@@ -39,6 +40,7 @@ import {
 } from "../pull-requests/pullRequestStatus";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useSubagentElapsed } from "./ThreadAgentsSheet";
+import { GentleJobRowControls } from "./gentleDesktop/agents/GentleJobRowControls";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import { CommandCodeText } from "./thread-work-log";
@@ -236,6 +238,13 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                         </Text>
                         {elapsed}
                       </View>
+                    ) : null}
+                    {gentleJobIdOfTask(item.taskId) !== null ? (
+                      <GentleJobRowControls
+                        environmentId={target.environmentId}
+                        threadId={target.threadId}
+                        taskId={item.taskId}
+                      />
                     ) : null}
                     {command || execution ? (
                       <View className="overflow-hidden rounded-xl border border-border">

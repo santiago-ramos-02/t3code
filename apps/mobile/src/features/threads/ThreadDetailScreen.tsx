@@ -226,6 +226,7 @@ import { FreshSessionNotice } from "./FreshSessionNotice";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
+import { GentleSubagentActions } from "./gentleDesktop/agents/GentleSubagentActions";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
@@ -670,6 +671,10 @@ function ThreadDetailBody(
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
+  // The same quiet structure atom the composer state and the feed read, so this adds no load.
+  const providerSubagentStructure = useQuietThreadStructure(
+    isProviderSubagent ? props.selectedThreadDetailRef : null,
+  );
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
   useEffect(() => {
@@ -2259,6 +2264,12 @@ function ThreadDetailBody(
                           reportedModelSelection,
                         )}
                         status={props.providerSubagentStatus ?? null}
+                        actions={
+                          <GentleSubagentActions
+                            environmentId={props.environmentId}
+                            projection={providerSubagentStructure?.projection ?? null}
+                          />
+                        }
                         inspect={
                           providerSubagentProvider?.driver === "antigravity"
                             ? {
