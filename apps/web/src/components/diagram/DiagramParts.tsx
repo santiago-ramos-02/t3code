@@ -25,6 +25,7 @@ import {
   diagramEdgeLook,
   diagramNodeLook,
 } from "@t3tools/shared/diagram/style";
+import { diagramTitleLines } from "@t3tools/shared/diagram/text";
 import { useGT } from "gt-react";
 import { type CSSProperties, memo, type ReactNode, useState } from "react";
 
@@ -401,6 +402,11 @@ const EdgeLabels = memo(function EdgeLabels(
   });
 });
 
+/** About how many characters of the title fit beside the code link and the status dot. */
+function titleWidth(node: DiagramNode): number {
+  return 19 - (node.ref === undefined ? 0 : 3) - (node.status === undefined ? 0 : 2);
+}
+
 const NodeCard = memo(function NodeCard(props: {
   readonly node: DiagramNode;
   readonly rect: DiagramRect;
@@ -459,7 +465,8 @@ const NodeCard = memo(function NodeCard(props: {
             dir="auto"
             className={cn(
               "min-w-0 flex-1 font-semibold text-foreground",
-              detail ? "truncate text-sm" : "line-clamp-2 text-xl leading-6",
+              "line-clamp-2 wrap-anywhere",
+              detail ? "text-sm leading-4" : "text-xl leading-6",
             )}
           >
             {node.label}
@@ -476,15 +483,21 @@ const NodeCard = memo(function NodeCard(props: {
       </div>
       {detail ? (
         <>
-          <p
-            dir="auto"
-            className={cn(
-              "mt-1 line-clamp-2 min-h-0 flex-1 text-2xs text-foreground/75 leading-3.5",
-              node.kind === "note" && "italic",
-            )}
-          >
-            {node.description}
-          </p>
+          <div className="mt-1 min-h-0 flex-1">
+            <p
+              dir="auto"
+              className={cn(
+                // Whole lines only, also where the title wraps sooner than its length suggests.
+                "max-h-[round(down,100%,0.875rem)] text-2xs text-foreground/75 leading-3.5",
+                diagramTitleLines(node.label, titleWidth(node)).length > 1
+                  ? "line-clamp-1"
+                  : "line-clamp-2",
+                node.kind === "note" && "italic",
+              )}
+            >
+              {node.description}
+            </p>
+          </div>
           <p className="truncate font-mono text-3xs text-foreground/60 leading-3">
             <span className="uppercase">{kinds[node.kind]}</span>
             {node.tech === undefined ? null : ` · ${node.tech}`}

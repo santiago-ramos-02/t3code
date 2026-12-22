@@ -40,6 +40,7 @@ import {
   parseDiagram,
   patchDiagram,
 } from "./model.ts";
+import { diagramLayoutNotes } from "./notes.ts";
 import {
   diagramNodeToward,
   fitDiagramView,
@@ -450,6 +451,85 @@ describe("layoutDiagram", () => {
         { key: "b", enter: 100, leave: 0 },
       ]),
     ).toEqual({ b: 10, a: 20 });
+  });
+
+  it("puts what only feeds a late step right before it", () => {
+    const { nodes } = layoutDiagram(
+      diagram({
+        nodes: ["a", "b", "c", "d", "e", "source", "helper"].map((id) => ({ id })),
+        edges: [
+          { from: "a", to: "b" },
+          { from: "b", to: "c" },
+          { from: "c", to: "d" },
+          { from: "d", to: "e" },
+          { from: "source", to: "helper" },
+          { from: "helper", to: "e" },
+        ],
+      }),
+    );
+    const x = (id: string) => nodes.get(id)?.x;
+    expect(x("helper")).toBe(x("d"));
+    expect(x("source")).toBe(x("c"));
+    expect(x("a")).toBe(0);
+  });
+
+  it("keeps consecutive groups in one row and unlinked nodes beside the flow", () => {
+    const { nodes, groups } = layoutDiagram(
+      diagram({
+        groups: [{ id: "one" }, { id: "two" }],
+        nodes: [
+          { id: "a", group: "one" },
+          { id: "b", group: "one" },
+          { id: "c", group: "two" },
+          { id: "d", group: "two" },
+          { id: "extra", group: "two" },
+          { id: "readme" },
+        ],
+        edges: [
+          { from: "a", to: "b" },
+          { from: "b", to: "c" },
+          { from: "c", to: "d" },
+        ],
+      }),
+    );
+    const one = groups.get("one")!;
+    const two = groups.get("two")!;
+    expect(two.x).toBeGreaterThan(one.x + one.w);
+    expect(rectsIntersect(two, { ...one, x: two.x })).toBe(true);
+    expect(nodes.get("extra")!.x).toBe(nodes.get("c")!.x);
+    expect(nodes.get("readme")!.y).toBeGreaterThan(Math.max(one.y + one.h, two.y + two.h));
+  });
+
+  it("lays out a board without edges as a grid", () => {
+    const { nodes } = layoutDiagram(diagram({ nodes: [0, 1, 2, 3, 4].map((id) => ({ id })) }));
+    const at = (id: number) => nodes.get(String(id));
+    expect(new Set([0, 1, 2].map((id) => at(id)?.y)).size).toBe(1);
+    expect(at(3)?.x).toBe(at(0)?.x);
+    expect(at(3)?.y).toBe(at(4)?.y);
+  });
+
+  it("tells the agent what came out badly, and nothing about a clean diagram", () => {
+    expect(diagramLayoutNotes(labelled("LR"))).toEqual([]);
+    expect(diagramLayoutNotes(diagram({ nodes: [{ id: "a" }, { id: "b" }] }))).toEqual([]);
+    const ids = Array.from({ length: 9 }, (_, id) => `s${id}`);
+    const notes = diagramLayoutNotes(
+      diagram({
+        nodes: [
+          ...ids.map((id) => ({ id })),
+          { id: "alone", label: "A title that needs far more than two lines of a card" },
+          { id: "remark", kind: "note" },
+        ],
+        edges: [
+          ...ids.slice(1).map((to, index) => ({ from: ids[index], to })),
+          { id: "far", from: "s0", to: "s8" },
+        ],
+      }),
+    );
+    expect(notes).toEqual([
+      "Edges running across most of the diagram: far.",
+      "Nodes without edges, set aside from the flow: alone.",
+      "Titles too long for their card: alone.",
+    ]);
   });
 
   it("lays out an empty diagram", () => {

@@ -1,6 +1,6 @@
 /**
  * A deterministic Sugiyama-style layout, ported from Gentle Desktop and kept cheap because it runs
- * on every edit. Each group gets its own band across the ranks, and edges run orthogonally.
+ * on every edit. Groups sit in bands across the ranks, and edges run orthogonally.
  */
 
 import type { DiagramSpec } from "@t3tools/contracts";
@@ -38,6 +38,8 @@ const GROUP_GAP = 40;
 
 const ORDER_SWEEPS = 4;
 const TRANSPOSE_PASSES = 4;
+/** How many bands of detour a link takes to stay out of one rank of a group's box. */
+const BOX_COST = 1;
 /** Cross-axis room a dummy takes in its cell, besides the usual gap. */
 const DUMMY_SIZE = 8;
 /** Ends nearer than this across the main axis count as aligned: the edge runs straight. */
@@ -75,8 +77,6 @@ interface Size {
 
 /** A node, or a dummy carrying a link through a rank it skips. */
 interface Vertex {
-  /** Its group's band, or the ungrouped one. */
-  readonly slot: string | null;
   rank: number;
   readonly size: number;
   /** The cross-axis center. */
@@ -87,6 +87,7 @@ interface Vertex {
 
 interface NodeVertex extends Vertex {
   readonly id: string;
+  readonly group: string | null;
   readonly pinned: DiagramPoint | undefined;
 }
 
@@ -106,8 +107,15 @@ interface Cell {
   items: Vertex[];
 }
 
+/** What a band takes whole: a group, or a node without one. */
+interface Block {
+  readonly group: string | null;
+  readonly members: ReadonlyArray<NodeVertex>;
+  readonly first: number;
+  readonly last: number;
+}
+
 interface Band {
-  readonly grouped: boolean;
   /** One per rank. */
   readonly cells: ReadonlyArray<Cell>;
   extent: number;
@@ -159,7 +167,11 @@ function backEdges<Edge extends Ends>(
   return back;
 }
 
-function rankByLongestPath(vertices: Iterable<NodeVertex>, links: ReadonlyArray<Link>): void {
+/** Ranks every vertex one after its furthest predecessor; returns them in topological order. */
+function rankByLongestPath(
+  vertices: Iterable<NodeVertex>,
+  links: ReadonlyArray<Link>,
+): ReadonlyArray<NodeVertex> {
   const outgoing = Map.groupBy(links, (link) => link.low);
   const waiting = new Map<NodeVertex, number>();
   for (const link of links) waiting.set(link.high, (waiting.get(link.high) ?? 0) + 1);
@@ -172,55 +184,142 @@ function rankByLongestPath(vertices: Iterable<NodeVertex>, links: ReadonlyArray<
       if (left === 0) queue.push(high);
     }
   }
+  return queue;
 }
 
 /**
- * The bands in cross-axis order: ungrouped nodes first (clients and external systems usually feed
- * the first group), then greedily the group most linked to the bands just placed, nearer ones
- * weighing more. Ties go to the most connected group, then to spec order.
+ * Moves what only feeds a later step up to that step. No move lengthens the links in total: a
+ * vertex goes later when it has at least as many links out as in, then back again when nothing
+ * before it followed.
  */
-function bandOrder(
-  groupIds: ReadonlyArray<string>,
-  vertices: Iterable<Vertex>,
-  links: ReadonlyArray<Link>,
-): ReadonlyArray<string | null> {
-  const used = new Set(Array.from(vertices, (vertex) => vertex.slot));
-  const weights = new Map<string | null, Map<string | null, number>>();
-  const connect = (a: string | null, b: string | null) => {
-    const row = weights.get(a) ?? new Map<string | null, number>();
-    row.set(b, (row.get(b) ?? 0) + 1);
-    weights.set(a, row);
-  };
-  for (const { low, high } of links) {
-    if (low.slot === high.slot) continue;
-    connect(low.slot, high.slot);
-    connect(high.slot, low.slot);
+function tightenRanks(order: ReadonlyArray<NodeVertex>, links: ReadonlyArray<Link>): void {
+  const outgoing = Map.groupBy(links, (link) => link.low);
+  const incoming = Map.groupBy(links, (link) => link.high);
+  for (const vertex of [...order].reverse()) {
+    const out = outgoing.get(vertex) ?? [];
+    if (out.length === 0 || out.length < (incoming.get(vertex)?.length ?? 0)) continue;
+    vertex.rank = Math.min(...out.map((link) => link.high.rank)) - 1;
   }
-  const total = (slot: string) =>
-    [...(weights.get(slot)?.values() ?? [])].reduce((sum, weight) => sum + weight, 0);
-  const chain: Array<string | null> = used.has(null) ? [null] : [];
-  const left = new Set(groupIds.filter((id) => used.has(id)));
-  while (left.size > 0) {
-    let best: { id: string; pull: number; total: number } | undefined;
-    for (const id of left) {
-      const pull = chain.reduce<number>(
-        (sum, placed, index) => sum + (weights.get(id)?.get(placed) ?? 0) / (chain.length - index),
-        0,
-      );
-      const candidate = { id, pull, total: total(id) };
-      if (
-        best === undefined ||
-        candidate.pull > best.pull ||
-        (candidate.pull === best.pull && candidate.total > best.total)
-      ) {
-        best = candidate;
-      }
+  for (const vertex of order) {
+    const into = incoming.get(vertex) ?? [];
+    if (into.length === 0 || into.length < (outgoing.get(vertex)?.length ?? 0)) continue;
+    vertex.rank = Math.max(...into.map((link) => link.low.rank)) + 1;
+  }
+}
+
+/**
+ * Ranks the nodes without links: into the emptiest ranks of their group, or in a grid when the
+ * whole group has none. Those without a group line up along the flow.
+ */
+function rankLoose(vertices: ReadonlyArray<NodeVertex>, linked: ReadonlySet<NodeVertex>): void {
+  const flow = Math.max(-1, ...Array.from(linked, (vertex) => vertex.rank)) + 1;
+  for (const [group, members] of Map.groupBy(vertices, (vertex) => vertex.group)) {
+    const loose = members.filter((vertex) => !linked.has(vertex));
+    const ranks = members.flatMap((vertex) => (linked.has(vertex) ? [vertex.rank] : []));
+    if (group === null || ranks.length === 0) {
+      const square = Math.ceil(Math.sqrt(loose.length));
+      const columns = group === null ? Math.max(square, flow) : square;
+      for (const [index, vertex] of loose.entries()) vertex.rank = index % columns;
+      continue;
     }
-    if (best === undefined) break;
-    chain.push(best.id);
-    left.delete(best.id);
+    const first = Math.min(...ranks);
+    const counts = Array.from({ length: Math.max(...ranks) - first + 1 }, () => 0);
+    for (const rank of ranks) counts[rank - first] = (counts[rank - first] ?? 0) + 1;
+    for (const vertex of loose) {
+      const emptiest = counts.indexOf(Math.min(...counts));
+      counts[emptiest] = (counts[emptiest] ?? 0) + 1;
+      vertex.rank = first + emptiest;
+    }
   }
-  return chain;
+}
+
+function blocksOf(
+  groupIds: ReadonlyArray<string>,
+  vertices: ReadonlyArray<NodeVertex>,
+): ReadonlyArray<Block> {
+  const members = Map.groupBy(vertices, (vertex) => vertex.group);
+  const block = (group: string | null, own: ReadonlyArray<NodeVertex>): Block => {
+    const ranks = own.map((vertex) => vertex.rank);
+    return { group, members: own, first: Math.min(...ranks), last: Math.max(...ranks) };
+  };
+  return [
+    ...(members.get(null) ?? []).map((vertex) => block(null, [vertex])),
+    ...groupIds.flatMap((id) => {
+      const own = members.get(id);
+      return own === undefined ? [] : [block(id, own)];
+    }),
+  ];
+}
+
+/** Whether two blocks can share a band: a group's box must not reach over anything else. */
+function sharesBand(a: Block, b: Block): boolean {
+  return (a.group === null && b.group === null) || a.last < b.first || b.last < a.first;
+}
+
+/**
+ * The blocks of each band, in cross-axis order. The block most linked to the ones already placed
+ * goes next, to the band nearest to them that has its ranks free, else to a new one on the side
+ * that pulls more. Ties go to the most linked block, then to spec order.
+ */
+function stackBlocks(
+  blocks: ReadonlyArray<Block>,
+  links: ReadonlyArray<Link>,
+): ReadonlyArray<ReadonlyArray<Block>> {
+  const blockOf = new Map(
+    blocks.flatMap((block) => block.members.map((vertex) => [vertex, block] as const)),
+  );
+  const weights = new Map<Block, Map<Block, number>>(blocks.map((block) => [block, new Map()]));
+  for (const { low, high } of links) {
+    const a = blockOf.get(low);
+    const b = blockOf.get(high);
+    if (a === undefined || b === undefined || a === b) continue;
+    weights.get(a)?.set(b, (weights.get(a)?.get(b) ?? 0) + 1);
+    weights.get(b)?.set(a, (weights.get(b)?.get(a) ?? 0) + 1);
+  }
+  const total = new Map(
+    blocks.map((block) => [
+      block,
+      [...(weights.get(block)?.values() ?? [])].reduce((sum, weight) => sum + weight, 0),
+    ]),
+  );
+  const bands: Array<Array<Block>> = [];
+  const pull = new Map<Block, number>();
+  const left = new Set(blocks);
+  while (left.size > 0) {
+    let next: Block | undefined;
+    for (const block of left) {
+      const gain =
+        next === undefined
+          ? 1
+          : (pull.get(block) ?? 0) - (pull.get(next) ?? 0) ||
+            (total.get(block) ?? 0) - (total.get(next) ?? 0);
+      if (gain > 0) next = block;
+    }
+    if (next === undefined) break;
+    const block = next;
+    left.delete(block);
+    const linkedTo = bands.map((band) =>
+      band.reduce((sum, other) => sum + (weights.get(block)?.get(other) ?? 0), 0),
+    );
+    const nearness = (index: number) =>
+      linkedTo.reduce((sum, weight, other) => sum + weight / (1 + Math.abs(other - index)), 0);
+    const fitting = bands.flatMap((band, index) =>
+      band.every((other) => sharesBand(block, other)) ? [{ index, near: nearness(index) }] : [],
+    );
+    const best = fitting.reduce<(typeof fitting)[number] | undefined>(
+      (found, place) => (found === undefined || place.near > found.near ? place : found),
+      undefined,
+    );
+    const above = nearness(-1);
+    const below = nearness(bands.length);
+    if (best !== undefined && best.near >= Math.max(above, below)) bands[best.index]?.push(block);
+    else if (above > below) bands.unshift([block]);
+    else bands.push([block]);
+    for (const [other, weight] of weights.get(block) ?? []) {
+      pull.set(other, (pull.get(other) ?? 0) + weight);
+    }
+  }
+  return bands;
 }
 
 /** Cross-axis length of a cell's vertices laid end to end. */
@@ -686,7 +785,7 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
       node.id,
       {
         id: node.id,
-        slot: node.group !== undefined && knownGroups.has(node.group) ? node.group : null,
+        group: node.group !== undefined && knownGroups.has(node.group) ? node.group : null,
         rank: 0,
         size: nodeSize,
         cross: 0,
@@ -723,47 +822,88 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
       label: labelSizes.get(end.edgeId),
     };
   });
-  rankByLongestPath(
-    vertices.values(),
-    links.filter((link) => !link.reversed),
-  );
-
-  // A dummy sits in the band of the link's higher-rank end: switching bands right away crossed
-  // fewer edges in practice than at the far end or midway.
-  for (const link of links) {
-    let previous: Vertex = link.low;
-    for (let rank = link.low.rank + 1; rank < link.high.rank; rank += 1) {
-      const dummy: Vertex = {
-        slot: link.high.slot,
-        rank,
-        size: DUMMY_SIZE,
-        cross: 0,
-        up: [previous],
-        down: [],
-      };
-      previous.down.push(dummy);
-      link.dummies.push(dummy);
-      previous = dummy;
-    }
-    previous.down.push(link.high);
-    link.high.up.push(previous);
-  }
+  const forward = links.filter((link) => !link.reversed);
+  tightenRanks(rankByLongestPath(vertices.values(), forward), forward);
+  const linked = new Set(links.flatMap((link) => [link.low, link.high]));
+  rankLoose([...vertices.values()], linked);
 
   const rankCount = Math.max(-1, ...Array.from(vertices.values(), (vertex) => vertex.rank)) + 1;
-  const everyVertex: Vertex[] = [...vertices.values(), ...links.flatMap((link) => link.dummies)];
-  const bySlot = Map.groupBy(everyVertex, (vertex) => vertex.slot);
+  const everyBlock = blocksOf(groupIds, [...vertices.values()]);
+  // Nodes with neither a group nor links get a row of their own, beside the flow and not in it.
+  const isAside = (block: Block) =>
+    block.group === null && block.members.every((vertex) => !linked.has(vertex));
+  const aside = everyBlock.filter(isAside);
+  const stacks = [
+    ...stackBlocks(
+      everyBlock.filter((block) => !isAside(block)),
+      links,
+    ),
+    ...(aside.length === 0 ? [] : [aside]),
+  ];
+  const bandOf = new Map(
+    stacks.flatMap((blocks, index) =>
+      blocks.flatMap((block) => block.members.map((vertex) => [vertex, index] as const)),
+    ),
+  );
+  const rows = stacks.map(() => Array.from({ length: rankCount }, (): Vertex[] => []));
+  for (const [vertex, band] of bandOf) rows[band]?.[vertex.rank]?.push(vertex);
+
+  // A link skipping ranks keeps to one band: near both ends, its higher-rank one first, and out of
+  // the boxes of other groups.
+  for (const link of links) {
+    const { low, high } = link;
+    const skipped = Array.from({ length: high.rank - low.rank - 1 }, (_, i) => low.rank + 1 + i);
+    const from = bandOf.get(low) ?? 0;
+    const to = bandOf.get(high) ?? 0;
+    let band = to;
+    let least = Infinity;
+    if (skipped.length > 0) {
+      for (const index of stacks.keys()) {
+        const foreign = (stacks[index] ?? []).filter(
+          ({ group }) => group !== null && group !== low.group && group !== high.group,
+        );
+        const boxed = skipped.filter((rank) =>
+          foreign.some((block) => block.first <= rank && rank <= block.last),
+        );
+        const cost = boxed.length * BOX_COST + Math.abs(index - from) + Math.abs(index - to) * 1.01;
+        if (cost < least) [band, least] = [index, cost];
+      }
+    }
+    let previous: Vertex = low;
+    for (const rank of skipped) {
+      const dummy: Vertex = { rank, size: DUMMY_SIZE, cross: 0, up: [previous], down: [] };
+      previous.down.push(dummy);
+      link.dummies.push(dummy);
+      rows[band]?.[rank]?.push(dummy);
+      previous = dummy;
+    }
+    previous.down.push(high);
+    high.up.push(previous);
+  }
+
   let cursor = 0;
-  const bands = bandOrder(groupIds, vertices.values(), links).map((slot): Band => {
-    const byRank = Map.groupBy(bySlot.get(slot) ?? [], (vertex) => vertex.rank);
-    const cells = Array.from({ length: rankCount }, (_, rank) => ({
-      items: byRank.get(rank) ?? [],
+  const bands = rows.map((row, index): Band => {
+    // Without links there is no neighbor to center on: fillers keep the rows of the grid level.
+    const loose = row.flat().every(({ up, down }) => up.length === 0 && down.length === 0);
+    const tallest = loose ? Math.max(0, ...row.map((items) => items.length)) : 0;
+    const cells = row.map((items, rank) => ({
+      items: [
+        ...items,
+        ...Array.from({ length: Math.max(0, tallest - items.length) }, (): Vertex => ({
+          rank,
+          size: nodeSize,
+          cross: 0,
+          up: [],
+          down: [],
+        })),
+      ],
     }));
     const extent = Math.max(0, ...cells.map(cellExtent));
-    const grouped = slot !== null;
+    const grouped = stacks[index]?.some((block) => block.group !== null) ?? false;
     const lead = grouped ? DIAGRAM_GROUP_PADDING + (leftRight ? DIAGRAM_GROUP_HEADER : 0) : 0;
     const start = cursor + lead;
     cursor = start + extent + (grouped ? DIAGRAM_GROUP_PADDING : 0) + GROUP_GAP;
-    return { grouped, cells, extent, start };
+    return { cells, extent, start };
   });
   orderCells(bands, rankCount);
 
@@ -773,7 +913,7 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
     main += mainSize + gap;
     return start;
   });
-  const rects = new Map<Vertex, DiagramRect>();
+  const rects = new Map<NodeVertex, DiagramRect>();
   const nodes = new Map<string, DiagramRect>();
   for (const vertex of vertices.values()) {
     const along = starts[vertex.rank] ?? 0;
@@ -788,7 +928,7 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
   for (const id of groupIds) {
     const box = groupBox(
       Array.from(rects)
-        .filter(([vertex]) => vertex.slot === id)
+        .filter(([vertex]) => vertex.group === id)
         .map(([, rect]) => rect),
     );
     if (box !== undefined) groups.set(id, box);

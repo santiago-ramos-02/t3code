@@ -10,6 +10,7 @@ import { diagramCodeRefText } from "./codeRef.ts";
 import { pathArrow, pathLabelPoint, pathToSvg, rectAround, rectInflate } from "./geometry.ts";
 import { DIAGRAM_GROUP_HEADER, layoutDiagram } from "./layout.ts";
 import { diagramEdgeLook, diagramNodeLook } from "./style.ts";
+import { diagramTitleLines, oneLine, wrapped } from "./text.ts";
 
 export interface TitledDiagram {
   readonly title: string;
@@ -26,8 +27,6 @@ export function diagramFileName(title: string, extension: "mmd" | "svg"): string
     .replace(/^-+|-+$/g, "");
   return `${slug === "" ? "diagram" : slug}.${extension}`;
 }
-
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 const MERMAID_SHAPES: Readonly<Record<DiagramNodeKind, readonly [string, string]>> = {
   service: ["[", "]"],
@@ -165,28 +164,6 @@ const xml = (text: string) =>
     .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "")
     .replace(/[&<>"']/g, (character) => XML_ENTITIES[character] ?? character);
 
-/** Lines of at most `width` characters, the last cut with "…" when more text is left. */
-function wrapped(text: string, width: number, limit: number): ReadonlyArray<string> {
-  const lines: string[] = [];
-  let rest = Array.from(oneLine(text));
-  while (rest.length > 0 && lines.length < limit) {
-    if (rest.length <= width) return [...lines, rest.join("")];
-    if (lines.length === limit - 1) {
-      return [
-        ...lines,
-        `${rest
-          .slice(0, width - 1)
-          .join("")
-          .trimEnd()}…`,
-      ];
-    }
-    const space = rest.slice(0, width + 1).lastIndexOf(" ");
-    lines.push(rest.slice(0, space > 0 ? space : width).join(""));
-    rest = rest.slice(space > 0 ? space + 1 : width);
-  }
-  return lines;
-}
-
 /** An absent value leaves its attribute out. */
 function tag(
   name: string,
@@ -304,12 +281,14 @@ export function diagramToSvg({ title, spec }: TitledDiagram): string {
             r: 4,
             fill: SVG_STATUS[node.status],
           });
-    const description = wrapped(node.description ?? "", 34, 2).map((line, index) =>
+    const title = diagramTitleLines(node.label);
+    const extra = title.length > 1 ? 1 : 0;
+    const description = wrapped(node.description ?? "", 34, 2 - extra).map((line, index) =>
       tag(
         "text",
         {
           x: left,
-          y: rect.y + 45 + index * 13,
+          y: rect.y + 45 + (index + extra) * 13,
           "font-size": 10.5,
           "font-style": node.kind === "note" ? "italic" : undefined,
           fill: "#52525b",
@@ -331,10 +310,18 @@ export function diagramToSvg({ title, spec }: TitledDiagram): string {
           "stroke-dasharray": node.status === "planned" ? "5 4" : undefined,
         }),
         tag("rect", { x: left, y: rect.y + 14, width: 12, height: 12, rx: 4, fill: tone }),
-        tag(
-          "text",
-          { x: left + 20, y: rect.y + 25, "font-size": 13, "font-weight": 600, fill: INK },
-          xml(wrapped(node.label, 21, 1).join("")),
+        ...title.map((line, index) =>
+          tag(
+            "text",
+            {
+              x: left + 20,
+              y: rect.y + 25 + index * 15,
+              "font-size": 13,
+              "font-weight": 600,
+              fill: INK,
+            },
+            xml(line),
+          ),
         ),
         dot,
         ...description,

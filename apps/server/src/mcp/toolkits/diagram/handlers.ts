@@ -5,6 +5,7 @@ import {
   type ThreadDiagram,
 } from "@t3tools/contracts";
 import { parseDiagram, patchDiagram } from "@t3tools/shared/diagram/model";
+import { diagramLayoutNotes } from "@t3tools/shared/diagram/notes";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -45,9 +46,16 @@ const sizeOf = (spec: DiagramSpec) =>
     ...(spec.groups.length === 0 ? [] : [counted(spec.groups.length, "group")]),
   ].join(", ");
 
+const layoutAdvice = (spec: DiagramSpec) => {
+  const notes = diagramLayoutNotes(spec);
+  return notes.length === 0
+    ? ""
+    : ` ${notes.join(" ")} If an update makes this clearer, make one; never change what the diagram says just to tidy it.`;
+};
+
 const shown = (diagram: ThreadDiagram, verb: string) => ({
   diagram: { id: diagram.id, title: diagram.title, version: diagram.version },
-  message: `Diagram "${diagram.title}" (${diagram.id}, v${diagram.version}) is ${verb}: ${sizeOf(diagram.spec)}. The user sees it and can edit it; don't restate it.`,
+  message: `Diagram "${diagram.title}" (${diagram.id}, v${diagram.version}) is ${verb}: ${sizeOf(diagram.spec)}. The user sees it and can edit it; don't restate it.${layoutAdvice(diagram.spec)}`,
 });
 
 export const layer = McpToolAccess.toLayer(DiagramToolkit, {
