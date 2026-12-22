@@ -1,0 +1,443 @@
+import type { DiagramChange, DiagramSpec } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  applyDiagramChange,
+  applyDiagramChanges,
+  describeDiagramChanges,
+  diagramGroupOnDrop,
+  diffDiagram,
+} from "./changes.ts";
+import {
+  isStraight,
+  pathDistance,
+  pathEnd,
+  pathLabelPoint,
+  pathStart,
+  rectAround,
+  rectCenter,
+  rectContains,
+  rectInflate,
+  rectsIntersect,
+  samplePath,
+  type DiagramPoint,
+  type DiagramRect,
+} from "./geometry.ts";
+import {
+  DIAGRAM_GROUP_HEADER,
+  diagramChannels,
+  diagramEdgeAt,
+  diagramLabelSize,
+  diagramNodeAt,
+  layoutDiagram,
+} from "./layout.ts";
+import { freshDiagramEdgeId, freshDiagramId, parseDiagram, patchDiagram } from "./model.ts";
+
+function diagram(raw: unknown): DiagramSpec {
+  const result = parseDiagram(raw);
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.spec;
+}
+
+function errors(raw: unknown, root?: string): ReadonlyArray<string> {
+  const result = parseDiagram(raw, root);
+  return result.ok ? [] : result.errors;
+}
+
+const shop = diagram({
+  groups: [{ id: "backend", label: "Backend" }],
+  nodes: [
+    { id: "api", label: "API", group: "backend", tech: "Go", status: "risk" },
+    { id: "db", label: "Orders DB", kind: "database", description: "orders" },
+    { id: "queue", label: "Queue", kind: "queue" },
+    { id: "worker", label: "Worker", x: 400, y: 100 },
+  ],
+  edges: [
+    { from: "api", to: "db", label: "reads" },
+    { from: "api", to: "queue", style: "async" },
+    { from: "queue", to: "worker" },
+    { from: "worker", to: "db" },
+  ],
+});
+
+describe("parseDiagram", () => {
+  it("explains what the agent has to fix", () => {
+    expect(errors([])).toEqual(["the spec must be a JSON object"]);
+    expect(errors({ nodes: "a" })).toEqual(['"nodes" must be an array']);
+    expect(
+      errors({
+        groups: [{ id: "g" }, { id: "g" }],
+        nodes: [{ id: "api", group: "core" }, { id: "api" }, { label: "x" }],
+        edges: [
+          { from: "api", to: "db" },
+          { id: "e", from: "api", to: "api" },
+          { id: "e", from: "api", to: "api" },
+        ],
+      }),
+    ).toEqual([
+      'duplicate group id "g"',
+      'node "api": group "core" is not in groups',
+      'duplicate node id "api"',
+      "node #3 has no id",
+      'edge "api->db": node "db" does not exist',
+      'duplicate edge id "e"',
+    ]);
+    expect(errors({ nodes: Array.from({ length: 250 }, (_, id) => ({ id })) })).toEqual([
+      "too many nodes (250, at most 200)",
+    ]);
+  });
+
+  it("falls back to defaults for unknown looks and generates edge ids around explicit ones", () => {
+    const spec = diagram({
+      direction: "tb",
+      nodes: [
+        { id: 1, label: "  ", kind: "spaceship", status: "meh", x: 10, color: "#f00" },
+        { id: "b", label: "x".repeat(100), kind: "Database", x: 1.4, y: 2.6, icon: "lambda" },
+      ],
+      edges: [
+        { from: 1, to: "b", style: "weird" },
+        { from: "1", to: "b", label: "" },
+        { id: "1->b#3", from: "b", to: "1", style: "async", color: "orange" },
+        { from: "1", to: "b" },
+      ],
+    });
+    expect(spec.direction).toBe("TB");
+    expect(spec.nodes[0]).toEqual({ id: "1", label: "1", kind: "service" });
+    expect(spec.nodes[1]).toMatchObject({ kind: "database", x: 1, y: 3, icon: "square-function" });
+    expect(spec.nodes[1]?.label).toBe(`${"x".repeat(79)}…`);
+    expect(spec.edges).toEqual([
+      { id: "1->b", from: "1", to: "b", style: "sync" },
+      { id: "1->b#2", from: "1", to: "b", style: "sync" },
+      { id: "1->b#3", from: "b", to: "1", style: "async", color: "yellow" },
+      { id: "1->b#4", from: "1", to: "b", style: "sync" },
+    ]);
+    expect(diagram(spec)).toEqual(spec);
+  });
+
+  it("keeps code references inside the workspace", () => {
+    const refs = (ref: unknown, root?: string) => {
+      const result = parseDiagram({ nodes: [{ id: "a", ref }] }, root);
+      return result.ok ? result.spec.nodes[0]?.ref : result.errors[0];
+    };
+    expect(refs("./src/api.rs:12-20")).toEqual({ path: "src/api.rs", line: 12, endLine: 20 });
+    expect(refs({ path: "src\\a.ts", line: 3, endLine: 2 })).toEqual({ path: "src/a.ts", line: 3 });
+    expect(refs("c:/work/app/src/a.ts:4", "C:\\work\\app")).toEqual({ path: "src/a.ts", line: 4 });
+    expect(refs("../outside.rs")).toBe('node "a": ref path "../outside.rs" escapes the workspace');
+    expect(refs("/etc/passwd", "/work/app")).toBe(
+      'node "a": ref path "/etc/passwd" is outside the workspace',
+    );
+  });
+});
+
+describe("patchDiagram", () => {
+  it("merges by id, clears with null and removes with what depended on it", () => {
+    const result = patchDiagram(shop, {
+      nodes: [
+        { id: "db", tech: "Postgres", description: null },
+        { id: "cache", kind: "cache" },
+      ],
+      edges: [
+        { from: "api", to: "db", label: "reads and writes" },
+        { from: "api", to: "cache" },
+      ],
+      remove: { nodes: ["worker"], groups: ["backend"] },
+    });
+    expect(result).toEqual({
+      ok: true,
+      spec: {
+        direction: "LR",
+        groups: [],
+        nodes: [
+          { id: "api", label: "API", kind: "service", tech: "Go", status: "risk" },
+          { id: "db", label: "Orders DB", kind: "database", tech: "Postgres" },
+          { id: "queue", label: "Queue", kind: "queue" },
+          { id: "cache", label: "cache", kind: "cache" },
+        ],
+        edges: [
+          { id: "api->db", from: "api", to: "db", label: "reads and writes", style: "sync" },
+          { id: "api->queue", from: "api", to: "queue", style: "async" },
+          { id: "api->cache", from: "api", to: "cache", style: "sync" },
+        ],
+      },
+    });
+  });
+});
+
+describe("fresh ids", () => {
+  it("skips used ones", () => {
+    const taken = [{ id: "new-node" }, { id: "new-node-2" }];
+    expect(freshDiagramId("New node", "node", taken)).toBe("new-node-3");
+    expect(freshDiagramId("  Cache!! ", "node", taken)).toBe("cache");
+    expect(freshDiagramId("!!", "node", taken)).toBe("node");
+    expect(freshDiagramEdgeId(shop, "api", "db")).toBe("api->db#2");
+  });
+});
+
+describe("diagram changes", () => {
+  const after = diagram({
+    direction: "TB",
+    groups: [{ id: "data", label: "Data", description: "stores" }],
+    nodes: [
+      { id: "api", label: "Gateway", tech: "Go" },
+      { id: "db", label: "Orders DB", kind: "storage", group: "data", tech: "Postgres" },
+      { id: "queue", label: "Queue", kind: "queue", x: 0, y: 0 },
+      { id: "cache", label: "Cache", kind: "cache" },
+    ],
+    edges: [
+      { from: "api", to: "db" },
+      { id: "api->queue", from: "queue", to: "api", style: "async" },
+      { from: "api", to: "cache", label: "hot reads", style: "data" },
+    ],
+  });
+
+  it("turns one version into the other and says so", () => {
+    const changes = diffDiagram(shop, after);
+    expect(applyDiagramChanges(shop, changes)).toEqual({ ok: true, spec: after });
+    expect(diffDiagram(after, after)).toEqual([]);
+    expect(describeDiagramChanges(changes, shop, after)).toEqual([
+      // The edge kept its id but turned around, so its sentences name both ways.
+      "disconnected Gateway → Queue",
+      "removed Worker (and its 2 connections)",
+      "removed the group Backend (its 1 node is now ungrouped)",
+      "created the group Data",
+      "laid the diagram out top to bottom",
+      "added Cache (cache)",
+      "renamed API to Gateway, cleared Gateway's status",
+      "changed Orders DB's kind to storage, cleared Orders DB's description, updated Orders DB's tech to Postgres, moved Orders DB into Data",
+      expect.stringMatching(/^moved Queue next to (Gateway|Orders DB|Cache)$/),
+      "connected Queue → Gateway",
+      "connected Gateway → Cache (label: hot reads)",
+      "removed the label of Gateway → Orders DB",
+    ]);
+  });
+
+  it.each<[DiagramChange, string]>([
+    [{ op: "move", node: "nope", x: 0, y: 0 }, 'unknown node "nope"'],
+    [
+      { op: "update_node", node: "api", label: "New", group: "front" },
+      'node "api": group "front" is not in groups',
+    ],
+    [
+      { op: "add_node", node: { id: "api", label: "API", kind: "service" } },
+      'node "api" already exists',
+    ],
+    [
+      { op: "add_edge", edge: { id: "x", from: "api", to: "ghost", style: "sync" } },
+      'edge "x": node "ghost" does not exist',
+    ],
+    [{ op: "remove_edge", edge: "nope" }, 'unknown edge "nope"'],
+    [{ op: "remove_group", group: "nope" }, 'unknown group "nope"'],
+  ])("refuses %o", (change, error) => {
+    expect(applyDiagramChange(shop, change)).toEqual({ ok: false, error });
+  });
+
+  it("moves a dropped node between groups", () => {
+    const spec = diagram({
+      groups: [{ id: "back" }, { id: "solo" }],
+      nodes: [
+        { id: "api", group: "back" },
+        { id: "db", group: "back" },
+        { id: "web" },
+        { id: "lone", group: "solo" },
+      ],
+      edges: [
+        { from: "web", to: "api" },
+        { from: "api", to: "db" },
+      ],
+    });
+    const before = layoutDiagram(spec);
+    const dropped = (node: string, x: number, y: number) => {
+      const moved = applyDiagramChange(spec, { op: "move", node, x, y });
+      return moved.ok && diagramGroupOnDrop(moved.spec, before, layoutDiagram(moved.spec), node);
+    };
+    const place = (id: string) => before.nodes.get(id) ?? { x: 0, y: 0 };
+    expect(dropped("web", place("api").x, place("api").y)).toBe("back");
+    expect(dropped("db", place("db").x + 8, place("db").y + 8)).toBeUndefined();
+    expect(dropped("db", -2000, -2000)).toBeNull();
+    // The only node of its group can't leave it by being moved: the box moves along.
+    expect(dropped("lone", -2000, -2000)).toBeUndefined();
+  });
+});
+
+/** Groups listed so their traffic interleaves, edges skipping ranks and a cycle to the start. */
+function platform(direction: "LR" | "TB") {
+  const grouped = (group: string, ids: ReadonlyArray<string>) => ids.map((id) => ({ id, group }));
+  return diagram({
+    direction,
+    groups: [{ id: "ui" }, { id: "data" }, { id: "ops" }, { id: "core" }],
+    nodes: [
+      { id: "user" },
+      { id: "admin" },
+      { id: "email" },
+      ...grouped("ui", ["web", "app", "console"]),
+      ...grouped("data", ["pg", "redis", "index", "s3"]),
+      ...grouped("ops", ["metrics", "alerts"]),
+      ...grouped("core", ["gateway", "orders", "billing", "search"]),
+    ],
+    edges: [
+      "user>web user>app admin>console web>gateway app>gateway console>gateway gateway>orders",
+      "gateway>billing gateway>search orders>pg billing>pg orders>redis search>index billing>email",
+      "user>search app>s3 web>metrics gateway>metrics pg>metrics metrics>alerts alerts>admin",
+      "console>pg",
+    ].flatMap((line) =>
+      line.split(" ").map((edge) => {
+        const [from, to] = edge.split(">");
+        return { from, to };
+      }),
+    ),
+  });
+}
+
+/** One state feeding three, two answering back, all labelled, plus a link skipping a rank. */
+function labelled(direction: "LR" | "TB") {
+  return diagram({
+    direction,
+    nodes: [{ id: "work" }, { id: "blocked" }, { id: "review" }, { id: "done" }],
+    edges: [
+      { from: "work", to: "blocked", label: "asks" },
+      { from: "blocked", to: "work", label: "you answer" },
+      { from: "work", to: "review", label: "edits ready [review on]" },
+      { from: "review", to: "work", label: "changes requested" },
+      { from: "review", to: "done", label: "approved" },
+      { from: "work", to: "done", label: "finishes", style: "async" },
+      { from: "done", to: "review" },
+      { from: "done", to: "done" },
+    ],
+  });
+}
+
+const crowded = diagram({
+  groups: Array.from({ length: 5 }, (_, id) => ({ id: `g${id}` })),
+  nodes: Array.from({ length: 200 }, (_, id) => ({ id, group: `g${id % 5}` })),
+  edges: Array.from({ length: 400 }, (_, i) => ({ from: (i * 7) % 200, to: (i * 13 + 1) % 200 })),
+});
+
+function pairs<Item>(items: ReadonlyArray<Item>): ReadonlyArray<readonly [Item, Item]> {
+  return items.flatMap((a, index) => items.slice(index + 1).map((b) => [a, b] as const));
+}
+
+function onBorder(rect: DiagramRect, point: DiagramPoint): boolean {
+  const offsets = [
+    point.x - rect.x,
+    rect.x + rect.w - point.x,
+    point.y - rect.y,
+    rect.y + rect.h - point.y,
+  ];
+  return (
+    rectContains(rectInflate(rect, 0.01), point) &&
+    offsets.some((offset) => Math.abs(offset) < 0.01)
+  );
+}
+
+describe("layoutDiagram", () => {
+  describe.each([
+    ["platform LR", platform("LR")],
+    ["platform TB", platform("TB")],
+    ["labelled LR", labelled("LR")],
+    ["labelled TB", labelled("TB")],
+    ["200 nodes", crowded],
+  ])("%s", (_name, spec) => {
+    const layout = layoutDiagram(spec);
+    const rect = (id: string) => layout.nodes.get(id) ?? { x: 0, y: 0, w: 0, h: 0 };
+
+    it("keeps boxes apart and members inside their group", () => {
+      const nodeBoxes = pairs([...layout.nodes.values()]);
+      expect(nodeBoxes.filter(([a, b]) => rectsIntersect(a, b))).toEqual([]);
+      const groupBoxes = pairs([...layout.groups.values()]);
+      expect(groupBoxes.filter(([a, b]) => rectsIntersect(a, b))).toEqual([]);
+      for (const node of spec.nodes) {
+        for (const [id, box] of layout.groups) {
+          expect(rectsIntersect(box, rect(node.id))).toBe(node.group === id);
+          if (node.group !== id) continue;
+          expect(rectContains(box, rectCenter(rect(node.id)))).toBe(true);
+          expect(rect(node.id).y - box.y).toBeGreaterThanOrEqual(DIAGRAM_GROUP_HEADER);
+        }
+      }
+    });
+
+    it("runs edges at right angles, border to border and around other boxes", () => {
+      for (const edge of spec.edges) {
+        const path = layout.edges.get(edge.id);
+        if (path === undefined) throw new Error(`no path for ${edge.id}`);
+        expect(onBorder(rect(edge.from), pathStart(path))).toBe(true);
+        expect(onBorder(rect(edge.to), pathEnd(path))).toBe(true);
+        for (const cubic of path.filter(isStraight)) {
+          expect(
+            Math.min(Math.abs(cubic.from.x - cubic.to.x), Math.abs(cubic.from.y - cubic.to.y)),
+          ).toBeLessThan(0.01);
+        }
+        const points = samplePath(path, 16);
+        const struck = spec.nodes.filter(
+          (node) =>
+            node.id !== edge.from &&
+            node.id !== edge.to &&
+            points.some((point) => rectContains(rect(node.id), point)),
+        );
+        expect(struck).toEqual([]);
+      }
+    });
+  });
+
+  it.each(["LR", "TB"] as const)("puts %s labels on their edges, clear of everything", (dir) => {
+    const spec = labelled(dir);
+    const layout = layoutDiagram(spec);
+    const boxes = spec.edges.flatMap((edge) => {
+      const point = layout.labels.get(edge.id);
+      const path = layout.edges.get(edge.id);
+      expect(point === undefined).toBe(edge.label === undefined);
+      if (point === undefined || path === undefined || edge.label === undefined) return [];
+      expect(pathDistance(path, point)).toBeLessThan(0.01);
+      const size = diagramLabelSize(edge.label, edge.style !== "sync");
+      return [rectAround(point, size.w, size.h)];
+    });
+    expect(boxes).toHaveLength(6);
+    expect(pairs(boxes).filter(([a, b]) => rectsIntersect(a, b))).toEqual([]);
+    for (const node of layout.nodes.values()) {
+      expect(boxes.filter((box) => rectsIntersect(box, node))).toEqual([]);
+    }
+  });
+
+  it("moves a pinned node without moving the others", () => {
+    const before = layoutDiagram(platform("LR"));
+    const moved = applyDiagramChange(platform("LR"), { op: "move", node: "pg", x: -500, y: 900 });
+    const after = layoutDiagram(moved.ok ? moved.spec : crowded);
+    expect(after.nodes.get("pg")).toMatchObject({ x: -500, y: 900 });
+    for (const [id, rect] of before.nodes) {
+      if (id !== "pg") expect(after.nodes.get(id)).toEqual(rect);
+    }
+    expect(rectContains(after.groups.get("data") ?? after.bounds, { x: -400, y: 940 })).toBe(true);
+  });
+
+  it("finds what is under the pointer", () => {
+    const layout = layoutDiagram(
+      diagram({ nodes: [{ id: "a" }, { id: "b" }], edges: [{ from: "a", to: "b" }] }),
+    );
+    const path = layout.edges.get("a->b");
+    if (path === undefined) throw new Error("no path");
+    expect(diagramNodeAt(layout, { x: 10, y: 10 })).toBe("a");
+    expect(diagramNodeAt(layout, pathLabelPoint(path))).toBeUndefined();
+    expect(diagramEdgeAt(layout, pathLabelPoint(path), 4)).toBe("a->b");
+    expect(diagramEdgeAt(layout, { x: -50, y: -50 }, 4)).toBeUndefined();
+  });
+
+  it("orders the turns sharing one gap so they don't cross", () => {
+    const positions = (jogs: Parameters<typeof diagramChannels<string>>[0]) =>
+      Object.fromEntries(diagramChannels(jogs, 0, 30));
+    expect(
+      positions([
+        { key: "a", enter: 0, leave: 100 },
+        { key: "b", enter: 50, leave: 150 },
+      ]),
+    ).toEqual({ b: 10, a: 20 });
+    expect(
+      positions([
+        { key: "a", enter: 150, leave: 50 },
+        { key: "b", enter: 100, leave: 0 },
+      ]),
+    ).toEqual({ b: 10, a: 20 });
+  });
+
+  it("lays out an empty diagram", () => {
+    expect(layoutDiagram(diagram({})).bounds).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+  });
+});

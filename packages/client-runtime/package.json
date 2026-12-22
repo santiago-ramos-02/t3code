@@ -448,6 +448,10 @@
       "types": "./src/state/device.ts",
       "default": "./src/state/device.ts"
     },
+    "./state/diagram-edits": {
+      "types": "./src/state/diagramEdits.ts",
+      "default": "./src/state/diagramEdits.ts"
+    },
     "./state/gentle-desktop": {
       "types": "./src/state/gentleDesktop.ts",
       "default": "./src/state/gentleDesktop.ts"

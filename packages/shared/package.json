@@ -214,6 +214,30 @@
       "types": "./src/schemaYaml.ts",
       "import": "./src/schemaYaml.ts"
     },
+    "./diagram/changes": {
+      "types": "./src/diagram/changes.ts",
+      "import": "./src/diagram/changes.ts"
+    },
+    "./diagram/codeRef": {
+      "types": "./src/diagram/codeRef.ts",
+      "import": "./src/diagram/codeRef.ts"
+    },
+    "./diagram/geometry": {
+      "types": "./src/diagram/geometry.ts",
+      "import": "./src/diagram/geometry.ts"
+    },
+    "./diagram/layout": {
+      "types": "./src/diagram/layout.ts",
+      "import": "./src/diagram/layout.ts"
+    },
+    "./diagram/model": {
+      "types": "./src/diagram/model.ts",
+      "import": "./src/diagram/model.ts"
+    },
+    "./diagram/style": {
+      "types": "./src/diagram/style.ts",
+      "import": "./src/diagram/style.ts"
+    },
     "./engramTools": {
       "types": "./src/engramTools.ts",
       "import": "./src/engramTools.ts"

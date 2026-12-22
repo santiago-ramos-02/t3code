@@ -21,6 +21,7 @@ export * from "./providerSetup.ts";
 export * from "./gentleAi.ts";
 export * from "./gentleAiApi.ts";
 export * from "./gentleDesktop.ts";
+export * from "./diagram.ts";
 export * from "./cliProxy.ts";
 export * from "./boat.ts";
 export * from "./memory.ts";
