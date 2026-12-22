@@ -25,7 +25,6 @@ import { useGT } from "gt-react";
 import { type CSSProperties, useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 
 import { DiagramCodeIcon } from "./DiagramCodeLink";
 import { DIAGRAM_ICON_COMPONENTS } from "./diagramIcons";
@@ -384,7 +383,6 @@ export function DiagramParts(props: {
         );
       })}
       <svg
-        ref={observeVisibleAnimation}
         aria-hidden
         className="pointer-events-none absolute top-0 left-0 size-px overflow-visible"
       >

@@ -787,8 +787,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Dashes march only under the pointer or focus, on screen, and in steps: a diagram at rest paints nothing. */
-[role="application"]:is(:hover, :focus-visible) .diagram-edge-flow {
+/* Always flowing, a deliberate exception to "no continuously repainting animations" in this fork.
+   Steps cap it at 12.5 paints a second, and it pauses off screen and under reduced motion. */
+.diagram-edge-flow {
   animation: diagram-edge-flow 0.8s steps(10) infinite;
   animation-play-state: var(--visible-animation-state, paused);
 }

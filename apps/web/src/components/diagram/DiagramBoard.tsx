@@ -29,6 +29,7 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { useComposerHandleContext } from "~/composerHandleContext";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { diagramsEnvironment, useDiagramEdits } from "~/state/diagrams";
 
@@ -236,7 +237,7 @@ export function DiagramBoard(props: {
             {props.tools}
           </div>
         </header>
-        <div className="relative min-h-0 flex-1">
+        <div ref={observeVisibleAnimation} className="relative min-h-0 flex-1">
           <DiagramCanvas
             spec={spec}
             layout={layout}
