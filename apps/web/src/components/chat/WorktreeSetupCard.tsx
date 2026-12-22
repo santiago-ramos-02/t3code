@@ -186,7 +186,10 @@ export function SetupStepRow({
       trailing={
         <>
           {detail ? (
-            <span className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground tabular-nums">
+            <span
+              dir="ltr"
+              className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground tabular-nums"
+            >
               {detail}
             </span>
           ) : null}
