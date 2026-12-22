@@ -21,6 +21,7 @@ To change when agents draw, open **Settings → Threads → Architecture diagram
 | Zoom                        | `Ctrl`-scroll (`⌘`-scroll on macOS), pinch, or press `+` and `-`.     |
 | Go from part to part        | Focus the canvas and use the arrow keys.                              |
 | Look around without editing | Use the lock next to the zoom controls.                               |
+| See what the symbols mean   | Choose **Legend** next to the zoom controls.                          |
 
 **Ask about this** puts the selected part in the composer, so you can ask about exactly that.
 

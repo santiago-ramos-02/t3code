@@ -7,13 +7,14 @@ import {
   type DiagramViewport,
   visibleDiagramRect,
 } from "@t3tools/shared/diagram/view";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import { LockIcon, LockOpenIcon, MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";
-import { memo, type PointerEvent, type ReactNode, useSyncExternalStore } from "react";
+import { memo, type PointerEvent, type ReactNode, useId, useSyncExternalStore } from "react";
 
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
+import { DiagramLegend, useDiagramLegend } from "./DiagramLegend";
 
 export function DiagramTool(props: {
   readonly label: string;
@@ -53,6 +54,8 @@ function ZoomLevel(props: { readonly camera: DiagramCamera }) {
 }
 
 export function DiagramControls(props: {
+  readonly spec: DiagramSpec;
+  readonly viewport: DiagramViewport;
   readonly camera: DiagramCamera;
   readonly locked: boolean;
   /** Absent where the diagram can only be looked at. */
@@ -61,9 +64,13 @@ export function DiagramControls(props: {
   readonly onFit: () => void;
 }) {
   const gt = useGT();
-  const { onLockedChange } = props;
+  const { spec, onLockedChange } = props;
+  const legend = useDiagramLegend(props.viewport);
+  const legendId = useId();
+  const empty = spec.nodes.length === 0;
   return (
     <div className="pointer-events-none absolute bottom-2 left-2 flex max-h-[calc(100%-1rem)] flex-col items-start gap-1.5 *:pointer-events-auto">
+      {legend.open && !empty ? <DiagramLegend id={legendId} spec={spec} /> : null}
       <div className="flex shrink-0 items-center rounded-lg border bg-popover p-0.5 shadow-xs/5">
         <DiagramTool
           label={gt`Zoom out`}
@@ -88,6 +95,17 @@ export function DiagramControls(props: {
           >
             {props.locked ? <LockIcon /> : <LockOpenIcon />}
           </DiagramTool>
+        )}
+        {empty ? null : (
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            aria-expanded={legend.open}
+            aria-controls={legendId}
+            onClick={() => legend.setOpen(!legend.open)}
+          >
+            <T>Legend</T>
+          </Button>
         )}
       </div>
     </div>

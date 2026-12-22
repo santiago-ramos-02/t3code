@@ -572,6 +572,8 @@ export function DiagramCanvas(props: {
         ) : null}
       </div>
       <DiagramControls
+        spec={spec}
+        viewport={viewport}
         camera={camera}
         locked={props.locked}
         onLockedChange={props.onLockedChange}

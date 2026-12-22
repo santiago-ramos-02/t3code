@@ -32,13 +32,13 @@ export function useDiagramWords() {
   const kinds: Readonly<Record<DiagramNodeKind, string>> = {
     service: gt`Service`,
     database: gt`Database`,
-    queue: gt`Queue`,
+    queue: gt({ context: "noun, a message queue in a system diagram" })`Queue`,
     cache: gt`Cache`,
     client: gt`Client`,
     external: gt`External`,
     storage: gt`Storage`,
     function: gt`Function`,
-    note: gt`Note`,
+    note: gt({ context: "noun, a comment placed on a diagram" })`Note`,
   };
   const statuses: Readonly<Record<DiagramStatus, string>> = {
     planned: gt`Planned`,
