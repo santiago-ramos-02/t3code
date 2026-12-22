@@ -32,6 +32,13 @@ import {
   layoutDiagram,
 } from "./layout.ts";
 import { freshDiagramEdgeId, freshDiagramId, parseDiagram, patchDiagram } from "./model.ts";
+import {
+  diagramLayoutBetween,
+  diagramNodeToward,
+  fitDiagramView,
+  toDiagramPoint,
+  zoomDiagramView,
+} from "./view.ts";
 
 function diagram(raw: unknown): DiagramSpec {
   const result = parseDiagram(raw);
@@ -439,5 +446,61 @@ describe("layoutDiagram", () => {
 
   it("lays out an empty diagram", () => {
     expect(layoutDiagram(diagram({})).bounds).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+  });
+});
+
+describe("diagram view", () => {
+  const viewport = { w: 800, h: 400 };
+
+  it("fits the whole diagram, or starts at its beginning where that would be unreadable", () => {
+    const small = fitDiagramView({ x: 100, y: 50, w: 200, h: 100 }, viewport, 0.6);
+    expect(small).toEqual({ scale: 1, x: 200, y: 100 });
+    const wide = { x: 100, y: 0, w: 4000, h: 100 };
+    const readable = fitDiagramView(wide, viewport, 0.6);
+    expect(readable.scale).toBe(0.6);
+    expect(toDiagramPoint(readable, { x: 24, y: 0 }).x).toBeCloseTo(100);
+    expect(fitDiagramView(wide, viewport, 0.2).scale).toBe(0.2);
+  });
+
+  it("zooms around the pointer and stops at the limits", () => {
+    const view = { scale: 1, x: 30, y: -10 };
+    const at = { x: 300, y: 200 };
+    const zoomed = zoomDiagramView(view, 1.5, at);
+    const under = toDiagramPoint(zoomed, at);
+    expect(under.x).toBeCloseTo(toDiagramPoint(view, at).x);
+    expect(under.y).toBeCloseTo(toDiagramPoint(view, at).y);
+    expect(zoomDiagramView(view, 100, at).scale).toBe(2.5);
+  });
+
+  it("moves between two layouts and drops what the new one lacks", () => {
+    const from = layoutDiagram(diagram({ nodes: [{ id: "a", x: 0, y: 0 }, { id: "gone" }] }));
+    const to = layoutDiagram(
+      diagram({
+        nodes: [
+          { id: "a", x: 100, y: 40 },
+          { id: "new", x: 400, y: 0 },
+        ],
+      }),
+    );
+    const half = diagramLayoutBetween(from, to, 0.5);
+    expect(half.nodes.get("a")).toMatchObject({ x: 50, y: 20 });
+    expect(half.nodes.get("new")).toEqual(to.nodes.get("new"));
+    expect(half.nodes.has("gone")).toBe(false);
+  });
+
+  it("walks to the nearest node an arrow key points at", () => {
+    const layout = layoutDiagram(
+      diagram({
+        nodes: [
+          { id: "a", x: 0, y: 0 },
+          { id: "right", x: 400, y: 0 },
+          { id: "lower", x: 300, y: 600 },
+        ],
+      }),
+    );
+    expect(diagramNodeToward(layout, undefined, "ArrowRight")).toBe("a");
+    expect(diagramNodeToward(layout, "a", "ArrowRight")).toBe("right");
+    expect(diagramNodeToward(layout, "a", "ArrowDown")).toBe("lower");
+    expect(diagramNodeToward(layout, "a", "ArrowLeft")).toBeUndefined();
   });
 });

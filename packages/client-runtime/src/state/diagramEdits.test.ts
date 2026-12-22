@@ -49,10 +49,9 @@ const renameApi = { op: "update_node", node: "api", label: "Gateway" } as const;
 const moveDb = { op: "move", node: "db", x: 40, y: 60 } as const;
 
 describe("diagram edits", () => {
-  it("undoes a drag as one step and redoes it", () => {
+  it("undoes and redoes one edit at a time", () => {
     let edits = editDiagram(openDiagramEdits(first), [renameApi]);
-    edits = editDiagram(edits, [{ ...moveDb, x: 10 }]);
-    edits = editDiagram(edits, [moveDb], { continues: true });
+    edits = editDiagram(edits, [moveDb]);
     const dragged = edits.working;
     expect(pendingDiagramChanges(edits)).toEqual([renameApi, moveDb]);
 
@@ -70,6 +69,13 @@ describe("diagram edits", () => {
     expect(edits.refused).toBe('unknown node "ghost"');
     expect(edits.working).toBe(first.spec);
     expect(edits.undo).toEqual([]);
+  });
+
+  it("starts over when a closed diagram's id is drawn again", () => {
+    const sent = receiveDiagram(openDiagramEdits(first), accepted(first.spec));
+    expect(receiveDiagram(sent, first)).toBe(sent);
+    const redrawn = { ...first, updatedAt: "2026-12-21T01:00:00.000Z" };
+    expect(receiveDiagram(sent, redrawn)).toEqual(openDiagramEdits(redrawn));
   });
 
   it("replays unsent edits on the agent's newer version and counts those that no longer fit", () => {
@@ -92,6 +98,8 @@ describe("diagram edits", () => {
       expect(edits).toMatchObject({ version: 2, send: { status: "sent" } });
       expect(pendingDiagramChanges(edits)).toEqual([moveDb]);
       expect(edits.undo).toHaveLength(2);
+      const answered = receiveDiagram(edits, next(echo, { nodes: [{ id: "cache" }] }));
+      expect(answered.send).toEqual({ status: "idle" });
     }
   });
 

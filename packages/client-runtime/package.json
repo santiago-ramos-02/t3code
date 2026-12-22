@@ -448,6 +448,10 @@
       "types": "./src/state/device.ts",
       "default": "./src/state/device.ts"
     },
+    "./state/diagrams": {
+      "types": "./src/state/diagrams.ts",
+      "default": "./src/state/diagrams.ts"
+    },
     "./state/diagram-edits": {
       "types": "./src/state/diagramEdits.ts",
       "default": "./src/state/diagramEdits.ts"

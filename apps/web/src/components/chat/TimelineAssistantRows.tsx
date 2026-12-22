@@ -21,6 +21,7 @@ import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
+import { DiagramCard } from "../diagram/DiagramCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
@@ -446,6 +447,17 @@ export function HtmlRenderTimelineRow({
         threadRef={ctx.threadRef ?? undefined}
         onFullscreenChange={onFullscreenChange}
       />
+    </div>
+  );
+}
+
+export function DiagramTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "diagram" }> }) {
+  const ctx = use(TimelineRowCtx);
+  // The guest page has no thread to read the live diagram from.
+  if (ctx.threadRef === null) return null;
+  return (
+    <div className="min-w-0 px-1">
+      <DiagramCard threadRef={ctx.threadRef} reference={row.diagram} superseded={row.superseded} />
     </div>
   );
 }

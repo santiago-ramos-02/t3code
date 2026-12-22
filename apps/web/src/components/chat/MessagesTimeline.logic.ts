@@ -82,6 +82,7 @@ import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
+import type { DiagramReference } from "@t3tools/shared/diagram/tool";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
@@ -104,6 +105,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   }
   if (
     entry.kind === "html-render" ||
+    entry.kind === "diagram" ||
     entry.kind === "home-widget" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
@@ -748,6 +750,14 @@ type MessagesTimelineRowContent =
       htmlRender: HtmlRenderReference;
     }
   | {
+      kind: "diagram";
+      id: string;
+      createdAt: string;
+      diagram: DiagramReference;
+      /** A later call in the conversation shows this diagram's newer state. */
+      superseded: boolean;
+    }
+  | {
       kind: "sent-message";
       id: string;
       createdAt: string;
@@ -946,6 +956,7 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "message" && entry.message.role === "user") ||
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
+      entry.kind === "diagram" ||
       entry.kind === "home-widget" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
@@ -1989,8 +2000,13 @@ export function deriveMessagesTimelineRows(
   }
   const timelineEntries = timelineRowEntries(input);
   const embeddedResultRunIds = new Set<RunId>();
+  const latestDiagramEntries = new Map<string, string>();
   for (const entry of timelineEntries) {
-    if ((entry.kind === "html-render" || entry.kind === "mcp-app") && entry.runId !== null) {
+    if (entry.kind === "diagram") latestDiagramEntries.set(entry.diagram.id, entry.id);
+    if (
+      (entry.kind === "html-render" || entry.kind === "diagram" || entry.kind === "mcp-app") &&
+      entry.runId !== null
+    ) {
       embeddedResultRunIds.add(entry.runId);
     }
   }
@@ -2733,6 +2749,18 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "diagram") {
+      nextRows.push({
+        kind: "diagram",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        diagram: timelineEntry.diagram,
+        superseded: latestDiagramEntries.get(timelineEntry.diagram.id) !== timelineEntry.id,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "home-widget") {
       nextRows.push({
         kind: "home-widget",
@@ -3417,6 +3445,16 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       // Tool updates rebuild entries; preserve frames for unchanged pages.
       const bh = b as typeof a;
       return a.createdAt === bh.createdAt && htmlRenderReferencesEqual(a.htmlRender, bh.htmlRender);
+    }
+
+    case "diagram": {
+      const bd = b as typeof a;
+      return (
+        a.superseded === bd.superseded &&
+        a.diagram.id === bd.diagram.id &&
+        a.diagram.version === bd.diagram.version &&
+        a.diagram.title === bd.diagram.title
+      );
     }
 
     case "sent-message": {

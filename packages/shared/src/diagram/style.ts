@@ -1,4 +1,9 @@
-import { DiagramColor } from "@t3tools/contracts";
+import {
+  DiagramColor,
+  type DiagramEdge,
+  type DiagramNode,
+  type DiagramNodeKind,
+} from "@t3tools/contracts";
 
 const COLOR_SYNONYMS: Readonly<Record<string, DiagramColor>> = {
   orange: "yellow",
@@ -51,8 +56,6 @@ export const DIAGRAM_ICONS = [
   "folder",
   "gauge",
   "git-branch",
-  "git-merge",
-  "git-pull-request",
   "globe",
   "graduation-cap",
   "hammer",
@@ -99,7 +102,6 @@ export const DIAGRAM_ICONS = [
   "shield-check",
   "shopping-cart",
   "smartphone",
-  "sparkles",
   "split",
   "square-function",
   "star",
@@ -163,9 +165,12 @@ const ICON_ALIASES: Readonly<Record<string, DiagramIcon>> = {
   k8s: "container",
   kubernetes: "container",
   docker: "container",
-  ai: "sparkles",
-  llm: "sparkles",
-  model: "sparkles",
+  ai: "brain",
+  llm: "brain",
+  model: "brain",
+  sparkles: "brain",
+  "git-merge": "git-branch",
+  "git-pull-request": "git-branch",
   worker: "timer",
   job: "timer",
   cron: "timer",
@@ -195,4 +200,47 @@ export function diagramIcon(value: unknown): DiagramIcon | undefined {
   const name = value.trim().toLowerCase().replace(/[ _]/g, "-");
   const alias = Object.hasOwn(ICON_ALIASES, name) ? ICON_ALIASES[name] : undefined;
   return alias ?? DIAGRAM_ICONS.find((icon) => icon === name);
+}
+
+interface NodeLook {
+  readonly color: DiagramColor;
+  readonly icon: DiagramIcon | "sticky-note";
+}
+
+const KIND_LOOK: Readonly<Record<DiagramNodeKind, NodeLook>> = {
+  service: { color: "blue", icon: "server" },
+  database: { color: "green", icon: "database" },
+  queue: { color: "yellow", icon: "layers" },
+  cache: { color: "red", icon: "zap" },
+  client: { color: "pink", icon: "monitor" },
+  external: { color: "gray", icon: "globe" },
+  storage: { color: "teal", icon: "hard-drive" },
+  function: { color: "purple", icon: "square-function" },
+  note: { color: "gold", icon: "sticky-note" },
+};
+
+/** A node's own color and icon, else its kind's. */
+export function diagramNodeLook(node: Pick<DiagramNode, "kind" | "color" | "icon">): NodeLook {
+  const look = KIND_LOOK[node.kind];
+  return { color: node.color ?? look.color, icon: diagramIcon(node.icon) ?? look.icon };
+}
+
+export interface DiagramEdgeLook {
+  /** Unset, the edge takes the canvas's quiet line color. */
+  readonly color: DiagramColor | undefined;
+  readonly width: number;
+  /** Lengths of a dash and the gap after it. */
+  readonly dash: readonly [number, number] | undefined;
+}
+
+const EDGE_LOOK: Readonly<Record<DiagramEdge["style"], DiagramEdgeLook>> = {
+  sync: { color: undefined, width: 1.5, dash: undefined },
+  async: { color: "yellow", width: 1.5, dash: [6, 4] },
+  data: { color: "blue", width: 2.25, dash: [10, 5] },
+  dependency: { color: undefined, width: 1.5, dash: [2, 4] },
+};
+
+export function diagramEdgeLook(edge: Pick<DiagramEdge, "style" | "color">): DiagramEdgeLook {
+  const look = EDGE_LOOK[edge.style];
+  return { ...look, color: edge.color ?? look.color };
 }

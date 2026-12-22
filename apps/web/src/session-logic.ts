@@ -20,11 +20,13 @@ import {
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
+import type { DiagramReference } from "@t3tools/shared/diagram/tool";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
+  diagramFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
@@ -128,6 +130,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlRender: HtmlRenderReference;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "diagram";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly diagram: DiagramReference;
     }
   | {
       readonly id: string;
@@ -713,6 +722,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         htmlRender,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const diagram =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? diagramFromToolItem(item)
+        : undefined;
+    if (diagram !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "diagram",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        diagram,
         ...attemptMetadata,
       });
       continue;

@@ -17,6 +17,7 @@ export type DiagramSendState =
 /** One user's edits on top of the diagram's latest version, until they send them. */
 export interface DiagramEdits {
   readonly version: number;
+  readonly updatedAt: string;
   /** The latest version the server has. */
   readonly base: DiagramSpec;
   /** `base` plus the edits not sent yet: what the canvas shows. */
@@ -33,6 +34,7 @@ export interface DiagramEdits {
 export function openDiagramEdits(diagram: ThreadDiagram): DiagramEdits {
   return {
     version: diagram.version,
+    updatedAt: diagram.updatedAt,
     base: diagram.spec,
     working: diagram.spec,
     undo: [],
@@ -55,13 +57,17 @@ function settled(send: DiagramSendState): DiagramSendState {
 /**
  * A version from the server. The unsent edits are replayed on top of it, those that still apply;
  * undo starts over, because its steps belong to the previous version.
+ * A diagram closed and drawn again under its old id counts from 1: a different one.
  */
 export function receiveDiagram(edits: DiagramEdits, diagram: ThreadDiagram): DiagramEdits {
-  if (diagram.version <= edits.version) return edits;
+  if (diagram.version <= edits.version) {
+    return diagram.updatedAt > edits.updatedAt ? openDiagramEdits(diagram) : edits;
+  }
   if (edits.send.status === "sending" && diffDiagram(edits.send.spec, diagram.spec).length === 0) {
     return {
       ...edits,
       version: diagram.version,
+      updatedAt: diagram.updatedAt,
       base: diagram.spec,
       send: { status: "sent" },
     };
@@ -76,23 +82,21 @@ export function receiveDiagram(edits: DiagramEdits, diagram: ThreadDiagram): Dia
   return {
     ...edits,
     version: diagram.version,
+    updatedAt: diagram.updatedAt,
     base: diagram.spec,
     working,
     undo: [],
     redo: [],
+    send: edits.send.status === "sent" ? { status: "idle" } : edits.send,
     refused: undefined,
     dropped,
   };
 }
 
-/**
- * Applies the user's changes as one undo step, all or none. `continues` adds them to the step
- * before, so a whole drag undoes at once.
- */
+/** Applies the user's changes as one undo step, all or none. */
 export function editDiagram(
   edits: DiagramEdits,
   changes: ReadonlyArray<DiagramChange>,
-  options?: { readonly continues?: boolean },
 ): DiagramEdits {
   const result = applyDiagramChanges(edits.working, changes);
   if (!result.ok) return { ...edits, refused: result.error };
@@ -100,9 +104,8 @@ export function editDiagram(
   return {
     ...edits,
     working: result.spec,
-    ...(options?.continues === true
-      ? {}
-      : { undo: [...edits.undo, edits.working].slice(-UNDO_DEPTH), redo: [] }),
+    undo: [...edits.undo, edits.working].slice(-UNDO_DEPTH),
+    redo: [],
     send: settled(edits.send),
     refused: undefined,
     dropped: 0,

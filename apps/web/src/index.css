@@ -276,6 +276,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --animate-check-draw: check-draw 200ms ease-out;
   /* The voice level's bars grow in once when its capsule appears. */
   --animate-voice-level-in: voice-level-in 240ms ease-out;
+  /* A diagram part's color, set by `data-tone`, and what it mixes into. */
+  --color-tone: var(--tone);
+  --color-tone-card: color-mix(in oklab, var(--tone) 14%, var(--card));
+  --color-tone-card-hover: color-mix(in oklab, var(--tone) 22%, var(--card));
+  --color-tone-tag: color-mix(in oklab, var(--tone) 16%, var(--background));
+  --color-tone-text: color-mix(in oklab, var(--tone) 60%, var(--contrast-foreground));
   --color-warning-foreground: var(--warning-foreground);
   --color-warning: var(--warning);
   --color-warning-surface: var(--warning-surface);
@@ -737,6 +743,54 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
+}
+
+[data-tone="blue"] {
+  --tone: --theme(--color-blue-500);
+}
+
+[data-tone="green"] {
+  --tone: --theme(--color-emerald-500);
+}
+
+[data-tone="yellow"] {
+  --tone: --theme(--color-amber-500);
+}
+
+[data-tone="red"] {
+  --tone: --theme(--color-red-500);
+}
+
+[data-tone="purple"] {
+  --tone: --theme(--color-violet-500);
+}
+
+[data-tone="teal"] {
+  --tone: --theme(--color-teal-500);
+}
+
+[data-tone="pink"] {
+  --tone: --theme(--color-pink-500);
+}
+
+[data-tone="gold"] {
+  --tone: --theme(--color-yellow-500);
+}
+
+[data-tone="gray"] {
+  --tone: --theme(--color-zinc-500);
+}
+
+@keyframes diagram-edge-flow {
+  to {
+    stroke-dashoffset: var(--diagram-dash);
+  }
+}
+
+/* Dashes march only under the pointer or focus, on screen, and in steps: a diagram at rest paints nothing. */
+[role="application"]:is(:hover, :focus-visible) .diagram-edge-flow {
+  animation: diagram-edge-flow 0.8s steps(10) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
 }
 
 @keyframes live-activity-focus {
