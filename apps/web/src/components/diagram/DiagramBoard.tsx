@@ -74,7 +74,7 @@ export function DiagramBoard(props: {
   const { edits, change, send } = useDiagramEdits(threadRef, diagram);
   const spec = edits.working;
   const layout = layoutDiagram(spec);
-  const canvas = useDiagramCanvasView(layout);
+  const canvas = useDiagramCanvasView(layout, `${edits.version}:${spec.direction}`);
   const folder = useThreadFolder(threadRef);
   const [locked, setLocked] = useState(false);
   const [picked, setPicked] = useState<DiagramSelection>(NOTHING_SELECTED);
@@ -93,7 +93,7 @@ export function DiagramBoard(props: {
     const label = kinds[kind];
     const id = freshDiagramId(label, kind, spec.nodes);
     const group = selection.kind === "group" ? selection.id : undefined;
-    const middle = toDiagramPoint(canvas.view, {
+    const middle = toDiagramPoint(canvas.camera.view(), {
       x: canvas.viewport.w / 2,
       y: canvas.viewport.h / 2,
     });
@@ -241,7 +241,6 @@ export function DiagramBoard(props: {
           <DiagramCanvas
             spec={spec}
             layout={layout}
-            revision={`${edits.version}:${spec.direction}`}
             canvas={canvas}
             editable={editable}
             locked={locked}

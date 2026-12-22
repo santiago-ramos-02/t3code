@@ -1,4 +1,10 @@
-import type { DiagramEdgeStyle, DiagramNodeKind, DiagramStatus } from "@t3tools/contracts";
+import type {
+  DiagramEdge,
+  DiagramEdgeStyle,
+  DiagramNodeKind,
+  DiagramStatus,
+} from "@t3tools/contracts";
+import { diagramEdgeLook } from "@t3tools/shared/diagram/style";
 import { part, plural, useGT } from "gt-react";
 
 export const STATUS_DOT_CLASS: Readonly<Record<DiagramStatus, string>> = {
@@ -8,13 +14,19 @@ export const STATUS_DOT_CLASS: Readonly<Record<DiagramStatus, string>> = {
   risk: "bg-destructive",
 };
 
-/** The names of a diagram's vocabulary, in the interface language. */
+/** Goes with `data-tone`, which colors the edges that have a color. */
+export function diagramEdgeStroke(edge: Pick<DiagramEdge, "style" | "color">) {
+  if (diagramEdgeLook(edge).color !== undefined) return "stroke-tone";
+  return edge.style === "dependency" ? "stroke-muted-foreground/60" : "stroke-muted-foreground/85";
+}
+
 export function usePartCount() {
   const gt = useGT();
   return (count: number) =>
     gt`${plural({ count }, { one: part`${{ count }} part`, other: part`${{ count }} parts` })}`;
 }
 
+/** The names of a diagram's vocabulary, in the interface language. */
 export function useDiagramWords() {
   const gt = useGT();
   const kinds: Readonly<Record<DiagramNodeKind, string>> = {

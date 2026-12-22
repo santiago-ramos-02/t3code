@@ -31,6 +31,7 @@ import {
   diagramLabelSize,
   diagramNodeAt,
   layoutDiagram,
+  moveDiagramNodes,
 } from "./layout.ts";
 import {
   freshDiagramEdgeId,
@@ -40,7 +41,6 @@ import {
   patchDiagram,
 } from "./model.ts";
 import {
-  diagramLayoutBetween,
   diagramNodeToward,
   fitDiagramView,
   freeDiagramPlace,
@@ -502,20 +502,33 @@ describe("diagram view", () => {
     expect(zoomDiagramView(view, 100, at).scale).toBe(2.5);
   });
 
-  it("moves between two layouts and drops what the new one lacks", () => {
-    const from = layoutDiagram(diagram({ nodes: [{ id: "a", x: 0, y: 0 }, { id: "gone" }] }));
-    const to = layoutDiagram(
+  it("drags nodes to where a full layout puts them, keeping what they don't touch", () => {
+    const at = (x: number, y: number) =>
       diagram({
+        groups: [{ id: "g" }, { id: "still" }],
         nodes: [
-          { id: "a", x: 100, y: 40 },
-          { id: "new", x: 400, y: 0 },
+          { id: "a", group: "g", x, y },
+          { id: "b", group: "g" },
+          { id: "c" },
+          { id: "d", group: "still" },
+          { id: "e" },
         ],
-      }),
-    );
-    const half = diagramLayoutBetween(from, to, 0.5);
-    expect(half.nodes.get("a")).toMatchObject({ x: 50, y: 20 });
-    expect(half.nodes.get("new")).toEqual(to.nodes.get("new"));
-    expect(half.nodes.has("gone")).toBe(false);
+        edges: [
+          { id: "ab", from: "a", to: "b" },
+          { id: "ca", from: "c", to: "a" },
+          { id: "aa", from: "a", to: "a" },
+          { id: "de", from: "d", to: "e" },
+        ],
+      });
+    const start = layoutDiagram(at(0, 0));
+    const dragged = moveDiagramNodes(at(0, 0), start, ["a"], { x: 130, y: -45 });
+    const dropped = layoutDiagram(at(130, -45));
+    expect(dragged.nodes).toEqual(dropped.nodes);
+    expect(dragged.groups).toEqual(dropped.groups);
+    expect(dragged.edges).toEqual(dropped.edges);
+    expect(dragged.nodes.get("b")).toBe(start.nodes.get("b"));
+    expect(dragged.groups.get("still")).toBe(start.groups.get("still"));
+    expect(dragged.edges.get("de")).toBe(start.edges.get("de"));
   });
 
   it("walks to the nearest node an arrow key points at", () => {

@@ -13,26 +13,33 @@ import {
   pathArrow,
   pathLabelPoint,
   pathToSvg,
+  rectInflate,
 } from "@t3tools/shared/diagram/geometry";
 import {
   DIAGRAM_GROUP_HEADER,
   DIAGRAM_LABEL_MAX_WIDTH,
   type DiagramLayout,
 } from "@t3tools/shared/diagram/layout";
-import { diagramEdgeLook, diagramNodeLook } from "@t3tools/shared/diagram/style";
-import type { DiagramView } from "@t3tools/shared/diagram/view";
+import {
+  type DiagramEdgeLook,
+  diagramEdgeLook,
+  diagramNodeLook,
+} from "@t3tools/shared/diagram/style";
 import { useGT } from "gt-react";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, memo, type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";
 
+import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
 import { DiagramCodeIcon } from "./DiagramCodeLink";
 import { DIAGRAM_ICON_COMPONENTS } from "./diagramIcons";
-import { STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
+import { diagramEdgeStroke, STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
 import { type DiagramRename, type DiagramSelection, selectsNode } from "./diagramSelection";
 
 /** Below this zoom only names can be read, so cards show nothing else. */
 const DETAIL_ZOOM = 0.35;
+/** How far past the diagram a drag stays cheap. */
+const DRAG_ROOM = 2000;
 
 const isRenaming = (renaming: DiagramRename | null, kind: DiagramRename["kind"], id: string) =>
   renaming?.kind === kind && renaming.id === id;
@@ -82,73 +89,164 @@ function RenameField(props: {
   );
 }
 
-function GroupBox(props: {
+/** Puts a part in its place; `dragged` ones move every frame. */
+const placed = (transform: string, dragged: boolean) => (element: HTMLElement | null) =>
+  element === null ? undefined : placeLayer(element, transform, dragged);
+
+/** Over the parts that stay, which then share one layer instead of being split around these. */
+const DRAGGED = "z-1";
+
+/**
+ * Shapes drawn under the cards, on a layer of their own. `reach` is for shapes that change while
+ * dragged: a clear backdrop that size keeps what the layer covers the same, or Chrome sorts every
+ * layer of the page again each frame. Lines that flow go without, as it makes them dear to repaint.
+ */
+function DrawnLayer(props: {
+  readonly className?: string;
+  readonly reach?: DiagramRect | undefined;
+  readonly children: ReactNode;
+}) {
+  const { reach } = props;
+  return (
+    <svg
+      aria-hidden
+      className={cn(
+        "diagram-drawn pointer-events-none absolute top-0 left-0 size-px overflow-visible",
+        props.className,
+      )}
+    >
+      {reach === undefined ? null : (
+        <rect x={reach.x} y={reach.y} width={reach.w} height={reach.h} fill="transparent" />
+      )}
+      {props.children}
+    </svg>
+  );
+}
+
+// Parts are memoized: a drag or a hover renders the canvas, but only the parts it touches change.
+const GroupBox = memo(function GroupBox(props: {
   readonly group: DiagramGroup;
   readonly rect: DiagramRect;
   readonly selected: boolean;
+}) {
+  const { group, rect, selected } = props;
+  const box = { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 16 };
+  return (
+    <g data-tone={group.color ?? "gray"}>
+      {selected ? (
+        <rect {...box} className="diagram-part fill-transparent stroke-4 stroke-primary/35" />
+      ) : null}
+      <rect
+        {...box}
+        className={cn("diagram-part fill-tone/7", selected ? "stroke-primary" : "stroke-tone/42")}
+      />
+    </g>
+  );
+});
+
+const GroupHeader = memo(function GroupHeader(props: {
+  readonly group: DiagramGroup;
+  readonly rect: DiagramRect;
+  readonly width: number;
+  readonly dragged: boolean;
   readonly renaming: boolean;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
 }) {
   const { group, rect } = props;
   return (
     <div
+      ref={placed(`translate(${rect.x}px, ${rect.y}px)`, props.dragged)}
       data-tone={group.color ?? "gray"}
+      data-diagram-part="group"
+      data-diagram-id={group.id}
       className={cn(
-        "absolute top-0 left-0 rounded-2xl border border-tone/42 bg-tone/7",
-        props.selected && "border-primary ring-2 ring-primary/35",
+        "diagram-part absolute top-0 left-0 flex cursor-pointer items-center px-2.5 pt-1.5",
+        props.dragged && DRAGGED,
       )}
-      style={{ transform: `translate(${rect.x}px, ${rect.y}px)`, width: rect.w, height: rect.h }}
+      style={{ width: props.width, height: DIAGRAM_GROUP_HEADER }}
     >
-      <div
-        data-diagram-part="group"
-        data-diagram-id={group.id}
-        className="flex max-w-full items-center px-2.5 pt-1.5"
-        style={{ height: DIAGRAM_GROUP_HEADER }}
-      >
-        {props.renaming ? (
-          <RenameField
-            name={group.label}
-            className="h-5 w-40 px-1.5 font-semibold text-3xs"
-            onDone={(label) =>
-              props.onRenamed(
-                label === undefined ? undefined : { op: "update_group", group: group.id, label },
-              )
-            }
-          />
-        ) : (
-          <span
-            dir="auto"
-            className="truncate rounded-md border border-tone/40 bg-tone-tag px-1.5 py-0.5 font-semibold text-3xs text-tone-text uppercase leading-3 tracking-wide"
-          >
-            {group.label}
-          </span>
-        )}
-      </div>
+      {props.renaming ? (
+        <RenameField
+          name={group.label}
+          className="h-5 w-40 px-1.5 font-semibold text-3xs"
+          onDone={(label) =>
+            props.onRenamed(
+              label === undefined ? undefined : { op: "update_group", group: group.id, label },
+            )
+          }
+        />
+      ) : (
+        <span
+          dir="auto"
+          className="truncate rounded-md border border-tone/40 bg-tone-tag px-1.5 py-0.5 font-semibold text-3xs text-tone-text uppercase leading-3 tracking-wide"
+        >
+          {group.label}
+        </span>
+      )}
     </div>
   );
+});
+
+/** Dashes that travel toward the arrow. */
+const isFlowing = ({ style }: DiagramEdge) => style === "async" || style === "data";
+
+/**
+ * How much longer dashes are drawn when zoomed out, in doublings, so they stay about their own size
+ * on screen: thousands of 2px ones cannot be told apart, and cost too much to redraw as they flow.
+ */
+const dashStretch = (scale: number) => 2 ** Math.max(0, Math.round(-Math.log2(scale)));
+
+const dashOf = ({ dash }: DiagramEdgeLook, stretch: number) =>
+  dash?.map((length) => length * stretch).join(" ");
+
+function flowOf({ dash = [0, 0] }: DiagramEdgeLook, stretch: number): CSSProperties {
+  return { "--diagram-dash": `${-(dash[0] + dash[1]) * stretch}px` } as CSSProperties;
 }
 
-function EdgeLine(props: {
+/** All flowing edges that look the same, as one path: each animated element costs every frame. */
+const FlowingLines = memo(function FlowingLines(props: {
+  readonly look: DiagramEdgeLook;
+  readonly stretch: number;
+  readonly lines: string;
+  readonly arrows: string;
+}) {
+  const { look, stretch } = props;
+  return (
+    <g
+      data-tone={look.color}
+      fill="none"
+      strokeLinejoin="round"
+      strokeWidth={look.width}
+      className="stroke-tone"
+    >
+      <path
+        d={props.lines}
+        strokeDasharray={dashOf(look, stretch)}
+        className="diagram-edge-flow"
+        style={flowOf(look, stretch)}
+      />
+      <path d={props.arrows} />
+    </g>
+  );
+});
+
+const EdgeLine = memo(function EdgeLine(props: {
   readonly edge: DiagramEdge;
   readonly path: DiagramPath;
+  readonly stretch: number;
   readonly selected: boolean;
   readonly hovered: boolean;
 }) {
-  const { edge, path, selected, hovered } = props;
+  const { edge, path, stretch, selected, hovered } = props;
   const look = diagramEdgeLook(edge);
-  const flows = edge.style === "async" || edge.style === "data";
-  const dash = flows && look.dash !== undefined ? look.dash[0] + look.dash[1] : undefined;
+  const flows = isFlowing(edge);
   return (
     <g
       data-tone={look.color}
       fill="none"
       strokeLinejoin="round"
       className={cn(
-        look.color === undefined
-          ? edge.style === "dependency"
-            ? "stroke-muted-foreground/60"
-            : "stroke-muted-foreground/85"
-          : "stroke-tone",
+        diagramEdgeStroke(edge),
         hovered && "stroke-foreground",
         selected && "stroke-primary",
       )}
@@ -156,20 +254,19 @@ function EdgeLine(props: {
     >
       <path
         d={pathToSvg(path)}
-        strokeDasharray={look.dash?.join(" ")}
-        className={dash === undefined ? undefined : "diagram-edge-flow"}
-        style={
-          dash === undefined ? undefined : ({ "--diagram-dash": `${-dash}px` } as CSSProperties)
-        }
+        strokeDasharray={dashOf(look, stretch)}
+        className={flows ? "diagram-edge-flow" : undefined}
+        style={flows ? flowOf(look, stretch) : undefined}
       />
       <path d={pathArrow(path)} />
     </g>
   );
-}
+});
 
-function EdgeLabel(props: {
+const EdgeLabel = memo(function EdgeLabel(props: {
   readonly edge: DiagramEdge;
   readonly at: DiagramPoint;
+  readonly dragged: boolean;
   readonly caption: string | undefined;
   readonly selected: boolean;
   readonly hovered: boolean;
@@ -180,18 +277,16 @@ function EdgeLabel(props: {
   if (!props.renaming && edge.label === undefined) return null;
   return (
     <div
+      ref={placed(`translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`, props.dragged)}
       data-diagram-part="edge"
       data-diagram-id={edge.id}
       className={cn(
-        "absolute top-0 left-0 rounded-md border bg-background px-1.5 py-px text-center text-2xs text-foreground/82 leading-3.5",
+        "diagram-part absolute top-0 left-0 cursor-pointer rounded-md border bg-background px-1.5 py-px text-center text-2xs text-foreground/82 leading-3.5",
+        props.dragged && DRAGGED,
         props.hovered && "border-foreground/40",
         props.selected && "border-primary ring-2 ring-primary/35",
       )}
-      style={{
-        transform: `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`,
-        maxWidth: DIAGRAM_LABEL_MAX_WIDTH,
-        width: "max-content",
-      }}
+      style={{ maxWidth: DIAGRAM_LABEL_MAX_WIDTH, width: "max-content" }}
     >
       {props.renaming ? (
         <RenameField
@@ -217,11 +312,99 @@ function EdgeLabel(props: {
       )}
     </div>
   );
+});
+
+/** Whether an edge follows the nodes being dragged. */
+const touches = (edge: DiagramEdge, moving: ReadonlyArray<string>) =>
+  moving.includes(edge.from) || moving.includes(edge.to);
+
+interface EdgesProps {
+  readonly edges: ReadonlyArray<DiagramEdge>;
+  readonly layout: DiagramLayout;
+  readonly selected: string | undefined;
+  readonly hovered: string | undefined;
 }
 
-function NodeCard(props: {
+function EdgeLines(props: EdgesProps & { readonly stretch: number }) {
+  return props.edges.map((edge) => {
+    const path = props.layout.edges.get(edge.id);
+    return path === undefined ? null : (
+      <EdgeLine
+        key={edge.id}
+        edge={edge}
+        path={path}
+        stretch={props.stretch}
+        selected={props.selected === edge.id}
+        hovered={props.hovered === edge.id}
+      />
+    );
+  });
+}
+
+/** Flowing lines on a layer of their own, so repainting them never repaints the others. */
+const SteadyLines = memo(function SteadyLines(props: EdgesProps & { readonly stretch: number }) {
+  const { edges, layout, stretch, selected, hovered } = props;
+  const together = (edge: DiagramEdge) =>
+    isFlowing(edge) && edge.id !== selected && edge.id !== hovered;
+  const lookKey = (edge: DiagramEdge) => `${edge.style} ${diagramEdgeLook(edge).color}`;
+  const flowing = edges.filter(together);
+  return (
+    <>
+      <DrawnLayer className="diagram-lines">
+        {Array.from(new Map(flowing.map((edge) => [lookKey(edge), edge])), ([key, sample]) => {
+          const paths = flowing.flatMap((edge) => {
+            const path = lookKey(edge) === key ? layout.edges.get(edge.id) : undefined;
+            return path === undefined ? [] : [path];
+          });
+          return (
+            <FlowingLines
+              key={key}
+              look={diagramEdgeLook(sample)}
+              stretch={stretch}
+              lines={paths.map(pathToSvg).join("")}
+              arrows={paths.map(pathArrow).join("")}
+            />
+          );
+        })}
+      </DrawnLayer>
+      <DrawnLayer className="diagram-lines">
+        <EdgeLines {...props} edges={edges.filter((edge) => !together(edge))} />
+      </DrawnLayer>
+    </>
+  );
+});
+
+const EdgeLabels = memo(function EdgeLabels(
+  props: EdgesProps & {
+    readonly dragged: boolean;
+    readonly renaming: DiagramRename | null;
+    readonly onRenamed: (change: DiagramChange | undefined) => void;
+  },
+) {
+  const { layout } = props;
+  const { styles } = useDiagramWords();
+  return props.edges.map((edge) => {
+    const path = layout.edges.get(edge.id);
+    return path === undefined ? null : (
+      <EdgeLabel
+        key={edge.id}
+        edge={edge}
+        at={layout.labels.get(edge.id) ?? pathLabelPoint(path)}
+        dragged={props.dragged}
+        caption={edge.style === "sync" ? undefined : styles[edge.style].toLowerCase()}
+        selected={props.selected === edge.id}
+        hovered={props.hovered === edge.id}
+        renaming={isRenaming(props.renaming, "edge", edge.id)}
+        onRenamed={props.onRenamed}
+      />
+    );
+  });
+});
+
+const NodeCard = memo(function NodeCard(props: {
   readonly node: DiagramNode;
   readonly rect: DiagramRect;
+  readonly dragged: boolean;
   readonly leftRight: boolean;
   readonly detail: boolean;
   readonly editable: boolean;
@@ -239,11 +422,13 @@ function NodeCard(props: {
   const handles = props.editable && (props.hovered || props.selected);
   return (
     <div
+      ref={placed(`translate(${rect.x}px, ${rect.y}px)`, props.dragged)}
       data-tone={look.color}
       data-diagram-part="node"
       data-diagram-id={node.id}
       className={cn(
-        "absolute top-0 left-0 flex flex-col rounded-xl border bg-tone-card px-3 py-2",
+        "diagram-part absolute top-0 left-0 flex cursor-pointer flex-col rounded-xl border bg-tone-card px-3 py-2",
+        props.dragged && DRAGGED,
         !flat && "shadow-md/10",
         node.status === "risk" ? "border-destructive/70" : "border-tone/55",
         node.status === "planned" && "border-dashed",
@@ -253,7 +438,7 @@ function NodeCard(props: {
         props.target && "ring-2 ring-primary",
         props.editable && "touch-none",
       )}
-      style={{ transform: `translate(${rect.x}px, ${rect.y}px)`, width: rect.w, height: rect.h }}
+      style={{ width: rect.w, height: rect.h }}
     >
       <div className={cn("flex min-w-0 items-center gap-2", !detail && "h-full")}>
         <span className="flex size-6.5 shrink-0 items-center justify-center rounded-lg bg-tone text-white">
@@ -314,7 +499,8 @@ function NodeCard(props: {
               data-diagram-id={node.id}
               className={cn(
                 "absolute flex size-5 cursor-crosshair items-center justify-center after:size-2.5 after:rounded-full after:border-2 after:border-background after:bg-primary",
-                props.leftRight ? "top-1/2 -translate-y-1/2" : "left-1/2 -translate-x-1/2",
+                // Margins, not transforms, which would sort the page's layers again on every hover.
+                props.leftRight ? "top-1/2 -mt-2.5" : "left-1/2 -ml-2.5",
                 props.leftRight
                   ? side === "in"
                     ? "-left-2.5"
@@ -328,7 +514,7 @@ function NodeCard(props: {
         : null}
     </div>
   );
-}
+});
 
 /** Where a connection is drawn from, on the side its handle sits. */
 function handlePoint(rect: DiagramRect, side: "in" | "out", leftRight: boolean): DiagramPoint {
@@ -338,11 +524,24 @@ function handlePoint(rect: DiagramRect, side: "in" | "out", leftRight: boolean):
     : { x: rect.x + rect.w / 2, y: rect.y + rect.h * far };
 }
 
-/** Groups, edges, cards and labels, in diagram units under one transform. */
+function watchParts(element: HTMLDivElement, camera: DiagramCamera) {
+  return camera.watch(({ x, y, scale }, motion) => {
+    if (element.dataset.motion !== motion) element.dataset.motion = motion;
+    placeLayer(element, `translate(${x}px, ${y}px) scale(${scale})`, isMoving(motion));
+  });
+}
+
+/** Groups, edges, cards and labels, in diagram units under one transform the camera moves. */
 export function DiagramParts(props: {
   readonly spec: DiagramSpec;
   readonly layout: DiagramLayout;
-  readonly view: DiagramView;
+  /** The layout a drag started from, where everything that does not move still is. */
+  readonly still: DiagramLayout;
+  /** The nodes being dragged. */
+  readonly moving: ReadonlyArray<string>;
+  readonly camera: DiagramCamera;
+  /** The zoom the canvas last rested at, for how much a card shows. */
+  readonly scale: number;
   readonly editable: boolean;
   readonly selection: DiagramSelection;
   /** The id of the part under the pointer. */
@@ -355,49 +554,67 @@ export function DiagramParts(props: {
   readonly renaming: DiagramRename | null;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
 }) {
-  const { spec, layout, view, selection, hovered, connection, renaming } = props;
-  const { styles } = useDiagramWords();
+  const { spec, layout, still, moving, camera, selection, hovered, connection, renaming } = props;
   const leftRight = spec.direction === "LR";
   const origin = connection === undefined ? undefined : layout.nodes.get(connection.id);
   const from =
     origin === undefined || connection === undefined
       ? undefined
       : handlePoint(origin, connection.side, leftRight);
-  const edgeSelected = (id: string) => selection.kind === "edge" && selection.id === id;
+  const selectedEdge = selection.kind === "edge" ? selection.id : undefined;
+  const detail = props.scale >= DETAIL_ZOOM;
+  const stretch = dashStretch(props.scale);
+  const reach = moving.length === 0 ? undefined : rectInflate(still.bounds, DRAG_ROOM);
+  const steadyEdges = spec.edges.filter((edge) => !touches(edge, moving));
+  const movingEdges = spec.edges.filter((edge) => touches(edge, moving));
   return (
     <div
-      className="absolute top-0 left-0 origin-top-left"
-      style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+      ref={(element) => (element === null ? undefined : watchParts(element, camera))}
+      className="diagram-parts absolute top-0 left-0 origin-top-left"
     >
+      <DrawnLayer reach={reach}>
+        {spec.groups.map((group) => {
+          const rect = layout.groups.get(group.id);
+          return rect === undefined ? null : (
+            <GroupBox
+              key={group.id}
+              group={group}
+              rect={rect}
+              selected={selection.kind === "group" && selection.id === group.id}
+            />
+          );
+        })}
+      </DrawnLayer>
       {spec.groups.map((group) => {
         const rect = layout.groups.get(group.id);
+        const before = still.groups.get(group.id);
         return rect === undefined ? null : (
-          <GroupBox
+          <GroupHeader
             key={group.id}
             group={group}
             rect={rect}
-            selected={selection.kind === "group" && selection.id === group.id}
+            width={before?.w ?? rect.w}
+            dragged={before !== rect}
             renaming={isRenaming(renaming, "group", group.id)}
             onRenamed={props.onRenamed}
           />
         );
       })}
-      <svg
-        aria-hidden
-        className="pointer-events-none absolute top-0 left-0 size-px overflow-visible"
-      >
-        {spec.edges.map((edge) => {
-          const path = layout.edges.get(edge.id);
-          return path === undefined ? null : (
-            <EdgeLine
-              key={edge.id}
-              edge={edge}
-              path={path}
-              selected={edgeSelected(edge.id)}
-              hovered={hovered === edge.id}
-            />
-          );
-        })}
+      <SteadyLines
+        edges={steadyEdges}
+        layout={still}
+        stretch={stretch}
+        selected={selectedEdge}
+        hovered={hovered}
+      />
+      <DrawnLayer className="diagram-lines" reach={reach}>
+        <EdgeLines
+          edges={movingEdges}
+          layout={layout}
+          stretch={stretch}
+          selected={selectedEdge}
+          hovered={hovered}
+        />
         {from === undefined || connection === undefined ? null : (
           <path
             d={`M${from.x} ${from.y}L${connection.to.x} ${connection.to.y}`}
@@ -407,7 +624,7 @@ export function DiagramParts(props: {
             className="stroke-primary"
           />
         )}
-      </svg>
+      </DrawnLayer>
       {spec.nodes.map((node) => {
         const rect = layout.nodes.get(node.id);
         return rect === undefined ? null : (
@@ -415,8 +632,9 @@ export function DiagramParts(props: {
             key={node.id}
             node={node}
             rect={rect}
+            dragged={still.nodes.get(node.id) !== rect}
             leftRight={leftRight}
-            detail={view.scale >= DETAIL_ZOOM}
+            detail={detail}
             editable={props.editable}
             selected={selectsNode(selection, node.id)}
             hovered={hovered === node.id}
@@ -426,23 +644,28 @@ export function DiagramParts(props: {
           />
         );
       })}
-      {view.scale < DETAIL_ZOOM
-        ? null
-        : spec.edges.map((edge) => {
-            const path = layout.edges.get(edge.id);
-            return path === undefined ? null : (
-              <EdgeLabel
-                key={edge.id}
-                edge={edge}
-                at={layout.labels.get(edge.id) ?? pathLabelPoint(path)}
-                caption={edge.style === "sync" ? undefined : styles[edge.style].toLowerCase()}
-                selected={edgeSelected(edge.id)}
-                hovered={hovered === edge.id}
-                renaming={isRenaming(renaming, "edge", edge.id)}
-                onRenamed={props.onRenamed}
-              />
-            );
-          })}
+      {detail ? (
+        <>
+          <EdgeLabels
+            edges={steadyEdges}
+            layout={still}
+            dragged={false}
+            selected={selectedEdge}
+            hovered={hovered}
+            renaming={renaming}
+            onRenamed={props.onRenamed}
+          />
+          <EdgeLabels
+            edges={movingEdges}
+            layout={layout}
+            dragged
+            selected={selectedEdge}
+            hovered={hovered}
+            renaming={renaming}
+            onRenamed={props.onRenamed}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

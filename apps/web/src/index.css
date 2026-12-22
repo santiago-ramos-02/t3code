@@ -788,10 +788,57 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* Always flowing, a deliberate exception to "no continuously repainting animations" in this fork.
-   Steps cap it at 12.5 paints a second, and it pauses off screen and under reduced motion. */
+   The dashes creep under 20px a second, so 60 steps move them a third of a pixel at a time. It
+   pauses off screen and under reduced motion. */
 .diagram-edge-flow {
-  animation: diagram-edge-flow 0.8s steps(10) infinite;
+  animation: diagram-edge-flow 0.8s steps(48) infinite;
   animation-play-state: var(--visible-animation-state, paused);
+}
+
+/* A diagram's parts and its edges are layers of their own, so panning moves pixels instead of
+   painting, and the flow above repaints lines alone. `will-change: transform` also keeps the same
+   pixels while zooming; at rest it must go, or text stays blurred. */
+.diagram-parts,
+.diagram-drawn {
+  will-change: opacity;
+}
+
+.diagram-parts:is([data-motion="panning"], [data-motion="zooming"]),
+.diagram-parts:is([data-motion="panning"], [data-motion="zooming"]) .diagram-drawn {
+  will-change: transform;
+}
+
+/* Kept pixels include those of lines zoomed out to a fraction, too many to repaint in a frame. */
+.diagram-parts[data-motion="zooming"] .diagram-edge-flow {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .diagram-parts[data-motion="easing"],
+  .diagram-parts[data-motion="easing"] .diagram-part {
+    transition: 280ms cubic-bezier(0.33, 1, 0.68, 1);
+    transition-property: transform, x, y, width, height;
+  }
+
+  /* Lines have no in-between when their bends change, so they come in as the cards arrive. */
+  .diagram-parts[data-motion="easing"] .diagram-lines {
+    animation: diagram-lines-arrive 280ms ease-in;
+  }
+}
+
+@keyframes diagram-lines-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.diagram-grid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px,
+    transparent 1px
+  );
+  will-change: transform;
 }
 
 @keyframes live-activity-focus {

@@ -564,6 +564,18 @@ function selfLoop(rect: DiagramRect, leftRight: boolean): DiagramPath {
   ]);
 }
 
+/** The course of an edge that isn't routed between ranks. */
+function directPath(from: DiagramRect, to: DiagramRect, leftRight: boolean): DiagramPath {
+  return from === to ? selfLoop(from, leftRight) : connectBoxes(from, to);
+}
+
+function groupBox(members: ReadonlyArray<DiagramRect>): DiagramRect | undefined {
+  const around = rectsBounds(members);
+  if (around === undefined) return undefined;
+  const box = rectInflate(around, DIAGRAM_GROUP_PADDING);
+  return { ...box, y: box.y - DIAGRAM_GROUP_HEADER, h: box.h + DIAGRAM_GROUP_HEADER };
+}
+
 interface Run {
   readonly from: DiagramPoint;
   readonly to: DiagramPoint;
@@ -774,18 +786,12 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
 
   const groups = new Map<string, DiagramRect>();
   for (const id of groupIds) {
-    const members = rectsBounds(
+    const box = groupBox(
       Array.from(rects)
         .filter(([vertex]) => vertex.slot === id)
         .map(([, rect]) => rect),
     );
-    if (members === undefined) continue;
-    const box = rectInflate(members, DIAGRAM_GROUP_PADDING);
-    groups.set(id, {
-      ...box,
-      y: box.y - DIAGRAM_GROUP_HEADER,
-      h: box.h + DIAGRAM_GROUP_HEADER,
-    });
+    if (box !== undefined) groups.set(id, box);
   }
 
   // Edges touching a pinned node connect directly.
@@ -800,12 +806,7 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
     const from = nodes.get(edge.from);
     const to = nodes.get(edge.to);
     if (from === undefined || to === undefined) continue;
-    edges.set(
-      edge.id,
-      edge.from === edge.to
-        ? selfLoop(from, leftRight)
-        : (routed.get(edge.id) ?? connectBoxes(from, to)),
-    );
+    edges.set(edge.id, routed.get(edge.id) ?? directPath(from, to, leftRight));
   }
   const labels = placeLabels(edges, labelSizes, [...nodes.values()], leftRight);
 
@@ -819,6 +820,46 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
     }),
   ]);
   return { nodes, groups, edges, labels, bounds: bounds ?? { x: 0, y: 0, w: 0, h: 0 } };
+}
+
+/**
+ * `layout` with the nodes `ids`, which it already has pinned, moved by `by`: one frame of a drag.
+ * What they don't touch stays the same object, so a canvas redraws only the rest. Labels on their
+ * edges sit midway; finding them free spots waits for the full layout on drop.
+ */
+export function moveDiagramNodes(
+  spec: DiagramSpec,
+  layout: DiagramLayout,
+  ids: ReadonlyArray<string>,
+  by: DiagramPoint,
+): DiagramLayout {
+  const moving = new Set(ids);
+  const nodes = new Map(layout.nodes);
+  for (const id of moving) {
+    const rect = nodes.get(id);
+    if (rect !== undefined) nodes.set(id, { ...rect, x: rect.x + by.x, y: rect.y + by.y });
+  }
+  const groups = new Map(layout.groups);
+  const touched = new Set(spec.nodes.flatMap((node) => (moving.has(node.id) ? node.group : [])));
+  for (const id of groups.keys()) {
+    if (!touched.has(id)) continue;
+    const box = groupBox(
+      spec.nodes.flatMap((node) => (node.group === id ? (nodes.get(node.id) ?? []) : [])),
+    );
+    if (box !== undefined) groups.set(id, box);
+  }
+  const edges = new Map(layout.edges);
+  const labels = new Map(layout.labels);
+  for (const edge of spec.edges) {
+    if (!moving.has(edge.from) && !moving.has(edge.to)) continue;
+    const from = nodes.get(edge.from);
+    const to = nodes.get(edge.to);
+    if (from === undefined || to === undefined) continue;
+    const path = directPath(from, to, spec.direction === "LR");
+    edges.set(edge.id, path);
+    if (labels.has(edge.id)) labels.set(edge.id, pathLabelPoint(path));
+  }
+  return { ...layout, nodes, groups, edges, labels };
 }
 
 /** The topmost node containing `point`. */

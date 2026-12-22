@@ -1,9 +1,5 @@
 import type { DiagramChange, DiagramSpec } from "@t3tools/contracts";
-import {
-  applyDiagramChanges,
-  type DiagramApplyResult,
-  diagramGroupOnDrop,
-} from "@t3tools/shared/diagram/changes";
+import { applyDiagramChanges, diagramGroupOnDrop } from "@t3tools/shared/diagram/changes";
 import {
   type DiagramPoint,
   type DiagramRect,
@@ -15,6 +11,7 @@ import {
   diagramEdgeAt,
   diagramNodeAt,
   layoutDiagram,
+  moveDiagramNodes,
 } from "@t3tools/shared/diagram/layout";
 import { freshDiagramEdgeId } from "@t3tools/shared/diagram/model";
 import {
@@ -31,10 +28,11 @@ import {
   zoomDiagramView,
 } from "@t3tools/shared/diagram/view";
 import { useGT } from "gt-react";
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type Ref, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 
+import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
 import { DiagramControls, DiagramMinimap } from "./DiagramControls";
 import { DiagramParts } from "./DiagramParts";
 import {
@@ -46,10 +44,10 @@ import {
   selectsNode,
 } from "./diagramSelection";
 import type { useDiagramCanvasView } from "./useDiagramCanvasView";
-import { useEasedDiagram } from "./useDiagramCanvasView";
 
 const CLICK_SLOP = 3;
 const EDGE_REACH = 6;
+const NOTHING_MOVES: ReadonlyArray<string> = [];
 
 type Side = "in" | "out";
 
@@ -76,6 +74,8 @@ type Gesture =
       readonly grabbed: string;
       /** Dropping a whole group never changes who belongs to it. */
       readonly whole: boolean;
+      /** The layout with these nodes pinned, which every frame moves them in. */
+      readonly base: DiagramLayout;
       readonly start: DiagramPoint;
       readonly to: DiagramPoint;
     }
@@ -113,28 +113,115 @@ function boxOf(a: DiagramPoint, b: DiagramPoint): DiagramRect {
   };
 }
 
-function dragMoves(
+type Drag = Extract<Gesture, { kind: "drag" }>;
+
+const dragDistance = ({ start, to }: Drag, scale: number): DiagramPoint => ({
+  x: (to.x - start.x) / scale,
+  y: (to.y - start.y) / scale,
+});
+
+function movesBy(
   layout: DiagramLayout,
-  drag: Extract<Gesture, { kind: "drag" }>,
-  scale: number,
+  ids: ReadonlyArray<string>,
+  by: DiagramPoint,
 ): ReadonlyArray<DiagramChange> {
-  const grabbed = layout.nodes.get(drag.grabbed);
-  if (grabbed === undefined) return [];
-  const dx = onDiagramGrid(grabbed.x + (drag.to.x - drag.start.x) / scale) - grabbed.x;
-  const dy = onDiagramGrid(grabbed.y + (drag.to.y - drag.start.y) / scale) - grabbed.y;
-  return drag.ids.flatMap((id) => {
+  return ids.flatMap((id) => {
     const rect = layout.nodes.get(id);
     return rect === undefined
       ? []
-      : [{ op: "move", node: id, x: rect.x + dx, y: rect.y + dy } as const];
+      : [{ op: "move", node: id, x: rect.x + by.x, y: rect.y + by.y } as const];
   });
+}
+
+/** Where a drag lands: cards follow the pointer freely and drop onto the grid. */
+function dropMoves(layout: DiagramLayout, drag: Drag, scale: number): ReadonlyArray<DiagramChange> {
+  const grabbed = layout.nodes.get(drag.grabbed);
+  if (grabbed === undefined) return [];
+  const by = dragDistance(drag, scale);
+  return movesBy(layout, drag.ids, {
+    x: onDiagramGrid(grabbed.x + by.x) - grabbed.x,
+    y: onDiagramGrid(grabbed.y + by.y) - grabbed.y,
+  });
+}
+
+function layoutAfter(
+  spec: DiagramSpec,
+  layout: DiagramLayout,
+  changes: ReadonlyArray<DiagramChange>,
+): DiagramLayout {
+  const result = applyDiagramChanges(spec, changes);
+  return result.ok ? layoutDiagram(result.spec) : layout;
+}
+
+/** The dots behind the diagram: one cell larger than the canvas, slid by less than a cell. */
+function watchGrid(element: HTMLDivElement, camera: DiagramCamera) {
+  let size = 0;
+  return camera.watch(({ x, y, scale }, motion) => {
+    const cell = DIAGRAM_GRID * scale * (scale < 0.45 ? 2 : 1);
+    const into = (offset: number) => (((offset % cell) + cell) % cell) - cell;
+    if (cell !== size) element.style.backgroundSize = `${cell}px ${cell}px`;
+    size = cell;
+    placeLayer(element, `translate(${into(x)}px, ${into(y)}px)`, isMoving(motion));
+  });
+}
+
+/**
+ * The dots, and what the pointer touches where there is no part. It has nothing inside, so changing
+ * the cursor here restyles one element instead of the whole diagram.
+ */
+function DiagramSurface(props: {
+  readonly ref: Ref<HTMLDivElement>;
+  readonly camera: DiagramCamera;
+  readonly cursor: string;
+}) {
+  const { ref, camera, cursor } = props;
+  return (
+    <>
+      <div
+        ref={(element) => (element === null ? undefined : watchGrid(element, camera))}
+        aria-hidden
+        className="diagram-grid pointer-events-none absolute top-0 left-0 -right-12.5 -bottom-12.5"
+      />
+      <div ref={ref} aria-hidden className={cn("absolute inset-0", cursor)} />
+    </>
+  );
+}
+
+function placeOf(event: PointerEvent | WheelEvent, element: Element): DiagramPoint {
+  const box = element.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}
+
+/**
+ * Pans and zooms with the wheel. React's own wheel listener is passive, so it could not keep the
+ * page from zooming.
+ */
+function listenToWheel(element: HTMLElement, camera: DiagramCamera, pans: boolean) {
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      // Scrolling down (or pinching in) shrinks; one notch is about 100 pixels.
+      const factor = Math.min(2, Math.max(0.5, 1 - event.deltaY / 300));
+      return camera.move(zoomDiagramView(camera.view(), factor, placeOf(event, element)));
+    }
+    if (!pans) return;
+    event.preventDefault();
+    const sideways = event.shiftKey && event.deltaX === 0;
+    camera.move(
+      panDiagramView(
+        camera.view(),
+        sideways ? -event.deltaY : -event.deltaX,
+        sideways ? 0 : -event.deltaY,
+      ),
+    );
+  };
+  element.addEventListener("wheel", onWheel, { passive: false });
+  return () => element.removeEventListener("wheel", onWheel);
 }
 
 export function DiagramCanvas(props: {
   readonly spec: DiagramSpec;
   readonly layout: DiagramLayout;
-  /** Changes when someone else changed the diagram, which then eases into place. */
-  readonly revision: string;
   readonly canvas: ReturnType<typeof useDiagramCanvasView>;
   readonly editable: boolean;
   readonly locked: boolean;
@@ -153,32 +240,28 @@ export function DiagramCanvas(props: {
   readonly crowded: boolean;
   readonly label: string;
 }) {
-  const { spec, canvas, editable, selection, onSelect, onEdit, renaming, onRename } = props;
+  const { spec, canvas, editable, selection, onSelect, onEdit, renaming, onRename, wheelPans } =
+    props;
   const gt = useGT();
-  const { view, viewport } = canvas;
+  // Taken apart, or React Compiler takes `canvas` for a ref and leaves the whole canvas unmemoized.
+  const { camera, view, viewport, observeViewport, fitWhole, holdView } = canvas;
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [hovered, setHovered] = useState<Target>({ kind: "background" });
   const pointers = useRef(new Map<number, DiagramPoint>());
+  const surface = useRef<HTMLDivElement>(null);
 
-  const moved: DiagramApplyResult =
+  const layout =
     gesture?.kind === "drag"
-      ? applyDiagramChanges(spec, dragMoves(props.layout, gesture, view.scale))
-      : { ok: true, spec };
-  const shownSpec = moved.ok ? moved.spec : spec;
-  const layout = shownSpec === spec ? props.layout : layoutDiagram(shownSpec);
-  const eased = useEasedDiagram(props.revision, { layout, view });
+      ? moveDiagramNodes(spec, gesture.base, gesture.ids, dragDistance(gesture, view.scale))
+      : props.layout;
 
   const edgeAt = (at: DiagramPoint) =>
-    diagramEdgeAt(layout, toDiagramPoint(view, at), EDGE_REACH / view.scale);
+    diagramEdgeAt(layout, toDiagramPoint(camera.view(), at), EDGE_REACH / camera.view().scale);
   const pick = (element: EventTarget | null, at: DiagramPoint): Target => {
     const target = targetOf(element);
     if (target.kind !== "background") return target;
     const edge = edgeAt(at);
     return edge === undefined ? target : { kind: "edge", id: edge };
-  };
-  const placeOf = (event: PointerEvent | WheelEvent, element: Element): DiagramPoint => {
-    const box = element.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
 
   const select = (target: Target, shift: boolean) => {
@@ -204,7 +287,7 @@ export function DiagramCanvas(props: {
           kind: "pinch",
           distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
           middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-          view,
+          view: camera.view(),
         };
   };
 
@@ -229,24 +312,29 @@ export function DiagramCanvas(props: {
       if (press.shift && editable && !press.pan && target.kind === "background") {
         return { kind: "box", from: start, to: at };
       }
-      return { kind: "pan", start, view };
+      return { kind: "pan", start, view: camera.view() };
     }
-    canvas.holdView();
+    holdView();
+    const pinned = (ids: ReadonlyArray<string>) =>
+      layoutAfter(spec, props.layout, movesBy(props.layout, ids, { x: 0, y: 0 }));
     if (target.kind === "handle") {
       return { kind: "connect", id: target.id, side: target.side, to: at };
     }
     if (target.kind === "group") {
       onSelect({ kind: "group", id: target.id });
       const ids = spec.nodes.filter((node) => node.group === target.id).map((node) => node.id);
-      return { kind: "drag", ids, grabbed: ids[0] ?? "", whole: true, start, to: at };
+      const base = pinned(ids);
+      return { kind: "drag", ids, grabbed: ids[0] ?? "", whole: true, base, start, to: at };
     }
     const together = selection.kind === "nodes" && selectsNode(selection, target.id);
     if (!together) onSelect({ kind: "nodes", ids: [target.id] });
+    const ids = together ? selection.ids : [target.id];
     return {
       kind: "drag",
-      ids: together ? selection.ids : [target.id],
+      ids,
       grabbed: target.id,
       whole: false,
+      base: pinned(ids),
       start,
       to: at,
     };
@@ -264,15 +352,15 @@ export function DiagramCanvas(props: {
       case "press": {
         if (Math.hypot(at.x - gesture.start.x, at.y - gesture.start.y) <= CLICK_SLOP) return;
         // Not on press: a captured pointer sends its double-click to the canvas, not the part.
-        event.currentTarget.setPointerCapture(event.pointerId);
+        surface.current?.setPointerCapture(event.pointerId);
         const next = beginMove(gesture, at);
         if (next.kind === "pan") {
-          canvas.setView(panDiagramView(view, at.x - gesture.start.x, at.y - gesture.start.y));
+          camera.move(panDiagramView(next.view, at.x - gesture.start.x, at.y - gesture.start.y));
         }
         return setGesture(next);
       }
       case "pan":
-        return canvas.setView(
+        return camera.move(
           panDiagramView(gesture.view, at.x - gesture.start.x, at.y - gesture.start.y),
         );
       case "pinch": {
@@ -283,7 +371,7 @@ export function DiagramCanvas(props: {
           now.distance / gesture.distance,
           gesture.middle,
         );
-        return canvas.setView(
+        return camera.move(
           panDiagramView(zoomed, now.middle.x - gesture.middle.x, now.middle.y - gesture.middle.y),
         );
       }
@@ -303,6 +391,7 @@ export function DiagramCanvas(props: {
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
     if (gesture === null) return;
+    camera.rest();
     setGesture(null);
     switch (gesture.kind) {
       case "press":
@@ -316,13 +405,14 @@ export function DiagramCanvas(props: {
         return onSelect({ kind: "nodes", ids: [...new Set([...already, ...inside])] });
       }
       case "drag": {
-        const groups = gesture.whole
-          ? []
-          : gesture.ids.flatMap((id) => {
-              const group = diagramGroupOnDrop(spec, props.layout, layout, id);
-              return group === undefined ? [] : [{ op: "update_node", node: id, group } as const];
-            });
-        return onEdit([...dragMoves(props.layout, gesture, view.scale), ...groups]);
+        const moves = dropMoves(props.layout, gesture, view.scale);
+        if (gesture.whole) return onEdit(moves);
+        const dropped = layoutAfter(spec, props.layout, moves);
+        const groups = gesture.ids.flatMap((id) => {
+          const group = diagramGroupOnDrop(spec, props.layout, dropped, id);
+          return group === undefined ? [] : [{ op: "update_node", node: id, group } as const];
+        });
+        return onEdit([...moves, ...groups]);
       }
       case "connect": {
         const other = diagramNodeAt(layout, toDiagramPoint(view, gesture.to));
@@ -356,8 +446,8 @@ export function DiagramCanvas(props: {
         if (next === undefined) return true;
         onSelect({ kind: "nodes", ids: [next] });
         const rect = layout.nodes.get(next);
-        if (rect !== undefined && !isInside(rect, view, viewport)) {
-          canvas.setView(centerDiagramView(view, clearOfDetails(viewport), rectCenter(rect)));
+        if (rect !== undefined && !isInside(rect, camera.view(), viewport)) {
+          camera.move(centerDiagramView(camera.view(), clearOfDetails(viewport), rectCenter(rect)));
         }
         return true;
       }
@@ -388,31 +478,8 @@ export function DiagramCanvas(props: {
   };
 
   const zoomBy = (factor: number) =>
-    canvas.setView(zoomDiagramView(view, factor, { x: viewport.w / 2, y: viewport.h / 2 }));
+    camera.move(zoomDiagramView(camera.view(), factor, { x: viewport.w / 2, y: viewport.h / 2 }));
 
-  const onWheel = (event: WheelEvent) => {
-    const element = event.currentTarget;
-    if (!(element instanceof Element)) return;
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      // Scrolling down (or pinching in) shrinks; one notch is about 100 pixels.
-      const factor = Math.min(2, Math.max(0.5, 1 - event.deltaY / 300));
-      return canvas.setView(zoomDiagramView(view, factor, placeOf(event, element)));
-    }
-    if (!props.wheelPans) return;
-    event.preventDefault();
-    const sideways = event.shiftKey && event.deltaX === 0;
-    canvas.setView(
-      panDiagramView(view, sideways ? -event.deltaY : -event.deltaX, sideways ? 0 : -event.deltaY),
-    );
-  };
-  // React's own wheel listener is passive, so it could not keep the page from zooming.
-  const listenToWheel = (element: HTMLDivElement) => {
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  };
-
-  const dot = DIAGRAM_GRID * eased.view.scale * (eased.view.scale < 0.45 ? 2 : 1);
   const connection =
     gesture?.kind === "connect"
       ? { id: gesture.id, side: gesture.side, to: toDiagramPoint(view, gesture.to) }
@@ -420,35 +487,27 @@ export function DiagramCanvas(props: {
   const over = connection === undefined ? undefined : diagramNodeAt(layout, connection.to);
 
   return (
-    <div ref={listenToWheel} className="absolute inset-0">
+    <div
+      // Listening anew on every render would make Chrome repaint everything in here each time.
+      ref={(element) => (element === null ? undefined : listenToWheel(element, camera, wheelPans))}
+      className="absolute inset-0"
+    >
       <div
-        ref={canvas.observeViewport}
+        ref={observeViewport}
         tabIndex={0}
         role="application"
         aria-label={props.label}
         aria-roledescription={gt`diagram`}
         className={cn(
           "group/canvas absolute inset-0 overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-          props.wheelPans ? "touch-none" : "touch-pan-y",
-          gesture?.kind === "pan" || gesture?.kind === "drag"
-            ? "cursor-grabbing"
-            : gesture?.kind === "connect" || gesture?.kind === "box"
-              ? "cursor-crosshair"
-              : hovered.kind === "background"
-                ? "cursor-grab"
-                : "cursor-pointer",
+          wheelPans ? "touch-none" : "touch-pan-y",
         )}
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
-          backgroundSize: `${dot}px ${dot}px`,
-          backgroundPosition: `${eased.view.x}px ${eased.view.y}px`,
-        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={(event) => {
           pointers.current.delete(event.pointerId);
+          camera.rest();
           setGesture(null);
         }}
         onPointerLeave={(event) => {
@@ -469,10 +528,26 @@ export function DiagramCanvas(props: {
           onRename({ kind: target.kind, id: target.id });
         }}
       >
+        <DiagramSurface
+          ref={surface}
+          camera={camera}
+          cursor={
+            gesture?.kind === "pan" || gesture?.kind === "drag"
+              ? "cursor-grabbing"
+              : gesture?.kind === "connect" || gesture?.kind === "box"
+                ? "cursor-crosshair"
+                : hovered.kind === "background"
+                  ? "cursor-grab"
+                  : "cursor-pointer"
+          }
+        />
         <DiagramParts
-          spec={shownSpec}
-          layout={eased.layout}
-          view={eased.view}
+          spec={spec}
+          layout={layout}
+          still={gesture?.kind === "drag" ? gesture.base : layout}
+          moving={gesture?.kind === "drag" ? gesture.ids : NOTHING_MOVES}
+          camera={camera}
+          scale={view.scale}
           editable={editable}
           selection={selection}
           hovered={hovered.kind === "background" ? undefined : hovered.id}
@@ -497,19 +572,20 @@ export function DiagramCanvas(props: {
         ) : null}
       </div>
       <DiagramControls
-        scale={view.scale}
+        camera={camera}
         locked={props.locked}
         onLockedChange={props.onLockedChange}
         onZoom={zoomBy}
-        onFit={canvas.fitWhole}
+        onFit={fitWhole}
       />
       {props.crowded && viewport.h < 520 ? null : (
+        // Shows a dragged card where it was until it drops: following it would repaint the page.
         <DiagramMinimap
-          spec={shownSpec}
-          layout={layout}
-          view={view}
+          spec={spec}
+          layout={props.layout}
+          camera={camera}
           viewport={viewport}
-          onCenter={(point) => canvas.setView(centerDiagramView(view, viewport, point))}
+          onCenter={(point) => camera.move(centerDiagramView(camera.view(), viewport, point))}
         />
       )}
     </div>

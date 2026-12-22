@@ -224,7 +224,7 @@ function straightRun(a: DiagramPoint, b: DiagramPoint): DiagramCubic {
 /**
  * A path along an orthogonal polyline: a straight run per leg and a quarter circle at every bend,
  * shrunk to half its shorter leg. `k` bends always give `2k + 1` cubics, a leg its corners use up
- * staying as a zero-length run, so two versions of an edge can be tweened piece by piece.
+ * staying as a zero-length run.
  */
 export function orthogonalPath(points: ReadonlyArray<DiagramPoint>): DiagramPath {
   const legs: DiagramPoint[] = [];

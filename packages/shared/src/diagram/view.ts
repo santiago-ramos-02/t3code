@@ -1,15 +1,8 @@
-/** How a canvas shows a diagram: pan and zoom, moving between two layouts, and arrow-key travel. */
+/** How a canvas shows a diagram: pan and zoom, and arrow-key travel. */
 
 import type { DiagramNode, DiagramSpec } from "@t3tools/contracts";
 
-import {
-  type DiagramCubic,
-  type DiagramPath,
-  type DiagramPoint,
-  type DiagramRect,
-  rectCenter,
-  rectsIntersect,
-} from "./geometry.ts";
+import { type DiagramPoint, type DiagramRect, rectCenter, rectsIntersect } from "./geometry.ts";
 import { type DiagramLayout, layoutDiagram } from "./layout.ts";
 
 /** Diagram point `p` shows at `p * scale + (x, y)`, in pixels from the canvas corner. */
@@ -113,66 +106,6 @@ export function fitDiagramView(
 export function visibleDiagramRect(view: DiagramView, viewport: DiagramViewport): DiagramRect {
   const corner = toDiagramPoint(view, { x: 0, y: 0 });
   return { ...corner, w: viewport.w / view.scale, h: viewport.h / view.scale };
-}
-
-const between = (from: number, to: number, t: number) => from + (to - from) * t;
-
-const pointBetween = (from: DiagramPoint, to: DiagramPoint, t: number): DiagramPoint => ({
-  x: between(from.x, to.x, t),
-  y: between(from.y, to.y, t),
-});
-
-function mapBetween<Value>(
-  from: ReadonlyMap<string, Value>,
-  to: ReadonlyMap<string, Value>,
-  mix: (from: Value, to: Value) => Value,
-): ReadonlyMap<string, Value> {
-  return new Map(
-    Array.from(to, ([id, value]) => {
-      const start = from.get(id);
-      return [id, start === undefined ? value : mix(start, value)] as const;
-    }),
-  );
-}
-
-/** A path with a different number of bends has no in-between and shows its new course at once. */
-function pathBetween(from: DiagramPath, to: DiagramPath, t: number): DiagramPath {
-  if (from.length !== to.length) return to;
-  const cubic = (end: DiagramCubic, index: number): DiagramCubic => {
-    const start = from[index] ?? end;
-    return {
-      from: pointBetween(start.from, end.from, t),
-      c1: pointBetween(start.c1, end.c1, t),
-      c2: pointBetween(start.c2, end.c2, t),
-      to: pointBetween(start.to, end.to, t),
-    };
-  };
-  const [first, ...rest] = to;
-  return [cubic(first, 0), ...rest.map((piece, index) => cubic(piece, index + 1))];
-}
-
-/** The layout `t` (0 to 1) of the way from one to the next. New parts are in place from the start. */
-export function diagramLayoutBetween(
-  from: DiagramLayout,
-  to: DiagramLayout,
-  t: number,
-): DiagramLayout {
-  const rect = (start: DiagramRect, end: DiagramRect): DiagramRect => ({
-    ...pointBetween(start, end, t),
-    w: between(start.w, end.w, t),
-    h: between(start.h, end.h, t),
-  });
-  return {
-    nodes: mapBetween(from.nodes, to.nodes, rect),
-    groups: mapBetween(from.groups, to.groups, rect),
-    edges: mapBetween(from.edges, to.edges, (start, end) => pathBetween(start, end, t)),
-    labels: mapBetween(from.labels, to.labels, (start, end) => pointBetween(start, end, t)),
-    bounds: to.bounds,
-  };
-}
-
-export function diagramViewBetween(from: DiagramView, to: DiagramView, t: number): DiagramView {
-  return { ...pointBetween(from, to, t), scale: between(from.scale, to.scale, t) };
 }
 
 const DIRECTIONS = {
