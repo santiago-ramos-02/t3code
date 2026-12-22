@@ -249,11 +249,12 @@ it.effect(
           pendingBackgroundTasks: [{ taskId: "running-task", kind: "subagent" }],
         },
       });
-      // A scheduled check's blank reply is quiet; a report is not.
+      // A scheduled check's blank reply is quiet; a report or a diagram is not.
       const checks = new Map<string, ThreadId>();
       for (const [name, reply] of [
         ["quiet-check", " \n\t "],
         ["reported-check", "Host is offline."],
+        ["drawn-check", ""],
       ] as const) {
         const threadId = yield* createThread(name);
         const runId = yield* createRun(threadId);
@@ -284,6 +285,33 @@ it.effect(
             },
           });
         }
+        if (name !== "drawn-check") continue;
+        yield* store.apply({
+          id: EventId.make(`event:${name}:diagram`),
+          type: "turn-item.updated",
+          threadId,
+          occurredAt: old,
+          payload: {
+            id: TurnItemId.make(`item:${name}:diagram`),
+            threadId,
+            runId,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 1,
+            status: "completed",
+            title: null,
+            startedAt: old,
+            completedAt: old,
+            updatedAt: old,
+            type: "dynamic_tool",
+            toolName: "mcp__t3-code__t3_diagram",
+            input: {},
+            output: { diagram: { id: "hosts", title: "Hosts", version: 1 } },
+          },
+        });
       }
       const candidates = yield* store.getSettlementCandidates();
       const shell = yield* store.getShellSnapshot({ location: "active" });

@@ -13,7 +13,11 @@ import {
 } from "@t3tools/shared/threadSearch";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { questionAnswerEntries } from "@t3tools/shared/questionAnswers";
-import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
+import {
+  diagramFromToolItem,
+  htmlRenderFromToolItem,
+  mcpAppFromToolItem,
+} from "@t3tools/shared/toolOutput";
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -580,13 +584,14 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
             sourceLength: segments.reduce((sum, text) => sum + text.length, 0),
           });
         }
-        // The timeline hides an empty reply's fallback when its run shows an HTML render or MCP app.
+        // The timeline hides an empty reply's fallback when its run shows a render, diagram or MCP app.
         const embeddedResultRunIds = new Set<OrchestrationV2TurnItem["runId"]>();
         for (const payload of toolPayloads) {
           const { item } = yield* decode(payload);
           if (
             item.type === "dynamic_tool" &&
-            ((item.status === "completed" && htmlRenderFromToolItem(item)) ||
+            ((item.status === "completed" &&
+              (htmlRenderFromToolItem(item) ?? diagramFromToolItem(item))) ||
               mcpAppFromToolItem(item))
           )
             embeddedResultRunIds.add(item.runId);

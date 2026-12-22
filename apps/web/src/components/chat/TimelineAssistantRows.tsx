@@ -21,7 +21,7 @@ import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
-import { DiagramCard } from "../diagram/DiagramCard";
+import { DiagramCard, DiagramLine } from "../diagram/DiagramCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
@@ -453,8 +453,16 @@ export function HtmlRenderTimelineRow({
 
 export function DiagramTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "diagram" }> }) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
   // The guest page has no thread to read the live diagram from.
-  if (ctx.threadRef === null) return null;
+  if (ctx.threadRef === null) {
+    const { title, version } = row.diagram;
+    return (
+      <div className="min-w-0 px-1">
+        <DiagramLine title={title}>{gt`v${{ version }}`}</DiagramLine>
+      </div>
+    );
+  }
   return (
     <div className="min-w-0 px-1">
       <DiagramCard threadRef={ctx.threadRef} reference={row.diagram} superseded={row.superseded} />

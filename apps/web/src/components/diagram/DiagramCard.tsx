@@ -18,7 +18,7 @@ import { DiagramBoard } from "./DiagramBoard";
 import { DiagramTool } from "./DiagramControls";
 
 /** One line standing in for a diagram that is not drawn here. */
-function DiagramLine(props: { readonly title: string; readonly children: ReactNode }) {
+export function DiagramLine(props: { readonly title: string; readonly children: ReactNode }) {
   return (
     <p className="flex min-w-0 items-center gap-2 py-1 text-muted-foreground text-sm">
       <NetworkIcon className="size-4 shrink-0" />
