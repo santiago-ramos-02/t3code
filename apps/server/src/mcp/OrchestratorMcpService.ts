@@ -73,6 +73,7 @@ import {
   ThreadId,
   isOrchestrationV2WorkActive,
   latestProviderTurnForAttempt,
+  orchestratorMcpThreadMovedTo,
   orchestratorMcpThreadReadOnly,
   resolveProjectProviderInstanceEnabled,
   liveQuestionRequestIds,
@@ -80,6 +81,7 @@ import {
 } from "@t3tools/contracts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
+import { foldSearchText } from "@t3tools/shared/path";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -411,16 +413,14 @@ function listCapabilityModels(input: {
 }) {
   const visible = visibleModels(input.provider, input.preferences);
   const { instanceId, driver, displayName } = input.provider;
-  const providerText = `${instanceId} ${driver} ${displayName ?? ""}`
-    .normalize("NFD")
-    .toLowerCase();
+  const providerText = foldSearchText(`${instanceId} ${driver} ${displayName ?? ""}`);
   // Whole ids like "codex-work" and their parts both name the provider.
   const providerWords = new Set([
     ...providerText.split(/\s+/),
     ...providerText.split(/[^\p{L}\p{N}\p{M}]+/u),
   ]);
   const modelText = (model: ServerProviderModel) =>
-    `${model.slug} ${model.name} ${model.subProvider ?? ""}`.normalize("NFD").toLowerCase();
+    foldSearchText(`${model.slug} ${model.name} ${model.subProvider ?? ""}`);
   // Part of a provider word ("agent" in "claudeAgent") names the provider unless a model matches it.
   const modelTerms = input.searchTerms.filter(
     (term) =>
@@ -1155,6 +1155,7 @@ function listItemFromShell(
     parentThreadId: shell.lineage.parentThreadId,
     relationshipToParent: shell.lineage.relationshipToParent,
     ...orchestratorMcpThreadReadOnly(shell),
+    ...orchestratorMcpThreadMovedTo(shell),
     ...(shell.delegatedFrom == null ? {} : { delegatedFrom: shell.delegatedFrom }),
     ...(shell.archivedAt == null ? {} : { archivedAt: DateTime.formatIso(shell.archivedAt) }),
     itemCount: shell.visibleItemCount,
@@ -1241,6 +1242,7 @@ function threadDetail(
     parentThreadId: projection.thread.lineage.parentThreadId,
     relationshipToParent: projection.thread.lineage.relationshipToParent,
     ...orchestratorMcpThreadReadOnly(projection.thread),
+    ...orchestratorMcpThreadMovedTo(projection.thread),
     ...(projection.thread.delegatedFrom == null
       ? {}
       : { delegatedFrom: projection.thread.delegatedFrom }),
@@ -3367,8 +3369,9 @@ const make = Effect.gen(function* () {
         parent !== undefined &&
         gentleAiOwnsDelegation(parent.thread, providers, yield* gentleAi.current);
       const inherited = parent?.thread.modelSelection;
-      const searchTerms =
-        input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+      const searchTerms = foldSearchText(input.search ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
       return {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
