@@ -126,7 +126,7 @@ export const MemoryOverview = Schema.Struct({
   observations: Schema.Array(MemoryObservation),
   // Whether there were more memories than the overview carries; the newest are kept.
   observationsTruncated: Schema.Boolean,
-  // Only servers with cursor pagination can extend this window.
+  // Reads the memories older than these; absent when they are all here.
   nextCursor: Schema.optionalKey(Schema.String),
   // Saves over the last MEMORY_ACTIVITY_DAYS, counted from every memory, not only those carried.
   activity: Schema.Array(MemoryDayCount),

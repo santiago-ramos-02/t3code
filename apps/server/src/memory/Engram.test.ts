@@ -254,23 +254,42 @@ it.layer(NodeServices.layer)("Engram", (it) => {
     }),
   );
 
-  it.effect("says when there are more memories than the overview carries", () =>
+  it.effect("pages through older memories on a server without observation pages", () =>
     Effect.gen(function* () {
-      const many = Array.from({ length: OVERVIEW_OBSERVATION_LIMIT + 1 }, (_, index) =>
-        observation(index + 1),
-      );
-      const overview = yield* withEngram(
-        fake({
-          "/projects": { projects: [] },
-          "/observations": many,
-          "/conflicts": { total: 0, relations: [] },
-          "/sessions/recent": [],
+      const total = OVERVIEW_OBSERVATION_LIMIT * 2 + 5;
+      const server = fake({
+        "/projects": { projects: [] },
+        "/observations": Array.from({ length: total }, (_, index) => observation(total - index)),
+        "/conflicts": { total: 0, relations: [] },
+        "/sessions/recent": [],
+      });
+      yield* withEngram(server, (engram) =>
+        Effect.gen(function* () {
+          const overview = yield* engram.overview;
+          expect(overview.observations).toHaveLength(OVERVIEW_OBSERVATION_LIMIT);
+          expect(overview.observationsTruncated).toBe(true);
+
+          const before = server.requests.length;
+          const second = yield* engram.page(overview.nextCursor ?? "");
+          const third = yield* engram.page(second.nextCursor ?? "");
+          expect(third.nextCursor).toBeNull();
+          expect(second.observations[0]).not.toHaveProperty("content");
+          expect(
+            [...overview.observations, ...second.observations, ...third.observations].map(
+              ({ id }) => id,
+            ),
+          ).toEqual(Array.from({ length: total }, (_, index) => total - index));
+          // Engram can only answer the whole list, so the pages share one read of it.
+          expect(server.requests.slice(before)).toHaveLength(1);
+
+          // A memory imported since that read can be the one a page starts after.
+          server.routes["/observations"] = [observation(9000), observation(8999)];
+          expect((yield* engram.page("t3-after:9000")).observations.map(({ id }) => id)).toEqual([
+            8999,
+          ]);
+          expect((yield* Effect.flip(engram.page("t3-after:7"))).detail).toContain("changed");
         }),
-        (engram) => engram.overview,
       );
-      expect(overview.observations).toHaveLength(OVERVIEW_OBSERVATION_LIMIT);
-      expect(overview.observationsTruncated).toBe(true);
-      expect(overview.nextCursor).toBeUndefined();
     }),
   );
 
