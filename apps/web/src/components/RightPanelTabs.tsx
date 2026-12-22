@@ -45,6 +45,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   BrainIcon,
+  NetworkIcon,
   Bot,
   CircleDotIcon,
   Smartphone,
@@ -185,6 +186,8 @@ export interface RightPanelTabsProps {
   onAddPullRequests: () => void;
   /** Thread memories; surfaces without a thread, such as the pull-request list, leave it out. */
   onAddMemories?: () => void;
+  /** Absent where there is no thread to draw in. */
+  onAddDiagrams?: (() => void) | undefined;
   onAddDevice: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
@@ -384,6 +387,8 @@ function RightPanelEmptyState(props: {
   onAddPullRequests: () => void;
   /** Thread memories; surfaces without a thread, such as the pull-request list, leave it out. */
   onAddMemories?: () => void;
+  /** Absent where there is no thread to draw in. */
+  onAddDiagrams?: (() => void) | undefined;
   onAddDevice: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
@@ -473,6 +478,18 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddDiagrams
+      ? [
+          {
+            label: msg("Diagrams"),
+            icon: NetworkIcon,
+            shortcut: "G",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddDiagrams,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -702,6 +719,10 @@ function surfaceTitle(
       return surface.title;
     case "memories":
       return resolve(msg("Memories"));
+    case "diagram":
+      return surface.title;
+    case "diagrams":
+      return resolve(msg("Diagrams"));
     case "subagents":
       return resolve(msg("Subagents"));
     case "issue":
@@ -809,6 +830,9 @@ function SurfaceIcon({
     case "memory":
     case "memories":
       return <BrainIcon className="size-3 shrink-0" />;
+    case "diagram":
+    case "diagrams":
+      return <NetworkIcon className="size-3 shrink-0" />;
     case "subagents":
       return (
         <>
@@ -1461,6 +1485,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddDiagrams
+      ? [
+          {
+            label: msg("Diagrams"),
+            icon: NetworkIcon,
+            shortcut: "G",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddDiagrams,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -2031,6 +2067,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             {...(props.onAddMemories ? { onAddMemories: props.onAddMemories } : {})}
+            onAddDiagrams={props.onAddDiagrams}
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}

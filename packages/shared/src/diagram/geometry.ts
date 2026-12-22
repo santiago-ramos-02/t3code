@@ -188,6 +188,17 @@ export function pathEndDirection(path: DiagramPath): DiagramPoint {
   return { x: 1, y: 0 };
 }
 
+const ARROW_LENGTH = 8;
+const ARROW_HALF = 4.5;
+
+/** The open arrow head at the end of `path`, as SVG path data. */
+export function pathArrow(path: DiagramPath): string {
+  const tip = pathEnd(path);
+  const { x, y } = pathEndDirection(path);
+  const back = { x: tip.x - x * ARROW_LENGTH, y: tip.y - y * ARROW_LENGTH };
+  return `M${back.x - y * ARROW_HALF} ${back.y + x * ARROW_HALF}L${tip.x} ${tip.y}L${back.x + y * ARROW_HALF} ${back.y - x * ARROW_HALF}`;
+}
+
 /** The box around all control points, which contains the curve. */
 export function pathBounds(path: DiagramPath): DiagramRect {
   const points = path.flatMap((cubic) => [cubic.from, cubic.c1, cubic.c2, cubic.to]);

@@ -304,6 +304,17 @@ export function freshDiagramId(
   return firstFree(short, "-", (id) => taken.some((item) => item.id === id));
 }
 
+/** `name`, or "name (2)" and up when `taken` has it, whatever its case. */
+export function freshDiagramName(name: string, taken: ReadonlyArray<string>): string {
+  const used = new Set(taken.map((item) => item.toLowerCase()));
+  const base = Array.from(name)
+    .slice(0, DIAGRAM_LIMITS.label - 5)
+    .join("");
+  let next = name;
+  for (let suffix = 2; used.has(next.toLowerCase()); suffix += 1) next = `${base} (${suffix})`;
+  return next;
+}
+
 export function freshDiagramEdgeId(spec: DiagramSpec, from: string, to: string): string {
   return firstFree(`${from}->${to}`, "#", (id) => spec.edges.some((edge) => edge.id === id));
 }

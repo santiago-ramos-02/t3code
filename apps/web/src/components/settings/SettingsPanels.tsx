@@ -14,6 +14,7 @@ import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
+  AgentDiagramMode,
   AgentFeedbackMode,
   type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
@@ -623,6 +624,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode
       ? [gt`Response streaming`]
       : []),
+    ...(settings.agentDiagrams !== DEFAULT_UNIFIED_SETTINGS.agentDiagrams
+      ? [gt`Architecture diagrams`]
+      : []),
     ...(settings.enableProviderUpdateChecks !== DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
       ? [gt`Provider update checks`]
       : []),
@@ -765,6 +769,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
+      agentDiagrams: DEFAULT_UNIFIED_SETTINGS.agentDiagrams,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
@@ -2460,6 +2465,7 @@ export function ThreadsSettingsPanel() {
           }
         />
         <PromptSuggestionsRow />
+        <AgentDiagramsRow />
         <AdvancedSettings
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >
@@ -2519,6 +2525,79 @@ export function ThreadsSettingsPanel() {
         </AdvancedSettings>
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+const AGENT_DIAGRAM_MODE_LABELS: Record<AgentDiagramMode, string> = {
+  proactive: msg("Automatic"),
+  asked: msg("When I ask"),
+  off: msg("Off"),
+};
+const AGENT_DIAGRAM_MODE_DESCRIPTIONS: Record<AgentDiagramMode, string> = {
+  proactive: msg(
+    "Agents draw a diagram you can edit whenever they explain how parts fit together.",
+  ),
+  asked: msg("Agents draw a diagram you can edit only when you ask for one."),
+  off: msg("Agents cannot draw diagrams or change yours."),
+};
+
+function AgentDiagramsRow() {
+  const setting = useSearchableSetting();
+  const { scope } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  const m = useMessages();
+  const mixed = useScopedSettingsMixed(["agentDiagrams"]);
+  if (scope.kind === "project" || scope.kind === "checkout") return null;
+  return (
+    <SettingsRow
+      serverScoped
+      {...setting("agent-diagrams")}
+      settingKeys={["agentDiagrams"]}
+      description={
+        mixed
+          ? gt`The selected machines use different diagram modes.`
+          : m(AGENT_DIAGRAM_MODE_DESCRIPTIONS[settings.agentDiagrams])
+      }
+      resetAction={
+        mixed || settings.agentDiagrams !== DEFAULT_UNIFIED_SETTINGS.agentDiagrams ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset architecture diagrams to default`}
+            onClick={() =>
+              updateSettings({ agentDiagrams: DEFAULT_UNIFIED_SETTINGS.agentDiagrams })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Select
+          value={mixed ? null : settings.agentDiagrams}
+          onValueChange={(agentDiagrams) => {
+            if (agentDiagrams !== null) updateSettings({ agentDiagrams });
+          }}
+        >
+          <SelectTrigger
+            size="sm"
+            className="w-full sm:w-40"
+            aria-label={gt`Architecture diagrams`}
+          >
+            <SelectValue>
+              {(mode: AgentDiagramMode | null) =>
+                mode === null ? gt`Mixed` : m(AGENT_DIAGRAM_MODE_LABELS[mode])
+              }
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {AgentDiagramMode.literals.map((mode) => (
+              <SelectItem key={mode} hideIndicator value={mode}>
+                {m(AGENT_DIAGRAM_MODE_LABELS[mode])}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
   );
 }
 

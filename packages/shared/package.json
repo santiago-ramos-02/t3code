@@ -222,6 +222,10 @@
       "types": "./src/diagram/codeRef.ts",
       "import": "./src/diagram/codeRef.ts"
     },
+    "./diagram/export": {
+      "types": "./src/diagram/export.ts",
+      "import": "./src/diagram/export.ts"
+    },
     "./diagram/geometry": {
       "types": "./src/diagram/geometry.ts",
       "import": "./src/diagram/geometry.ts"

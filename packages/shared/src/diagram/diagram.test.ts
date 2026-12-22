@@ -8,6 +8,7 @@ import {
   diagramGroupOnDrop,
   diffDiagram,
 } from "./changes.ts";
+import { diagramFileName, diagramToMermaid, diagramToSvg } from "./export.ts";
 import {
   isStraight,
   pathDistance,
@@ -31,11 +32,18 @@ import {
   diagramNodeAt,
   layoutDiagram,
 } from "./layout.ts";
-import { freshDiagramEdgeId, freshDiagramId, parseDiagram, patchDiagram } from "./model.ts";
+import {
+  freshDiagramEdgeId,
+  freshDiagramId,
+  freshDiagramName,
+  parseDiagram,
+  patchDiagram,
+} from "./model.ts";
 import {
   diagramLayoutBetween,
   diagramNodeToward,
   fitDiagramView,
+  freeDiagramPlace,
   toDiagramPoint,
   zoomDiagramView,
 } from "./view.ts";
@@ -450,6 +458,28 @@ describe("layoutDiagram", () => {
 });
 
 describe("diagram view", () => {
+  it("adds a part clear of the ones its arrival moves", () => {
+    const chain = diagram({
+      nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+      edges: [
+        { from: "a", to: "b" },
+        { from: "b", to: "c" },
+      ],
+    });
+    const between = rectCenter(layoutDiagram(chain).nodes.get("b")!);
+    const node = { id: "d", label: "d", kind: "service" as const };
+    for (const middle of [between, { x: between.x - 160, y: between.y + 60 }]) {
+      const place = freeDiagramPlace(chain, node, middle);
+      const { nodes } = layoutDiagram({
+        ...chain,
+        nodes: [...chain.nodes, { ...node, ...place }],
+      });
+      const added = nodes.get("d")!;
+      expect(added).toMatchObject(place);
+      for (const id of ["a", "b", "c"]) expect(rectsIntersect(nodes.get(id)!, added)).toBe(false);
+    }
+  });
+
   const viewport = { w: 800, h: 400 };
 
   it("fits the whole diagram, or starts at its beginning where that would be unreadable", () => {
@@ -502,5 +532,65 @@ describe("diagram view", () => {
     expect(diagramNodeToward(layout, "a", "ArrowRight")).toBe("right");
     expect(diagramNodeToward(layout, "a", "ArrowDown")).toBe("lower");
     expect(diagramNodeToward(layout, "a", "ArrowLeft")).toBeUndefined();
+  });
+});
+
+describe("diagram export", () => {
+  const spec = diagram({
+    direction: "TB",
+    groups: [{ id: "end", label: 'The "core"' }],
+    nodes: [
+      { id: "a-1", label: "API <v2> #1", group: "end", tech: "Go & Rust", status: "planned" },
+      { id: "a_1", label: "Jobs", kind: "queue", ref: "src/jobs.ts:12" },
+      { id: "db", label: "Orders", kind: "database", status: "risk", description: "a\u0001b" },
+    ],
+    edges: [
+      { from: "a-1", to: "a_1", style: "async", label: "a|b" },
+      { from: "a_1", to: "db", style: "data" },
+    ],
+  });
+
+  it("writes Mermaid that survives any label and id", () => {
+    expect(diagramToMermaid({ title: 'My "shop"', spec })).toBe(
+      [
+        "---",
+        'title: "My \\"shop\\""',
+        "---",
+        "flowchart TB",
+        '  subgraph g_end["The #quot;core#quot;"]',
+        '    n_a_1["API #lt;v2#gt; #35;1<br/><small>Go #amp; Rust</small>"]',
+        "  end",
+        '  n_a_1_2[["Jobs"]]',
+        '  n_db[("Orders")]',
+        '  n_a_1 -.->|"a|b"| n_a_1_2',
+        "  n_a_1_2 ==> n_db",
+        "  classDef planned stroke-dasharray:5 4",
+        "  class n_a_1 planned",
+        "  classDef risk stroke:#ef4444,stroke-width:2px",
+        "  class n_db risk",
+        "  %% n_a_1_2: src/jobs.ts:12",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("draws an SVG that holds the whole diagram and stays valid XML", () => {
+    const svg = diagramToSvg({ title: "Shop & co", spec });
+    expect(svg).toContain("<title>Shop &amp; co</title>");
+    expect(svg).toContain("API &lt;v2&gt; #1");
+    expect(svg).toContain(">ab</text>");
+    expect(svg.match(/<\w[^>]*(?<!\/)>/g)?.length).toBe(svg.match(/<\/\w+>/g)?.length);
+    const box = svg
+      .match(/viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/)
+      ?.slice(1)
+      .map(Number);
+    const { bounds } = layoutDiagram(spec);
+    expect(box).toEqual([bounds.x - 24, bounds.y - 24, bounds.w + 48, bounds.h + 48]);
+  });
+
+  it("names files and templates", () => {
+    expect(diagramFileName("Orders & stock!", "svg")).toBe("orders-stock.svg");
+    expect(diagramFileName("//", "mmd")).toBe("diagram.mmd");
+    expect(freshDiagramName("Shop", ["shop", "Shop (2)"])).toBe("Shop (3)");
   });
 });

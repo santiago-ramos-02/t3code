@@ -1,4 +1,7 @@
 import type { DiagramSpec } from "@t3tools/contracts";
+import { type DiagramPoint, pathBounds, rectCenter } from "@t3tools/shared/diagram/geometry";
+import type { DiagramLayout } from "@t3tools/shared/diagram/layout";
+import type { DiagramView, DiagramViewport } from "@t3tools/shared/diagram/view";
 
 /** What the user picked on the canvas: some nodes, one edge or one group. */
 export type DiagramSelection =
@@ -29,6 +32,42 @@ export function existingSelection(
 
 export function isNothing(selection: DiagramSelection): boolean {
   return selection.kind === "nodes" && selection.ids.length === 0;
+}
+
+/** Where the user looks for what is selected, in diagram units. */
+function selectionPoint(
+  selection: DiagramSelection,
+  layout: DiagramLayout,
+): DiagramPoint | undefined {
+  if (selection.kind === "edge") {
+    const path = layout.edges.get(selection.id);
+    return layout.labels.get(selection.id) ?? (path && rectCenter(pathBounds(path)));
+  }
+  if (selection.kind === "group") {
+    const rect = layout.groups.get(selection.id);
+    return rect && { x: rect.x + rect.w / 2, y: rect.y };
+  }
+  const rect = layout.nodes.get(selection.ids.at(-1) ?? "");
+  return rect && rectCenter(rect);
+}
+
+/** The canvas left over by the details, which sit beside it (`@xl/diagram`) or take its lower half. */
+export function clearOfDetails({ w, h }: DiagramViewport): DiagramViewport {
+  return w >= 576 ? { w: w - 276, h } : { w, h: h / 2 };
+}
+
+export function underDetails(
+  selection: DiagramSelection,
+  layout: DiagramLayout,
+  view: DiagramView,
+  viewport: DiagramViewport,
+): boolean {
+  const point = selectionPoint(selection, layout);
+  const clear = clearOfDetails(viewport);
+  return (
+    point !== undefined &&
+    (point.x * view.scale + view.x > clear.w || point.y * view.scale + view.y > clear.h)
+  );
 }
 
 export function selectsNode(selection: DiagramSelection, id: string): boolean {

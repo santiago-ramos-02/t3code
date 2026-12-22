@@ -30,6 +30,8 @@ const RIGHT_PANEL_KINDS = [
   "pull-requests",
   "memory",
   "memories",
+  "diagram",
+  "diagrams",
   "subagents",
   "issue",
   "thread",
@@ -98,6 +100,10 @@ export type RightPanelSurface =
   | { id: `memory:${number}`; kind: "memory"; memoryId: number; title: string }
   /** The memories the thread saved and its project keeps, one singleton tab beside `memory` tabs. */
   | { id: "memories"; kind: "memories" }
+  /** One of the thread's diagrams, pinned beside it; several can be open. */
+  | { id: `diagram:${string}`; kind: "diagram"; diagramId: string; title: string }
+  /** The thread's diagrams, and where a new one starts. */
+  | { id: "diagrams"; kind: "diagrams" }
   | { id: "subagents"; kind: "subagents" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
@@ -223,6 +229,7 @@ interface RightPanelStoreState {
       | "terminal"
       | "pull-request"
       | "memory"
+      | "diagram"
       | "issue"
       | "thread"
       | "linked-thread"
@@ -238,6 +245,10 @@ interface RightPanelStoreState {
   openMemory: (
     ref: ScopedThreadRef,
     memory: { readonly id: number; readonly title: string },
+  ) => void;
+  openDiagram: (
+    ref: ScopedThreadRef,
+    diagram: { readonly id: string; readonly title: string },
   ) => void;
   /** Drops a powered-off device's tab from every thread, so an agent can still open it again. */
   closeStoppedDevice: (
@@ -364,6 +375,7 @@ const singletonSurface = (
     | "terminal"
     | "pull-request"
     | "memory"
+    | "diagram"
     | "issue"
     | "thread"
     | "linked-thread"
@@ -379,6 +391,8 @@ const singletonSurface = (
       return { id: "pull-requests", kind };
     case "memories":
       return { id: "memories", kind };
+    case "diagrams":
+      return { id: "diagrams", kind };
     case "subagents":
       return { id: "subagents", kind };
     case "device":
@@ -444,6 +458,18 @@ function memorySurface(memory: {
   readonly title: string;
 }): Extract<RightPanelSurface, { kind: "memory" }> {
   return { id: `memory:${memory.id}`, kind: "memory", memoryId: memory.id, title: memory.title };
+}
+
+function diagramSurface(diagram: {
+  readonly id: string;
+  readonly title: string;
+}): Extract<RightPanelSurface, { kind: "diagram" }> {
+  return {
+    id: `diagram:${diagram.id}`,
+    kind: "diagram",
+    diagramId: diagram.id,
+    title: diagram.title,
+  };
 }
 
 export type PullRequestSurface = Extract<RightPanelSurface, { kind: "pull-request" }>;
@@ -893,6 +919,12 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                         ? [memorySurface({ id: surface.memoryId, title: surface.title })]
                         : [];
                     }
+                    if (surface.kind === "diagram") {
+                      return typeof surface.diagramId === "string" &&
+                        typeof surface.title === "string"
+                        ? [diagramSurface({ id: surface.diagramId, title: surface.title })]
+                        : [];
+                    }
                     if (surface.kind === "issue") {
                       if (
                         typeof surface.projectId !== "string" ||
@@ -1285,6 +1317,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             const surface = memorySurface(memory);
             const next = upsertSurface(current, surface);
             // Reopening keeps the tab and takes the latest title.
+            return {
+              ...next,
+              surfaces: next.surfaces.map((entry) => (entry.id === surface.id ? surface : entry)),
+            };
+          }),
+        ),
+      openDiagram: (ref, diagram) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const surface = diagramSurface(diagram);
+            const next = upsertSurface(current, surface);
             return {
               ...next,
               surfaces: next.surfaces.map((entry) => (entry.id === surface.id ? surface : entry)),

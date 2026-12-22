@@ -86,6 +86,28 @@ describe("Diagrams", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("asks the agent to document the diagram, with any edits still to send", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      const shown = yield* diagrams.show({ threadId, id: "shop", title: "Shop", spec: shop });
+      const messages: string[] = [];
+      const deliver = (message: string) => Effect.sync(() => void messages.push(message));
+      const ask = { threadId, id: "shop", document: true };
+
+      // Nothing changed, so the version the agent knows stays.
+      assert.deepEqual(yield* diagrams.send({ ...ask, version: 1, changes: [] }, deliver), shown);
+      const edited = yield* diagrams.send({ ...ask, version: 1, changes: [connect] }, deliver);
+      assert.strictEqual(edited.version, 2);
+      const [plain, withEdits] = messages;
+      assert.match(plain ?? "", /^Add the diagram “Shop” \(`shop`, v1\) to the project's doc/);
+      assert.include(plain, '```mermaid\n---\ntitle: "Shop"\n---\nflowchart LR\n');
+      assert.match(
+        withEdits ?? "",
+        /^I edited the diagram .*\n\n- connected API → Cache\n\nAdd it to/,
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("puts the diagram back when the agent could not be told", () =>
     Effect.gen(function* () {
       const diagrams = yield* Diagrams.Diagrams;
@@ -133,7 +155,9 @@ describe("Diagrams", () => {
         Stream.runCollect,
       );
       assert.deepEqual(yield* names, [["web APP"]]);
-      yield* diagrams.deleteTemplate("WEB app");
+      yield* diagrams.saveTemplate("Shop", shop, "web app");
+      assert.deepEqual(yield* names, [["Shop"]]);
+      yield* diagrams.deleteTemplate("SHOP");
       assert.deepEqual(yield* names, [[]]);
     }).pipe(Effect.provide(layerTest)),
   );

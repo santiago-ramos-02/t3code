@@ -10,8 +10,7 @@ import {
   type DiagramPath,
   type DiagramPoint,
   type DiagramRect,
-  pathEnd,
-  pathEndDirection,
+  pathArrow,
   pathLabelPoint,
   pathToSvg,
 } from "@t3tools/shared/diagram/geometry";
@@ -23,30 +22,21 @@ import {
 import { diagramEdgeLook, diagramNodeLook } from "@t3tools/shared/diagram/style";
 import type { DiagramView } from "@t3tools/shared/diagram/view";
 import { useGT } from "gt-react";
-import { FileCodeIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 
+import { DiagramCodeIcon } from "./DiagramCodeLink";
 import { DIAGRAM_ICON_COMPONENTS } from "./diagramIcons";
 import { STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
 import { type DiagramRename, type DiagramSelection, selectsNode } from "./diagramSelection";
 
-const ARROW_LENGTH = 8;
-const ARROW_HALF = 4.5;
 /** Below this zoom only names can be read, so cards show nothing else. */
 const DETAIL_ZOOM = 0.35;
 
 const isRenaming = (renaming: DiagramRename | null, kind: DiagramRename["kind"], id: string) =>
   renaming?.kind === kind && renaming.id === id;
-
-function arrowHead(path: DiagramPath): string {
-  const tip = pathEnd(path);
-  const { x, y } = pathEndDirection(path);
-  const back = { x: tip.x - x * ARROW_LENGTH, y: tip.y - y * ARROW_LENGTH };
-  return `M${back.x - y * ARROW_HALF} ${back.y + x * ARROW_HALF}L${tip.x} ${tip.y}L${back.x + y * ARROW_HALF} ${back.y - x * ARROW_HALF}`;
-}
 
 function focusAndSelect(element: HTMLInputElement | null) {
   element?.focus({ preventScroll: true });
@@ -173,7 +163,7 @@ function EdgeLine(props: {
           dash === undefined ? undefined : ({ "--diagram-dash": `${-dash}px` } as CSSProperties)
         }
       />
-      <path d={arrowHead(path)} />
+      <path d={pathArrow(path)} />
     </g>
   );
 }
@@ -291,9 +281,7 @@ function NodeCard(props: {
             {node.label}
           </span>
         )}
-        {node.ref !== undefined && detail ? (
-          <FileCodeIcon className="size-3 shrink-0 text-muted-foreground" />
-        ) : null}
+        {node.ref !== undefined && detail ? <DiagramCodeIcon codeRef={node.ref} /> : null}
         {node.status !== undefined ? (
           <span
             role="img"

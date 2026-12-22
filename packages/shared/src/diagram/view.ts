@@ -1,13 +1,16 @@
 /** How a canvas shows a diagram: pan and zoom, moving between two layouts, and arrow-key travel. */
 
+import type { DiagramNode, DiagramSpec } from "@t3tools/contracts";
+
 import {
   type DiagramCubic,
   type DiagramPath,
   type DiagramPoint,
   type DiagramRect,
   rectCenter,
+  rectsIntersect,
 } from "./geometry.ts";
-import type { DiagramLayout } from "./layout.ts";
+import { type DiagramLayout, layoutDiagram } from "./layout.ts";
 
 /** Diagram point `p` shows at `p * scale + (x, y)`, in pixels from the canvas corner. */
 export interface DiagramView {
@@ -27,6 +30,28 @@ export const DIAGRAM_ZOOM_STEP = 1.25;
 /** The automatic fit stops here, where cards can still be read. */
 export const DIAGRAM_READABLE_ZOOM = 0.6;
 export const DIAGRAM_GRID = 20;
+
+export const onDiagramGrid = (value: number) => Math.round(value / DIAGRAM_GRID) * DIAGRAM_GRID;
+
+/**
+ * Where a node the user adds goes: the first free spot at or below `middle`. Adding it moves the
+ * nodes placed automatically, so this looks at the layout that already has it.
+ */
+export function freeDiagramPlace(
+  spec: DiagramSpec,
+  node: DiagramNode,
+  middle: DiagramPoint,
+): DiagramPoint {
+  const after = layoutDiagram({ ...spec, nodes: [...spec.nodes, { ...node, ...middle }] });
+  const own = after.nodes.get(node.id);
+  if (own === undefined) return middle;
+  const x = onDiagramGrid(middle.x - own.w / 2);
+  let y = onDiagramGrid(middle.y - own.h / 2);
+  const others = Array.from(after.nodes).filter(([id]) => id !== node.id);
+  const taken = [...others.map(([, rect]) => rect), ...after.groups.values()];
+  while (taken.some((rect) => rectsIntersect(rect, { ...own, x, y }))) y += DIAGRAM_GRID;
+  return { x, y };
+}
 const FIT_PADDING = 24;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

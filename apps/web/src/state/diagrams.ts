@@ -107,7 +107,8 @@ export function useDiagramEdits(threadRef: ScopedThreadRef, diagram: ThreadDiagr
       byDiagram: { ...state.byDiagram, [key]: next(onLatest(state.byDiagram[key], diagram)) },
     }));
 
-  const send = async (note: string): Promise<boolean> => {
+  /** `document` also asks the agent to put the diagram in the project's docs. */
+  const send = async (note: string, document = false): Promise<boolean> => {
     const edits = onLatest(useDiagramEditsStore.getState().byDiagram[key], diagram);
     if (edits.send.status === "sending") return false;
     change(startSendingDiagram);
@@ -118,6 +119,7 @@ export function useDiagramEdits(threadRef: ScopedThreadRef, diagram: ThreadDiagr
       version: edits.version,
       changes: pendingDiagramChanges(edits),
       ...(note.trim() === "" ? {} : { note: note.trim() }),
+      ...(document ? { document } : {}),
     });
     change((current) => {
       if (!outcome.ok) return diagramSendFailed(current, outcome.error);

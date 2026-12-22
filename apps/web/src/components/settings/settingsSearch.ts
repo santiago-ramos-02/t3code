@@ -935,6 +935,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
+    id: "agent-diagrams",
+    title: msg("Architecture diagrams"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("diagram architecture draw canvas services data flow agents automatic when i ask"),
+    ],
+  },
+  {
     id: "hide-whitespace-changes",
     title: msg("Hide whitespace changes"),
     to: "/settings/diffs",

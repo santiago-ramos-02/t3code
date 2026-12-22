@@ -53,6 +53,12 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<string, string> = {
   auto: msg("Automatic"),
 };
 
+const AGENT_DIAGRAM_MODE_LABELS: Record<string, string> = {
+  proactive: msg("Automatic"),
+  asked: msg("When I ask"),
+  off: msg("Off"),
+};
+
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   balanced: msg("Balanced"),
   performance: msg("Performance"),
@@ -113,6 +119,10 @@ function formatValue(
     if (key === "idleCompaction" || key === "compactIdleThreads") {
       const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);
       if (mode) return idleCompactionModeLabel(mode, resolve);
+    }
+    if (key === "agentDiagrams") {
+      const label = AGENT_DIAGRAM_MODE_LABELS[value];
+      return label ? resolve(label) : value;
     }
     return value === "" ? resolve(msg("Empty")) : value;
   }

@@ -154,6 +154,9 @@ export async function reopenClosedView(
     case "memory":
       panels.openMemory(ref, { id: surface.memoryId, title: surface.title });
       break;
+    case "diagram":
+      panels.openDiagram(ref, { id: surface.diagramId, title: surface.title });
+      break;
     case "pull-request":
       panels.openPullRequest(ref, surface);
       break;

@@ -30,6 +30,8 @@ import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
+import { DiagramPanel } from "../diagram/DiagramPanel";
+import { DiagramsPanel } from "../diagram/DiagramsPanel";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { MemoriesPanel } from "../memory/MemoriesPanel";
 import { MemoryPanel } from "../memory/MemoryPanel";
@@ -419,6 +421,18 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           threadRef={threadRef}
           memoryId={surface.memoryId}
           title={surface.title}
+        />
+      );
+    case "diagrams":
+      return <DiagramsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
+    case "diagram":
+      return (
+        <DiagramPanel
+          key={surface.id}
+          threadRef={threadRef}
+          diagramId={surface.diagramId}
+          title={surface.title}
+          onClose={() => props.onCloseSurface(surface)}
         />
       );
     case "subagents":

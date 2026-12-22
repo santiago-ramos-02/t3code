@@ -5,14 +5,15 @@ import {
   type DiagramSpec,
   DiagramStatus,
 } from "@t3tools/contracts";
-import { diagramCodeRefLabel } from "@t3tools/shared/diagram/codeRef";
 import { T, useGT } from "gt-react";
-import { FileCodeIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+
+import { cn } from "~/lib/utils";
 
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { DiagramCodeButton } from "./DiagramCodeLink";
 import { useDiagramWords } from "./diagramLook";
 import type { DiagramSelection } from "./diagramSelection";
 
@@ -99,7 +100,6 @@ export interface DiagramDetailsActions {
   readonly onRemove: () => void;
   /** Absent where there is no composer to write in. */
   readonly onAsk: (() => void) | undefined;
-  readonly onOpenCode: ((node: DiagramSpec["nodes"][number]) => void) | undefined;
 }
 
 /** What is selected: its fields to edit, and what can be done with it. */
@@ -108,8 +108,12 @@ export function DiagramDetails(props: {
   readonly selection: DiagramSelection;
   readonly editable: boolean;
   readonly actions: DiagramDetailsActions;
+  /** Opens at the top or left, because the part is where these would cover it. */
+  readonly elsewhere: boolean;
 }) {
   const { spec, selection, editable, actions } = props;
+  /** Decided once per selection: moving the part or the canvas must not make these jump. */
+  const [elsewhere] = useState(props.elsewhere);
   const gt = useGT();
   const words = useDiagramWords();
   const named = <Value extends string>(
@@ -138,7 +142,10 @@ export function DiagramDetails(props: {
   const panel = (title: string, fields: ReactNode, buttons: ReactNode) => (
     <section
       aria-label={gt`Selected part`}
-      className="absolute inset-x-2 bottom-2 z-10 flex max-h-[55%] flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg/5 @xl/diagram:inset-x-auto @xl/diagram:top-2 @xl/diagram:right-2 @xl/diagram:bottom-auto @xl/diagram:max-h-[min(20rem,calc(100%-1rem))] @xl/diagram:w-[260px]"
+      className={cn(
+        "absolute inset-x-2 z-10 flex max-h-[calc(50%-0.5rem)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg/5 @xl/diagram:inset-x-auto @xl/diagram:top-2 @xl/diagram:bottom-auto @xl/diagram:max-h-[min(20rem,calc(100%-1rem))] @xl/diagram:w-[260px]",
+        elsewhere ? "top-2 @xl/diagram:left-2" : "bottom-2 @xl/diagram:right-2",
+      )}
     >
       <h3 dir="auto" className="shrink-0 truncate font-medium text-sm">
         {title}
@@ -231,7 +238,6 @@ export function DiagramDetails(props: {
     );
   }
 
-  const { onOpenCode } = actions;
   const patch = (fields: Omit<Extract<DiagramChange, { op: "update_node" }>, "op" | "node">) =>
     actions.onEdit([{ op: "update_node", node: node.id, ...fields }]);
   return panel(
@@ -284,14 +290,9 @@ export function DiagramDetails(props: {
         maxLength={1000}
         onCommit={(description) => patch({ description })}
       />
-      {node.ref === undefined || onOpenCode === undefined ? null : (
+      {node.ref === undefined ? null : (
         <Field label={gt`Code`}>
-          <Button size="xs" variant="outline" onClick={() => onOpenCode(node)}>
-            <FileCodeIcon />
-            <span dir="ltr" className="truncate font-mono">
-              {diagramCodeRefLabel(node.ref)}
-            </span>
-          </Button>
+          <DiagramCodeButton codeRef={node.ref} />
         </Field>
       )}
     </>,

@@ -192,6 +192,8 @@ export const DiagramAction = Schema.Union([
     version: Schema.Number,
     changes: Schema.Array(DiagramChange).check(Schema.isMaxLength(DIAGRAM_LIMITS.changes)),
     note: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(DIAGRAM_LIMITS.note))),
+    /** Also asks the agent to put the diagram in the project's docs. */
+    document: Schema.optionalKey(Schema.Boolean),
   }),
   /** Puts a new diagram in the thread. The agent hears of it once the user sends it. */
   Schema.Struct({
@@ -206,6 +208,8 @@ export const DiagramAction = Schema.Union([
     action: Schema.Literal("save_template"),
     name: Schema.String,
     spec: DiagramSpec,
+    /** The template's name so far, when this renames it. */
+    replaces: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ action: Schema.Literal("delete_template"), name: Schema.String }),
 ]);

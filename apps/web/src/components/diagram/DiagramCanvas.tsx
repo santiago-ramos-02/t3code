@@ -20,6 +20,7 @@ import { freshDiagramEdgeId } from "@t3tools/shared/diagram/model";
 import {
   centerDiagramView,
   DIAGRAM_GRID,
+  onDiagramGrid,
   DIAGRAM_ZOOM_STEP,
   type DiagramView,
   type DiagramViewport,
@@ -37,6 +38,7 @@ import { cn } from "~/lib/utils";
 import { DiagramControls, DiagramMinimap } from "./DiagramControls";
 import { DiagramParts } from "./DiagramParts";
 import {
+  clearOfDetails,
   type DiagramRename,
   type DiagramSelection,
   isNothing,
@@ -111,8 +113,6 @@ function boxOf(a: DiagramPoint, b: DiagramPoint): DiagramRect {
   };
 }
 
-const onGrid = (value: number) => Math.round(value / DIAGRAM_GRID) * DIAGRAM_GRID;
-
 function dragMoves(
   layout: DiagramLayout,
   drag: Extract<Gesture, { kind: "drag" }>,
@@ -120,8 +120,8 @@ function dragMoves(
 ): ReadonlyArray<DiagramChange> {
   const grabbed = layout.nodes.get(drag.grabbed);
   if (grabbed === undefined) return [];
-  const dx = onGrid(grabbed.x + (drag.to.x - drag.start.x) / scale) - grabbed.x;
-  const dy = onGrid(grabbed.y + (drag.to.y - drag.start.y) / scale) - grabbed.y;
+  const dx = onDiagramGrid(grabbed.x + (drag.to.x - drag.start.x) / scale) - grabbed.x;
+  const dy = onDiagramGrid(grabbed.y + (drag.to.y - drag.start.y) / scale) - grabbed.y;
   return drag.ids.flatMap((id) => {
     const rect = layout.nodes.get(id);
     return rect === undefined
@@ -357,7 +357,7 @@ export function DiagramCanvas(props: {
         onSelect({ kind: "nodes", ids: [next] });
         const rect = layout.nodes.get(next);
         if (rect !== undefined && !isInside(rect, view, viewport)) {
-          canvas.setView(centerDiagramView(view, viewport, rectCenter(rect)));
+          canvas.setView(centerDiagramView(view, clearOfDetails(viewport), rectCenter(rect)));
         }
         return true;
       }

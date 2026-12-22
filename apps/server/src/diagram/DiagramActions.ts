@@ -58,7 +58,9 @@ export const make = Effect.gen(function* () {
       case "remove":
         return diagrams.remove(input.threadId, input.id).pipe(Effect.as(result(null)));
       case "save_template":
-        return diagrams.saveTemplate(input.name, input.spec).pipe(Effect.as(result(null)));
+        return diagrams
+          .saveTemplate(input.name, input.spec, input.replaces)
+          .pipe(Effect.as(result(null)));
       case "delete_template":
         return diagrams.deleteTemplate(input.name).pipe(Effect.as(result(null)));
     }

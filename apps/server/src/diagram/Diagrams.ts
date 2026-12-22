@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { applyDiagramChanges, describeDiagramChanges } from "@t3tools/shared/diagram/changes";
+import { diagramToMermaid } from "@t3tools/shared/diagram/export";
 import {
   type DiagramParseResult,
   diagramText,
@@ -72,7 +73,11 @@ export class Diagrams extends Context.Service<
     readonly copy: (from: ThreadId, to: ThreadId) => Effect.Effect<void, DiagramError>;
     readonly forget: (threadId: ThreadId) => Effect.Effect<void>;
     readonly subscribeTemplates: Stream.Stream<DiagramTemplates>;
-    readonly saveTemplate: (name: string, spec: DiagramSpec) => Effect.Effect<void, DiagramError>;
+    readonly saveTemplate: (
+      name: string,
+      spec: DiagramSpec,
+      replaces?: string,
+    ) => Effect.Effect<void, DiagramError>;
     readonly deleteTemplate: (name: string) => Effect.Effect<void, DiagramError>;
   }
 >()("t3/diagram/Diagrams") {}
@@ -102,17 +107,29 @@ export function diagramEditsMessage(input: {
   readonly before: DiagramSpec;
   readonly changes: ReadonlyArray<DiagramChange>;
   readonly note?: string | undefined;
+  readonly document?: boolean | undefined;
+  /** The agent already knows this version, so only the request to document it is news. */
+  readonly known?: boolean | undefined;
 }): string {
   const { diagram, changes } = input;
-  const name = `the diagram “${diagram.title}” (\`${diagram.id}\`, now v${diagram.version})`;
+  const name = (now: string) =>
+    `the diagram “${diagram.title}” (\`${diagram.id}\`, ${now}v${diagram.version})`;
   const note = input.note?.trim();
-  return [
+  const news =
     changes.length === 0
-      ? `I added ${name}.`
-      : `I edited ${name}:\n\n${describeDiagramChanges(changes, input.before, diagram.spec)
+      ? `I added ${name("now ")}.`
+      : `I edited ${name("now ")}:\n\n${describeDiagramChanges(changes, input.before, diagram.spec)
           .map((sentence) => `- ${sentence}`)
-          .join("\n")}`,
+          .join("\n")}`;
+  return [
+    ...(input.known === true ? [] : [news]),
     ...(note === undefined || note === "" ? [] : [note]),
+    ...(input.document === true
+      ? [
+          `Add ${input.known === true ? name("") : "it"} to the project's documentation as Mermaid: put it where it belongs under docs/ (extend a fitting file or create one), with a short introduction, and tell me where it went.`,
+          `\`\`\`mermaid\n${diagramToMermaid(diagram)}\`\`\``,
+        ]
+      : []),
   ].join("\n\n");
 }
 
@@ -318,6 +335,16 @@ const make = Effect.gen(function* () {
             `The agent changed this diagram meanwhile (now v${current.version}). Review your edits on it and send again.`,
           );
         }
+        const known =
+          input.document === true &&
+          input.changes.length === 0 &&
+          !(current.updatedBy === "user" && current.version === 1);
+        if (known) {
+          yield* deliver(
+            diagramEditsMessage({ ...input, diagram: current, before: current.spec, known }),
+          );
+          return current;
+        }
         const applied = applyDiagramChanges(current.spec, input.changes);
         if (!applied.ok) return yield* fail("invalid", applied.error);
         const diagram = yield* stamped({
@@ -334,6 +361,7 @@ const make = Effect.gen(function* () {
             before: current.spec,
             changes: input.changes,
             note: input.note,
+            document: input.document,
           }),
         ).pipe(Effect.tapCause(() => Effect.ignore(writeThread(input.threadId, diagrams))));
         return diagram;
@@ -352,14 +380,16 @@ const make = Effect.gen(function* () {
   const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
   const saveTemplate: Diagrams["Service"]["saveTemplate"] = Effect.fn("Diagrams.saveTemplate")(
-    (rawName, spec) =>
+    (rawName, spec, replaces) =>
       changing(
         TEMPLATES,
         Effect.gen(function* () {
           const name = diagramText(rawName.replace(/\s+/g, " "), DIAGRAM_LIMITS.label);
           if (name === undefined) return yield* fail("invalid", "A template needs a name.");
           const { templates } = yield* readTemplates;
-          const others = templates.filter((item) => !sameName(item.name, name));
+          const others = templates.filter(
+            (item) => !sameName(item.name, name) && !sameName(item.name, replaces ?? name),
+          );
           if (others.length >= DIAGRAM_LIMITS.stored) {
             return yield* fail(
               "invalid",
