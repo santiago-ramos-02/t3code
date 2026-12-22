@@ -9,6 +9,7 @@ import {
   readHtmlRenderReference,
   type HtmlRenderReference,
 } from "./htmlRender.ts";
+import { DIAGRAM_TOOL_NAME, readDiagramReference, type DiagramReference } from "./diagram/tool.ts";
 import {
   claudeMcpToolName,
   MCP_APP_OUTPUT_KEY,
@@ -55,6 +56,7 @@ interface CompactToolOutput {
   scheduledTaskId?: string;
   status?: "rolled_back";
   htmlRender?: HtmlRenderReference;
+  diagram?: DiagramReference;
   [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
@@ -204,6 +206,8 @@ export function compactDynamicToolOutput(
     if (homeWidgetId !== undefined) output.homeWidgetId = homeWidgetId;
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
+    const diagram = readDiagramReference(data.diagram);
+    if (diagram !== undefined) output.diagram = diagram;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -285,6 +289,16 @@ export function htmlRenderFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.htmlRender;
+}
+
+/** The diagram a finished `t3_diagram` call showed or changed. */
+export function diagramFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): DiagramReference | undefined {
+  if (resolveT3McpToolId(item.toolName) !== DIAGRAM_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.diagram;
 }
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */

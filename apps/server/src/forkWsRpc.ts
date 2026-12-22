@@ -3,6 +3,8 @@ import * as Effect from "effect/Effect";
 
 import * as BoatMachines from "./boat/BoatMachines.ts";
 import * as CliProxy from "./cliProxy/CliProxy.ts";
+import * as DiagramActions from "./diagram/DiagramActions.ts";
+import * as Diagrams from "./diagram/Diagrams.ts";
 import * as GentleAi from "./gentleAi/GentleAi.ts";
 import * as GentleDesktop from "./gentleAi/GentleDesktop.ts";
 import * as Engram from "./memory/Engram.ts";
@@ -19,6 +21,8 @@ export const layer = ServerForkWsRpcGroup.toLayer(
     const gentleAi = yield* GentleAi.GentleAi;
     const gentleDesktop = yield* GentleDesktop.GentleDesktop;
     const cliProxy = yield* CliProxy.CliProxy;
+    const diagrams = yield* Diagrams.Diagrams;
+    const runDiagramAction = yield* DiagramActions.make;
     const boat = yield* BoatMachines.BoatMachines;
     const engram = yield* Engram.Engram;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -34,6 +38,9 @@ export const layer = ServerForkWsRpcGroup.toLayer(
       [WS_METHODS.gentleAiSubscribeJob]: () => gentleAi.streamJob,
       [WS_METHODS.gentleDesktopCall]: (input) => gentleDesktop.call(input.threadId, input.call),
       [WS_METHODS.gentleDesktopSubscribe]: (input) => gentleDesktop.subscribe(input.threadId),
+      [WS_METHODS.diagramsAction]: runDiagramAction,
+      [WS_METHODS.diagramsSubscribe]: (input) => diagrams.subscribe(input.threadId),
+      [WS_METHODS.diagramsSubscribeTemplates]: () => diagrams.subscribeTemplates,
       [WS_METHODS.cliProxySubscribeStatus]: () => cliProxy.streamChanges,
       [WS_METHODS.cliProxyAction]: (input) => cliProxy.action(input.action),
       [WS_METHODS.cliProxyManagement]: (input) => cliProxy.management(input),

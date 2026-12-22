@@ -127,6 +127,8 @@ import {
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
+import * as DiagramHandlers from "./toolkits/diagram/handlers.ts";
+import { DiagramToolkit } from "./toolkits/diagram/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -341,11 +343,13 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
       agentFeedback: settings.agentFeedback.mode,
+      agentDiagrams: settings.agentDiagrams,
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
     })),
     Effect.orElseSucceed(() => ({
       agentFeedback: "off" as const,
+      agentDiagrams: "off" as const,
       workflows: false,
       threadGroups: false,
     })),
@@ -472,7 +476,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { agentFeedback, workflows, threadGroups } = yield* settingsFlags;
+    const { agentFeedback, agentDiagrams, workflows, threadGroups } = yield* settingsFlags;
     if (limited.client?.linked === true && linksDisabled !== undefined) {
       return linkedEnvironmentsOff;
     }
@@ -488,6 +492,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
           : undefined,
       linkedEnvironments: linksDisabled === undefined,
       agentFeedback,
+      agentDiagrams,
       workflows,
       threadGroups,
       origin,
@@ -1667,6 +1672,7 @@ export const layerProjectRegistration = servedToolkitRegistration(
 );
 
 const layerBoatRegistration = toolkitRegistration(BoatToolkit, BoatHandlers.layer);
+export const layerDiagramToolkit = servedToolkitRegistration(DiagramToolkit, DiagramHandlers.layer);
 // Reports may name any tool this server advertises, read when a report arrives.
 const layerFeedbackToolkit = servedToolkitRegistration(
   FeedbackToolkit,
@@ -1756,6 +1762,7 @@ export const layerTools = Layer.mergeAll(
   layerIssuesToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
+  layerDiagramToolkit,
   layerMessageToolkit,
 );
 

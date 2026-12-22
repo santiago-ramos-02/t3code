@@ -1,0 +1,123 @@
+import {
+  type DiagramError,
+  type DiagramSpec,
+  OrchestratorMcpFailure,
+  type ThreadDiagram,
+} from "@t3tools/contracts";
+import { parseDiagram, patchDiagram } from "@t3tools/shared/diagram/model";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+
+import * as Diagrams from "../../../diagram/Diagrams.ts";
+import * as ProjectService from "../../../project/ProjectService.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+import { loadCaller } from "../../threadAccess.ts";
+import { DiagramToolkit } from "./tools.ts";
+
+const refuse = (message: string) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message });
+
+const toFailure = (error: DiagramError) =>
+  error.code === "storage"
+    ? new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message })
+    : refuse(error.message);
+
+/** Where the thread's code lives, so an absolute path in a `ref` becomes a relative one. */
+const workspaceRoot = Effect.fn("DiagramToolkit.workspaceRoot")(function* () {
+  const { caller } = yield* loadCaller();
+  if (caller === undefined) return undefined;
+  if (caller.worktreePath !== null) return caller.worktreePath;
+  const projects = yield* ProjectService.ProjectService;
+  const project = yield* projects
+    .getById(caller.projectId)
+    .pipe(Effect.orElseSucceed(() => Option.none()));
+  return Option.getOrUndefined(project)?.workspaceRoot;
+});
+
+const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+const sizeOf = (spec: DiagramSpec) =>
+  [
+    counted(spec.nodes.length, "node"),
+    counted(spec.edges.length, "edge"),
+    ...(spec.groups.length === 0 ? [] : [counted(spec.groups.length, "group")]),
+  ].join(", ");
+
+const shown = (diagram: ThreadDiagram, verb: string) => ({
+  diagram: { id: diagram.id, title: diagram.title, version: diagram.version },
+  message: `Diagram "${diagram.title}" (${diagram.id}, v${diagram.version}) is ${verb}: ${sizeOf(diagram.spec)}. The user sees it and can edit it; don't restate it.`,
+});
+
+export const layer = McpToolAccess.toLayer(DiagramToolkit, {
+  t3_diagram: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "t3_diagram");
+      const { threadId } = thread;
+      const diagrams = yield* Diagrams.Diagrams;
+
+      if (input.action === "read") {
+        const all = yield* diagrams.list(threadId);
+        const found = input.id === undefined ? all : all.filter((item) => item.id === input.id);
+        if (input.id !== undefined && found.length === 0) {
+          return yield* Diagrams.missingDiagram(input.id, all);
+        }
+        return {
+          diagrams: found,
+          message: found.length === 0 ? "This thread has no diagrams." : "Current state.",
+        };
+      }
+
+      if (input.action === "show") {
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const mode = yield* settings.getSettings.pipe(
+          Effect.map((current) => current.agentDiagrams),
+          Effect.orElseSucceed(() => "asked" as const),
+        );
+        if (mode === "asked" && input.userAsked !== true) {
+          return yield* refuse(
+            "The user wants diagrams only when they ask for one. Answer in text, and don't show one in this thread until they ask.",
+          );
+        }
+        if (input.spec === undefined) return yield* refuse('show needs "spec".');
+        const parsed = parseDiagram(input.spec, yield* workspaceRoot());
+        if (!parsed.ok) return yield* refuse(parsed.errors.join("\n"));
+        if (parsed.spec.nodes.length === 0) return yield* refuse("The diagram has no nodes.");
+        return shown(
+          yield* diagrams.show({
+            threadId,
+            id: input.id,
+            title: input.title,
+            spec: parsed.spec,
+          }),
+          "shown",
+        );
+      }
+
+      const { id, patch, spec, title } = input;
+      if (id === undefined) return yield* refuse(`${input.action} needs the diagram's "id".`);
+      if (input.action === "close") {
+        yield* diagrams.remove(threadId, id);
+        return { message: `Closed the diagram ${id}.` };
+      }
+      if (patch === undefined && spec === undefined && title === undefined) {
+        return yield* refuse('update needs a "patch".');
+      }
+      const root = yield* workspaceRoot();
+      return shown(
+        yield* diagrams.update({
+          threadId,
+          id,
+          title,
+          change: (current) =>
+            spec === undefined
+              ? patchDiagram(current, patch ?? {}, root)
+              : parseDiagram(spec, root),
+        }),
+        "updated",
+      );
+    }).pipe(Effect.mapError((error) => (error._tag === "DiagramError" ? toFailure(error) : error))),
+  ),
+});

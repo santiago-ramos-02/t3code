@@ -23,7 +23,7 @@ import {
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { formatAssistantCitationHref } from "@t3tools/shared/assistantCitations";
-import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
+import { diagramFromToolItem, htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { FetchHttpClient } from "effect/http";
@@ -36,6 +36,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as ServerConfig from "../../config.ts";
+import * as Diagrams from "../../diagram/Diagrams.ts";
 import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "../../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
@@ -52,6 +53,7 @@ import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
 import * as PreviewBrowser from "../../preview/PreviewBrowser.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as McpHttpServer from "../McpHttpServer.ts";
 import * as McpInvocationContext from "../McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../McpToolAccess.testkit.ts";
@@ -250,6 +252,66 @@ it.effect("checks capability through the production registration", () =>
       layerThreadServer({ seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId)] }),
     ),
   ),
+);
+
+it.effect(
+  "draws a diagram the timeline can anchor, and only when asked if the user wants that",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const call = (args: Record<string, unknown>) =>
+        server.callTool({ name: "t3_diagram", arguments: args }).pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, {
+            ...scope,
+            agentDiagrams: "asked",
+          }),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+      const show = {
+        action: "show",
+        title: "Shop",
+        spec: {
+          nodes: [
+            { id: "api", label: "API" },
+            { id: "db", label: "DB", kind: "database" },
+          ],
+        },
+      };
+
+      yield* settings.updateSettings({ agentDiagrams: "asked" });
+      expect(declaredFailure(yield* call(show))).toMatchObject({ code: "invalid_request" });
+      const drawn = yield* call({ ...show, userAsked: true });
+      expect(
+        diagramFromToolItem({ toolName: "mcp__t3-code__t3_diagram", output: drawn.content }),
+      ).toEqual({ id: "shop", title: "Shop", version: 1 });
+
+      // The user already asked for this one, so changing it needs no second ask.
+      const updated = yield* call({
+        action: "update",
+        id: "shop",
+        patch: { edges: [{ from: "api", to: "db", label: "Reads orders" }] },
+      });
+      expect(updated.structuredContent).toMatchObject({ diagram: { id: "shop", version: 2 } });
+      const read = yield* call({ action: "read" });
+      expect(read.structuredContent).toMatchObject({
+        diagrams: [{ id: "shop", spec: { edges: [{ from: "api", to: "db" }] } }],
+      });
+      yield* call({ action: "close", id: "shop" });
+      expect(declaredFailure(yield* call({ action: "read", id: "shop" }))).toMatchObject({
+        code: "invalid_request",
+      });
+    }).pipe(
+      Effect.provide(
+        McpHttpServer.layerDiagramToolkit.pipe(
+          Layer.provide(Diagrams.layer),
+          Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+          Layer.provideMerge(
+            layerCoreSupport({ seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId)] }),
+          ),
+        ),
+      ),
+    ),
 );
 
 it("bounds public command rejections and redacts internal dispatch causes", () => {

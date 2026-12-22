@@ -106,6 +106,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.gentleAiSubscribeJob]: AuthOrchestrationReadScope,
   [WS_METHODS.gentleAiSubscribeStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.gentleDesktopSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.diagramsSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.diagramsSubscribeTemplates]: AuthOrchestrationReadScope,
   [WS_METHODS.cliProxySubscribeStatus]: AuthOrchestrationReadScope,
   // The proxy holds account credentials and runs a program on the environment, like a terminal.
   [WS_METHODS.cliProxyAction]: AuthTerminalOperateScope,

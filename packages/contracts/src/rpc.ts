@@ -102,6 +102,14 @@ import {
   GentleDesktopSubscribeInput,
 } from "./gentleDesktop.ts";
 import {
+  DiagramAction,
+  DiagramActionResult,
+  DiagramError,
+  DiagramsSubscribeInput,
+  DiagramTemplates,
+  ThreadDiagrams,
+} from "./diagram.ts";
+import {
   CliProxyActionInput,
   CliProxyError,
   CliProxyManagementInput,
@@ -666,6 +674,9 @@ export const WS_METHODS = {
   gentleAiSubscribeStatus: "gentleAi.subscribeStatus",
   gentleDesktopCall: "gentleDesktop.call",
   gentleDesktopSubscribe: "gentleDesktop.subscribe",
+  diagramsAction: "diagrams.action",
+  diagramsSubscribe: "diagrams.subscribe",
+  diagramsSubscribeTemplates: "diagrams.subscribeTemplates",
   cliProxySubscribeStatus: "cliProxy.subscribeStatus",
   cliProxyAction: "cliProxy.action",
   cliProxyManagement: "cliProxy.management",
@@ -1055,6 +1066,27 @@ const WsGentleDesktopCallRpc = Rpc.make(WS_METHODS.gentleDesktopCall, {
 const WsGentleDesktopSubscribeRpc = Rpc.make(WS_METHODS.gentleDesktopSubscribe, {
   payload: GentleDesktopSubscribeInput,
   success: GentleDesktopSessionState,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsDiagramsActionRpc = Rpc.make(WS_METHODS.diagramsAction, {
+  payload: DiagramAction,
+  success: DiagramActionResult,
+  error: Schema.Union([DiagramError, EnvironmentAuthorizationError]),
+});
+
+// A thread's diagrams now, then after every change.
+const WsDiagramsSubscribeRpc = Rpc.make(WS_METHODS.diagramsSubscribe, {
+  payload: DiagramsSubscribeInput,
+  success: ThreadDiagrams,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsDiagramsSubscribeTemplatesRpc = Rpc.make(WS_METHODS.diagramsSubscribeTemplates, {
+  payload: Schema.Struct({}),
+  success: DiagramTemplates,
   error: EnvironmentAuthorizationError,
   stream: true,
 });
@@ -3352,6 +3384,9 @@ export const ForkWsRpcGroup = RpcGroup.make(
   WsGentleAiSubscribeStatusRpc,
   WsGentleDesktopCallRpc,
   WsGentleDesktopSubscribeRpc,
+  WsDiagramsActionRpc,
+  WsDiagramsSubscribeRpc,
+  WsDiagramsSubscribeTemplatesRpc,
   WsBoatSubscribeStatusRpc,
   WsBoatConfigureRpc,
   WsBoatSpawnRpc,

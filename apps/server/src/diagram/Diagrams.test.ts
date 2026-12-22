@@ -1,0 +1,140 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, describe, it } from "@effect/vitest";
+import { type DiagramSpec, ThreadId } from "@t3tools/contracts";
+import { parseDiagram, patchDiagram } from "@t3tools/shared/diagram/model";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+
+import * as ServerConfig from "../config.ts";
+import * as Diagrams from "./Diagrams.ts";
+
+const layerTest = Diagrams.layer.pipe(
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-diagrams-" })),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+const threadId = ThreadId.make("thread:shop");
+
+const spec = (raw: unknown): DiagramSpec => {
+  const parsed = parseDiagram(raw);
+  if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+  return parsed.spec;
+};
+
+const shop = spec({
+  nodes: [
+    { id: "api", label: "API" },
+    { id: "cache", label: "Cache", kind: "cache" },
+  ],
+});
+
+const connect = {
+  op: "add_edge",
+  edge: { id: "api->cache", from: "api", to: "cache", style: "sync" },
+} as const;
+
+describe("Diagrams", () => {
+  it.effect("keeps one diagram per id, versioned by whoever changes it", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      const first = yield* diagrams.show({ threadId, title: "Shop system", spec: shop });
+      assert.deepInclude(first, { id: "shop-system", version: 1, updatedBy: "agent" });
+
+      const updated = yield* diagrams.update({
+        threadId,
+        id: "shop-system",
+        change: (current) => patchDiagram(current, { nodes: [{ id: "db", label: "DB" }] }),
+      });
+      assert.strictEqual(updated.version, 2);
+      const again = yield* diagrams.show({ threadId, id: "shop-system", spec: shop });
+      assert.deepInclude(again, { title: "Shop system", version: 3 });
+      assert.lengthOf(yield* diagrams.list(threadId), 1);
+
+      const bad = yield* Effect.flip(
+        diagrams.update({
+          threadId,
+          id: "shop-system",
+          change: (current) => patchDiagram(current, { edges: [{ from: "api", to: "ghost" }] }),
+        }),
+      );
+      assert.include(bad.message, 'node "ghost" does not exist');
+      const unknown = yield* Effect.flip(diagrams.remove(threadId, "other"));
+      assert.include(unknown.message, "This thread has: shop-system.");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("tells the agent what the user edited, and refuses edits of an older version", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      yield* diagrams.show({ threadId, id: "shop", title: "Shop", spec: shop });
+      const messages: string[] = [];
+      const deliver = (message: string) => Effect.sync(() => void messages.push(message));
+      const edits = { threadId, id: "shop", version: 1, changes: [connect], note: " Why? " };
+
+      const sent = yield* diagrams.send(edits, deliver);
+      assert.deepInclude(sent, { version: 2, updatedBy: "user" });
+      assert.deepEqual(messages, [
+        "I edited the diagram “Shop” (`shop`, now v2):\n\n- connected API → Cache\n\nWhy?",
+      ]);
+
+      const stale = yield* Effect.flip(diagrams.send(edits, deliver));
+      assert.strictEqual(stale.code, "stale");
+      assert.include(stale.message, "now v2");
+      assert.lengthOf(messages, 1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("puts the diagram back when the agent could not be told", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      const before = yield* diagrams.show({ threadId, id: "shop", spec: shop });
+      const error = yield* Effect.flip(
+        diagrams.send({ threadId, id: "shop", version: 1, changes: [connect] }, () =>
+          Effect.fail("offline" as const),
+        ),
+      );
+      assert.strictEqual(error, "offline");
+      assert.deepEqual(yield* diagrams.list(threadId), [before]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("follows changes, copies diagrams into a fork and forgets a deleted thread's", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      const fork = ThreadId.make("thread:fork");
+      const seen = yield* diagrams.subscribe(threadId).pipe(
+        Stream.map((state) => state.diagrams.map((diagram) => diagram.version)),
+        Stream.take(3),
+        Stream.runCollect,
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* Effect.yieldNow;
+      yield* diagrams.show({ threadId, id: "shop", spec: shop });
+      yield* diagrams.copy(threadId, fork);
+      yield* diagrams.show({ threadId, id: "shop", spec: shop });
+      const versions = yield* Fiber.join(seen);
+      assert.deepEqual(versions.at(-1), [2]);
+      yield* diagrams.forget(threadId);
+      assert.deepEqual(yield* diagrams.list(threadId), []);
+      assert.lengthOf(yield* diagrams.list(fork), 1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("saves templates under one name whatever its case", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      yield* diagrams.saveTemplate("Web app", shop);
+      yield* diagrams.saveTemplate(" web  APP ", shop);
+      const names = diagrams.subscribeTemplates.pipe(
+        Stream.map(({ templates }) => templates.map((template) => template.name)),
+        Stream.take(1),
+        Stream.runCollect,
+      );
+      assert.deepEqual(yield* names, [["web APP"]]);
+      yield* diagrams.deleteTemplate("WEB app");
+      assert.deepEqual(yield* names, [[]]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+});

@@ -1229,6 +1229,10 @@ export type ResponseStreamingMode = typeof ResponseStreamingMode.Type;
 export const AgentFeedbackMode = Schema.Literals(["off", "on-request", "auto"]);
 export type AgentFeedbackMode = typeof AgentFeedbackMode.Type;
 
+/** When agents draw diagrams: on their own too, only when the user asks, or never. */
+export const AgentDiagramMode = Schema.Literals(["proactive", "asked", "off"]);
+export type AgentDiagramMode = typeof AgentDiagramMode.Type;
+
 const StorageRetentionDays = Schema.NullOr(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 })),
 );
@@ -1508,6 +1512,9 @@ export const ServerSettings = Schema.Struct({
       Schema.withDecodingDefaultKey(Effect.succeed("on-request" as const)),
     ),
   }).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  agentDiagrams: AgentDiagramMode.pipe(
+    Schema.withDecodingDefault(Effect.succeed("proactive" as const)),
+  ),
   enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   autoUpdateProviders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // The gentle-ai binary to run. Empty finds one on PATH, then the copy gentle-pi bundles.
@@ -2330,6 +2337,7 @@ export const ServerSettingsPatch = Schema.Struct({
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
+  agentDiagrams: Schema.optionalKey(AgentDiagramMode),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   autoUpdateProviders: Schema.optionalKey(Schema.Boolean),
   gentleAiBinaryPath: Schema.optionalKey(TrimmedString),

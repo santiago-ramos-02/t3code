@@ -1597,6 +1597,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "diagram": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Drew a diagram ${{ count }} time`,
+                other: part`Drew diagrams ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to draw a diagram ${{ count }} time`,
+                other: part`Tried to draw diagrams ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "widget-set": {
       const count = selected.length;
       label = done

@@ -17,6 +17,9 @@ export const DIAGRAM_LIMITS = {
   path: 1_000,
   errors: 10,
   note: 4_000,
+  changes: 2_000,
+  /** Diagrams in a thread, and saved templates. */
+  stored: 100,
 } as const;
 
 export const DiagramNodeKind = Schema.Literals([
@@ -163,3 +166,60 @@ export const ThreadDiagrams = Schema.Struct({
   diagrams: Schema.Array(ThreadDiagram),
 });
 export type ThreadDiagrams = typeof ThreadDiagrams.Type;
+
+/** A diagram the user saved to start others from. */
+export const DiagramTemplate = Schema.Struct({
+  /** Unique, whatever its case. */
+  name: Schema.String,
+  spec: DiagramSpec,
+  savedAt: IsoDateTime,
+});
+export type DiagramTemplate = typeof DiagramTemplate.Type;
+
+export const DiagramTemplates = Schema.Struct({ templates: Schema.Array(DiagramTemplate) });
+export type DiagramTemplates = typeof DiagramTemplates.Type;
+
+export const DiagramsSubscribeInput = Schema.Struct({ threadId: ThreadId });
+export type DiagramsSubscribeInput = typeof DiagramsSubscribeInput.Type;
+
+/** What a user does to a thread's diagrams, and to their saved templates. */
+export const DiagramAction = Schema.Union([
+  /** Applies the user's edits to version `version` and tells the thread's agent. */
+  Schema.Struct({
+    action: Schema.Literal("send"),
+    threadId: ThreadId,
+    id: Schema.String,
+    version: Schema.Number,
+    changes: Schema.Array(DiagramChange).check(Schema.isMaxLength(DIAGRAM_LIMITS.changes)),
+    note: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(DIAGRAM_LIMITS.note))),
+  }),
+  /** Puts a new diagram in the thread. The agent hears of it once the user sends it. */
+  Schema.Struct({
+    action: Schema.Literal("add"),
+    threadId: ThreadId,
+    title: Schema.String,
+    spec: DiagramSpec,
+  }),
+  Schema.Struct({ action: Schema.Literal("remove"), threadId: ThreadId, id: Schema.String }),
+  /** Replaces the template of that name. */
+  Schema.Struct({
+    action: Schema.Literal("save_template"),
+    name: Schema.String,
+    spec: DiagramSpec,
+  }),
+  Schema.Struct({ action: Schema.Literal("delete_template"), name: Schema.String }),
+]);
+export type DiagramAction = typeof DiagramAction.Type;
+
+export const DiagramActionResult = Schema.Struct({
+  /** The diagram as it is now, for `send` and `add`. */
+  diagram: Schema.NullOr(ThreadDiagram),
+});
+export type DiagramActionResult = typeof DiagramActionResult.Type;
+
+export class DiagramError extends Schema.TaggedError<DiagramError>()("DiagramError", {
+  /** `stale`: the diagram moved on; the same edits can be sent again on its new version. */
+  code: Schema.Literals(["stale", "invalid", "not_found", "undelivered", "storage"]),
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}

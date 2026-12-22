@@ -1,4 +1,5 @@
 import {
+  type AgentDiagramMode,
   type AgentFeedbackMode,
   type AuthMcpClientAccess,
   type EnvironmentId,
@@ -169,6 +170,8 @@ export interface McpInvocationScope {
   readonly linkedEnvironments?: boolean;
   /** The Agent feedback mode here; `/mcp` reads it per request. Unset is off. */
   readonly agentFeedback?: AgentFeedbackMode;
+  /** When agents may draw diagrams here; `/mcp` reads it per request. Unset is off. */
+  readonly agentDiagrams?: AgentDiagramMode;
   /** The broadest runtime mode an administrator lets a thread run in here. Unset is full access. */
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
@@ -277,6 +280,18 @@ export const hiddenWhileFeedbackOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.agentFeedback !== undefined && scope.agentFeedback !== "off";
+};
+
+/** `hiddenFromOutsideClients`, and hidden while the user keeps agents from drawing diagrams. */
+export const hiddenWhileDiagramsOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return (
+    scope === undefined ||
+    (scope.thread !== undefined &&
+      scope.agentDiagrams !== undefined &&
+      scope.agentDiagrams !== "off")
+  );
 };
 
 /** `McpSchema.EnabledWhen` for workflow event types: outside clients only, while Workflows is on. */

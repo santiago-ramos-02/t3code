@@ -1,0 +1,65 @@
+import { OrchestratorMcpFailure, ThreadDiagram } from "@t3tools/contracts";
+import { DIAGRAM_TOOL_NAME } from "@t3tools/shared/diagram/tool";
+import * as Schema from "effect/Schema";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
+
+import * as Diagrams from "../../../diagram/Diagrams.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectService from "../../../project/ProjectService.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+
+const JsonObject = Schema.Record(Schema.String, Schema.Json);
+// Some models send nested objects as a string.
+const LooseObject = Schema.Union([JsonObject, Schema.fromJsonString(JsonObject)]);
+
+const DiagramTool = Tool.make(DIAGRAM_TOOL_NAME, {
+  description: `Show, update, read or close an architecture diagram in this thread that the user edits with you on a canvas: they move, rename, connect, group and delete parts. Use it, not html_render or Mermaid, for architecture, systems, services, dependencies and data flow, also unasked when you explain or propose 4 or more parts that work together. Not for simple answers or decoration; one new diagram per reply.
+
+show: \`spec\` {direction?: "LR"|"TB", groups?: [{id, label, description?, color?}], nodes: [{id, label, kind, group?, description, tech?, status?, ref?, color?, icon?}], edges: [{from, to, label, style?}]}. kind: service, database, queue, cache, client (people and apps that start the flow), external (systems you don't own), storage, function, note. status: planned, existing, deprecated, risk. style: sync, async, data, dependency. ids are short stable slugs. description: one line on what the part does. Edge labels: short verb phrases ("Reads orders"). ref {path, line?, endLine?} opens the part's code; add one for each part that has code here. Leave out x and y; the layout places parts.
+
+update: \`patch\` with only what changes; nodes, groups and edges merge by id, null clears a field, remove: {nodes?, groups?, edges?} takes ids. Update a diagram already shown instead of showing another.
+
+The user's edits arrive as a message "I edited the diagram …". They are already applied and they decide: read the diagram, build on them, never undo them.`,
+  parameters: Schema.Struct({
+    action: Schema.Literals(["show", "update", "read", "close"]),
+    id: Schema.optional(
+      Schema.String.annotate({
+        description: "Stable slug. Omit with read to get every diagram here.",
+      }),
+    ),
+    title: Schema.optional(Schema.String),
+    spec: Schema.optional(LooseObject.annotate({ description: "With show." })),
+    patch: Schema.optional(LooseObject.annotate({ description: "With update." })),
+    userAsked: Schema.optional(
+      Schema.Boolean.annotate({
+        description: "With show: true when the user asked for a diagram or drawing.",
+      }),
+    ),
+  }),
+  success: Schema.Struct({
+    diagram: Schema.optional(
+      Schema.Struct({ id: Schema.String, title: Schema.String, version: Schema.Number }),
+    ),
+    diagrams: Schema.optional(Schema.Array(ThreadDiagram)),
+    message: Schema.String,
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    Diagrams.Diagrams,
+    McpInvocationContext.McpInvocationContext,
+    ProjectService.ProjectService,
+    ServerSettings.ServerSettingsService,
+    ThreadManagementService.ThreadManagementService,
+  ],
+})
+  .annotate(Tool.Title, "Diagram")
+  // This affects only the caller's thread, not its workspace, so read-only sandboxes and plan mode may use it.
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileDiagramsOff);
+
+export const DiagramToolkit = Toolkit.make(DiagramTool);

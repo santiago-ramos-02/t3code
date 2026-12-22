@@ -238,6 +238,10 @@
       "types": "./src/diagram/style.ts",
       "import": "./src/diagram/style.ts"
     },
+    "./diagram/tool": {
+      "types": "./src/diagram/tool.ts",
+      "import": "./src/diagram/tool.ts"
+    },
     "./engramTools": {
       "types": "./src/engramTools.ts",
       "import": "./src/engramTools.ts"
