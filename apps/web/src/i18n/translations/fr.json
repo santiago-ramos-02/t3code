@@ -1721,6 +1721,26 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["A dessiné un schéma ", ["count"], " fois"],
+        "other": ["A dessiné des schémas ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["A essayé de dessiner un schéma ", ["count"], " fois"],
+        "other": ["A essayé de dessiner des schémas ", ["count"], " fois"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",
@@ -7835,6 +7855,7 @@
   "3b14d39c5094189f": "Éléments associés",
   "1764defd1d3b1deb": "Appareil",
   "c3117cc485d775d5": "Regardez un simulateur iOS ou un émulateur Android.",
+  "d5422365b22802bf": "Schémas",
   "e00d3a5841d2ccdc": "Posez une question annexe pendant que ce fil continue de travailler.",
   "39727ba5f67a4a40": ["Fil sur ", ["label"]],
   "f95dc5670367329e": "approbation requise",
@@ -9336,6 +9357,7 @@
   ],
   "8911e168161fd65e": "L’état WSL de l’app desktop n’est pas disponible.",
   "540fd44cfe628730": "Échec du chargement de l’état WSL.",
+  "db31012bb4a6e7ea": "La connexion a été perdue.",
   "857a246a038cdef7": "Le projet n’est pas apparu dans l’app desktop.",
   "408c27891222a45e": [["organization"], " a désactivé les données d’utilisation du produit."],
   "004b2b37fbbf025e": ["Géré par ", ["organization"], "."],
@@ -12415,6 +12437,31 @@
   "9ee41ab9bd4f0d86": "Journal des événements",
   "ea2c2eef08b6ce84": "Aucun événement pour l’instant.",
   "3c36a7c887389a2b": "Échec de la capture d’écran. Réessayez.",
+  "c2cb29128044e0d2": "Nouveau groupe",
+  "824ce6d82e91b64a": ["v", ["version"]],
+  "b785e84aa560d40c": "Ajouter un élément",
+  "0e855b78303aa6c6": "Grouper les éléments sélectionnés",
+  "cd2d48c4a58fd8c0": "Disposer de haut en bas",
+  "2d7d737e19df55ae": "Disposer de gauche à droite",
+  "beb5e887d05e6b3a": "Rétablir",
+  "f4cd9e53b3149fe4": "Rien ici pour l'instant. Ajoutez un élément pour commencer.",
+  "971558ffd2202a8e": "schéma",
+  "123473028c5c2154": ["v", ["version"], ", mis à jour plus bas"],
+  "b5e30913dcfa7d92": "Épingler au panneau latéral",
+  "73e8b461a9d43596": "Agrandir",
+  "3b062cc2bccd87e7": "Retour à la conversation",
+  "987796c2241442d7": "Fermé",
+  "d2fd40e6221e3d48": "Épinglé au panneau latéral",
+  "85dce58cc95211df": "Afficher",
+  "a70b6d44de7a5c4c": [["path"], " n'est pas encore dans le projet"],
+  "ccc251946010f465": ["Ouvrir ", ["path"]],
+  "61c8293898ff1b54": "Tout afficher",
+  "d3550428a551ecc1": "Déverrouiller la modification",
+  "1d0da1c6585e13af": "Verrouiller la modification",
+  "d87f14c8d9a1e099": "Vue d'ensemble",
+  "8210ea4ceb2bfd31": "Élément sélectionné",
+  "364129bd8b51b457": "Style",
+  "cd31ebcb15054d4a": "Libellé",
   "d42b8c628ac8a27d": "Réponse de pliage Android inattendue.",
   "c586847a4804bd0e": ["Échec de la commande de pliage (", ["status"], ")."],
   "1d693f240f41851d": "Citer",
@@ -18409,6 +18456,30 @@
   "93b7ec1b229a1891": "Les paramètres partagés nécessitent l’autorisation de modifier chaque checkout de ce groupe.",
   "89d42b4f72b4fa15": "Cette connexion ne peut pas modifier ce projet.",
   "1381f649a54865d2": "Nom",
+  "e473ad1e69e64804": "Nom du modèle",
+  "677035dbf71dec5a": "Renommer le modèle",
+  "f07a19c902fc7f41": "Supprimer le modèle",
+  "4675ae5e05a8e7b7": "Impossible d'ajouter le schéma",
+  "95738625aa82cafc": "Impossible de renommer le modèle",
+  "e23e2086c01c1141": [
+    "Supprimer le modèle « ",
+    ["name"],
+    " » ? Les schémas créés à partir de celui-ci sont conservés."
+  ],
+  "b7413da3b8ab4914": "Impossible de supprimer le modèle",
+  "c8c9067f77dc3e3c": "Commencer un schéma",
+  "28ec1879b4e78ce8": "Nom du schéma",
+  "25df899661f5f1e5": "Nom, par exemple Paiement",
+  "26f70f659dfdc490": "Modèles",
+  "dbc89be871663f92": "Utiliser",
+  "c74e885fc1fd3649": "Aucun schéma pour l'instant. Demandez à l'agent de dessiner comment les choses s'articulent, ou commencez-en un ci-dessous.",
+  "63ef40cacd13555d": "Schéma vierge",
+  "22f97924c4640349": "Enregistrez un schéma comme modèle depuis son menu pour en commencer d'autres à partir de lui.",
+  "93a3e0619b8b6f2d": "Schéma enregistré",
+  "6ef73e9e77062285": "Format",
+  "d0de25fd291bd770": "Enregistrer le schéma dans le projet",
+  "097b32cc95db9e37": "Ce fichier existe. L'enregistrement le remplacera.",
+  "b7088cd1c566d9c9": "Remplacer",
   "82b10d50406f35b8": "Le nom commun de ce groupe de projets dans la barre latérale et les listes de fils.",
   "5c0bce378e4ca231": "Réinitialiser le nom du projet à la valeur par défaut",
   "6776ca527dd2a19f": "Réinitialiser l’icône du projet à la valeur par défaut",
@@ -18583,6 +18654,8 @@
   "edf15df3ca3a5494": ["Supprimer l’instance ", ["instanceId"]],
   "6b841ed86e53896b": "Pilote",
   "2ae162803828606a": "Statut",
+  "5e4ba6ce03a0548c": "Groupe",
+  "a55d79c1c777350c": "Technologie",
   "c2beebce85252a36": "Nom affiché",
   "502e1de56ce98af5": "Libellé de l’instance",
   "9cd256a649ccf009": "Accès à l'utilisation",
@@ -19508,6 +19581,9 @@
   "f3941fb9826ff5bc": "Statut et messages",
   "a6256e93c82bea1a": "Tout",
   "44f0287ad13c4ac1": "Jamais",
+  "a557de1eb6ad12b8": "Les agents dessinent un schéma modifiable chaque fois qu'ils expliquent comment les éléments s'articulent.",
+  "9b67e432d7bdc0cd": "Les agents ne dessinent un schéma modifiable que lorsque vous le demandez.",
+  "e3eb8081591a639a": "Les agents ne peuvent ni dessiner de schémas ni modifier les vôtres.",
   "2fcaef7c15ea7ab2": "Impossible de confirmer la mise à jour",
   "a03f1edc7c67a30c": "La confirmation de la mise à jour a échoué.",
   "d37284be709c98cf": "Impossible d’installer la mise à jour",
@@ -19570,6 +19646,7 @@
   "a9790e6e86fd66cb": "Annonces du lecteur d’écran",
   "b885cead8901c361": "Titre de fenêtre pour le lecteur d’écran",
   "6e01051c277edcf0": "Affichage progressif des réponses",
+  "ff61512dc7661875": "Schémas d'architecture",
   "bcc780e6b128c078": "Vérification des mises à jour des fournisseurs",
   "43ce31475247915b": "Mettre à jour automatiquement les CLI des fournisseurs",
   "f1dda22dd1fee9bf": "Installer les CLI des fournisseurs plus récentes lorsqu'aucun agent ne travaille. Nécessite la vérification des mises à jour des fournisseurs ; les CLI épinglées ou installées manuellement ne sont pas modifiées.",
@@ -19638,6 +19715,39 @@
   ],
   "37efd4f10442a105": "Réinitialiser le comportement des relances à la valeur par défaut",
   "a30cf22729b62ba6": "File d’attente",
+  "870a91739a011822": "Cache",
+  "de69229a2886f20a": "Client",
+  "88c9b60c5ca09981": "Externe",
+  "009d54a3c33f470b": "Stockage",
+  "679db7001eb79d50": "Fonction",
+  "a9aa3cec035efa0b": "Prévu",
+  "f05172c3736a7815": "Existant",
+  "eff01ffab826018a": "Obsolète",
+  "71afb70242b2766b": "Risque",
+  "7d942b585f07a3aa": "Appel synchrone",
+  "37ad134093dae2d4": "Asynchrone",
+  "83a2f5f185bf1b1e": "Flux de données",
+  "c145e3c54ed15de2": "Dépendance",
+  "d56ba694ae4c07b9": "Impossible de copier le schéma",
+  "a2e34e81feae5c6b": "Impossible d'enregistrer le modèle",
+  "4d9274f9b1f30b40": ["Modèle « ", ["name"], " » enregistré"],
+  "4b42247adfb9a896": "Partez de celui-ci dans l'onglet Schémas du panneau latéral.",
+  "1af72f618e6365af": ["Fermer le schéma « ", ["title"], " » ?"],
+  "f0bd85d20c1cf05c": "Il quitte ce fil pour vous et pour l'agent. Enregistrez-le d'abord si vous voulez le garder.",
+  "0557ded6648b7731": "Impossible de fermer le schéma",
+  "687396dfa2bd2e98": "Actions du schéma",
+  "7781dc97e528d025": "Copié au format Mermaid",
+  "a66b454e20d1f854": "Copié au format SVG",
+  "46b107b1beb5a582": "Copier au format Mermaid",
+  "b31b29e93205aaf0": "Copier au format SVG",
+  "177333e799b6604c": "Télécharger au format SVG",
+  "efae3165ac861e56": "Enregistrer dans le projet…",
+  "e796d4cd1a84babb": "Demander à l'agent de l'ajouter à la documentation",
+  "8fb038a7b57656b6": "Enregistrer comme modèle",
+  "6c9eeb7edddde9d7": "Fermer le schéma",
+  "ffcad39de0b09b6b": "Détacher du panneau latéral",
+  "4b99c94c6937951a": "Ce schéma a été fermé.",
+  "8f4518fc40bd4111": "Fermer l'onglet",
   "e8b66ff2206124b3": "Réorienter",
   "1559fec0d1a30de3": "Sous-agents et discussions annexes",
   "0b70e2dcdd9de738": [
@@ -19698,6 +19808,8 @@
   "05747a6c1e5a21d8": "Modèle de génération de texte non enregistré",
   "cd3bbca43f9ed096": "Les cibles sélectionnées utilisent des modes d’affichage progressif différents.",
   "8875da1dd20012e8": "Réinitialiser le streaming des réponses à la valeur par défaut",
+  "83e00d48b2458dd4": "Les machines sélectionnées utilisent des modes de schéma différents.",
+  "f64a2391dd96eab8": "Rétablir la valeur par défaut des schémas d'architecture",
   "474db3fce8eb73f9": "Mises à jour",
   "c509b1f3f867965e": "Vérifie si des versions plus récentes des CLI de fournisseurs installées sont disponibles et récupère les mises à jour du catalogue de modèles. Désactivé, les nouveaux modèles peuvent ne pas apparaître.",
   "0f07e21a024523ec": "Réinitialiser la vérification des mises à jour des fournisseurs à la valeur par défaut",
@@ -21665,6 +21777,44 @@
   "b5833e5aa46f8faa": "Partage et accès",
   "aba29d437ae25c42": "Préférences",
   "6eefc4a4a2fea182": "Code",
+  "2cc62006f6ba162f": "Poser une question à ce sujet",
+  "aba29e77e52bca46": "Supprimer",
+  "5bbb8b9c722f7823": "Dégrouper",
+  "43e6d5b948742ed5": "Grouper",
+  "f890146a188a88d1": "Nouveau groupe",
+  "f2bbef0ef6ea1422": [
+    [
+      "dropped",
+      "plural",
+      {
+        "one": [
+          ["dropped"],
+          " de vos modifications ne correspond plus à la nouvelle version de l'agent."
+        ],
+        "other": [
+          ["dropped"],
+          " de vos modifications ne correspondent plus à la nouvelle version de l'agent."
+        ]
+      }
+    ]
+  ],
+  "0b61de814851d624": "Verrouillé : parcourez le schéma ou déverrouillez pour le modifier.",
+  "9aa7ffbb1d0fc7fd": "Faites glisser pour déplacer, double-cliquez pour renommer, tirez depuis une poignée pour relier.",
+  "aba975aefc66f3f8": "Nouveau schéma",
+  "adf44a19a98aa9fe": [
+    [
+      "pending",
+      "plural",
+      { "one": [["pending"], " modification"], "other": [["pending"], " modifications"] }
+    ]
+  ],
+  "10edbc9bef5af024": "Note pour l'agent",
+  "26634f2d193fa1a4": "Envoyé à l'agent",
+  "bffbc96bd86eaf0e": "Ajouter une note",
+  "4aecd3ebf2eb4f14": "Envoyer à l'agent",
+  "7d04b60f57cfa3bf": [
+    ["count", "plural", { "one": [["count"], " élément"], "other": [["count"], " éléments"] }]
+  ],
   "b35682794f0edef1": "Connexions",
   "b9ffed6cd6a28aed": ["Comptes et jeton ", ["label"]],
   "867dca6444e71536": ["Identifiants ", ["label"]],
@@ -21754,6 +21904,7 @@
   "5ac8ffe5a0115823": "langue traduction locale english anglais deutsch allemand español espagnol français french português portugais brasil brésilien chinois 中文 japonais 日本語 coréen 한국어 russe русский suédois swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "horodatage horloge locale système navigateur os 12 heures 24 heures",
   "91e5a5c66217e7d0": "sortie jeton paragraphe mis en tampon attendre tour ancien",
+  "71656f6232bcc8ef": "schéma diagramme architecture dessiner canevas services flux de données agents automatique à la demande",
   "70b8c36ffa9244b8": "diff ignorer espaces modifications par défaut",
   "3d6868c98d7d9bc1": "réduit développé réduire développer fichiers pull request pr onglet code",
   "569646fa8c570d95": "empilé scindé côte à côte unifié vue en ligne",

@@ -25,7 +25,7 @@ export interface DiagramViewport {
 }
 
 export const DIAGRAM_MIN_ZOOM = 0.2;
-export const DIAGRAM_MAX_ZOOM = 2.5;
+const DIAGRAM_MAX_ZOOM = 2.5;
 export const DIAGRAM_ZOOM_STEP = 1.25;
 /** The automatic fit stops here, where cards can still be read. */
 export const DIAGRAM_READABLE_ZOOM = 0.6;

@@ -6240,6 +6240,26 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Desenhou um diagrama ", ["count"], " vez"],
+        "other": ["Desenhou diagramas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou desenhar um diagrama ", ["count"], " vez"],
+        "other": ["Tentou desenhar diagramas ", ["count"], " vezes"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",

@@ -27,11 +27,11 @@ import {
 } from "./geometry.ts";
 
 /** Room for the title, a two-line description and the kind and tech line. */
-export const DIAGRAM_NODE_WIDTH = 208;
-export const DIAGRAM_NODE_HEIGHT = 88;
+const DIAGRAM_NODE_WIDTH = 208;
+const DIAGRAM_NODE_HEIGHT = 88;
 /** Wide enough between ranks for a short edge label; gaps widen for longer ones. */
-export const DIAGRAM_RANK_GAP = 120;
-export const DIAGRAM_GROUP_PADDING = 20;
+const DIAGRAM_RANK_GAP = 120;
+const DIAGRAM_GROUP_PADDING = 20;
 export const DIAGRAM_GROUP_HEADER = 26;
 const NODE_GAP = 32;
 const GROUP_GAP = 40;

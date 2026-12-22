@@ -6228,6 +6228,26 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], "-mal ein Diagramm gezeichnet"],
+        "other": [["count"], "-mal Diagramme gezeichnet"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], "-mal versucht, ein Diagramm zu zeichnen"],
+        "other": [["count"], "-mal versucht, Diagramme zu zeichnen"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",

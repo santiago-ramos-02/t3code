@@ -6199,6 +6199,26 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ritade ett diagram ", ["count"], " gång"],
+        "other": ["Ritade diagram ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte rita ett diagram ", ["count"], " gång"],
+        "other": ["Försökte rita diagram ", ["count"], " gånger"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",

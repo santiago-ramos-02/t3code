@@ -102,7 +102,7 @@ export const missingDiagram = (id: string, diagrams: ReadonlyArray<ThreadDiagram
   );
 
 /** What the agent reads, and the user sees, once their edits are applied. */
-export function diagramEditsMessage(input: {
+function diagramEditsMessage(input: {
   readonly diagram: ThreadDiagram;
   readonly before: DiagramSpec;
   readonly changes: ReadonlyArray<DiagramChange>;

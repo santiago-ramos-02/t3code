@@ -6277,6 +6277,26 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["A dessiné un schéma ", ["count"], " fois"],
+        "other": ["A dessiné des schémas ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["A essayé de dessiner un schéma ", ["count"], " fois"],
+        "other": ["A essayé de dessiner des schémas ", ["count"], " fois"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",

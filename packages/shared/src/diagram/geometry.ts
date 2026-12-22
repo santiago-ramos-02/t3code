@@ -176,7 +176,7 @@ export function pathDistance(path: DiagramPath, point: DiagramPoint): number {
 }
 
 /** Unit vector of travel at the path's end, for the arrowhead. */
-export function pathEndDirection(path: DiagramPath): DiagramPoint {
+function pathEndDirection(path: DiagramPath): DiagramPoint {
   const to = pathEnd(path);
   // The tangent is `to - c2`; earlier points stand in when control points sit on the end.
   for (const cubic of [...path].reverse()) {

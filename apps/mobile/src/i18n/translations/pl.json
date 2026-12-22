@@ -6634,6 +6634,30 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Narysowano diagram ", ["count"], " raz"],
+        "few": ["Narysowano diagramy ", ["count"], " razy"],
+        "many": ["Narysowano diagramy ", ["count"], " razy"],
+        "other": ["Narysowano diagramy ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Próbowano narysować diagram ", ["count"], " raz"],
+        "few": ["Próbowano narysować diagramy ", ["count"], " razy"],
+        "many": ["Próbowano narysować diagramy ", ["count"], " razy"],
+        "other": ["Próbowano narysować diagramy ", ["count"], " razy"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",

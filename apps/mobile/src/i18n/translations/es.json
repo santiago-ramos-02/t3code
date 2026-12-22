@@ -6246,6 +6246,26 @@
       }
     ]
   ],
+  "da5b3a925c184d02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Dibujó un diagrama ", ["count"], " vez"],
+        "other": ["Dibujó diagramas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "a519013381e17957": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó dibujar un diagrama ", ["count"], " vez"],
+        "other": ["Intentó dibujar diagramas ", ["count"], " veces"]
+      }
+    ]
+  ],
   "bc21d23c12125114": [
     [
       "count",

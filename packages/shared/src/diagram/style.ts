@@ -20,7 +20,7 @@ const COLOR_SYNONYMS: Readonly<Record<string, DiagramColor>> = {
 };
 
 /** The Lucide icons a node may name. The web app bundles exactly these. */
-export const DIAGRAM_ICONS = [
+const DIAGRAM_ICONS = [
   "activity",
   "archive",
   "book-open",

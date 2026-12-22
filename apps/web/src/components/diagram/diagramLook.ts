@@ -1,5 +1,5 @@
 import type { DiagramEdgeStyle, DiagramNodeKind, DiagramStatus } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 
 export const STATUS_DOT_CLASS: Readonly<Record<DiagramStatus, string>> = {
   planned: "bg-info",
@@ -9,6 +9,12 @@ export const STATUS_DOT_CLASS: Readonly<Record<DiagramStatus, string>> = {
 };
 
 /** The names of a diagram's vocabulary, in the interface language. */
+export function usePartCount() {
+  const gt = useGT();
+  return (count: number) =>
+    gt`${plural({ count }, { one: part`${{ count }} part`, other: part`${{ count }} parts` })}`;
+}
+
 export function useDiagramWords() {
   const gt = useGT();
   const kinds: Readonly<Record<DiagramNodeKind, string>> = {

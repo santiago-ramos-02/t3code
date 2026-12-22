@@ -1,6 +1,6 @@
 import type { DiagramEdits } from "@t3tools/client-runtime/state/diagram-edits";
 import { DIAGRAM_LIMITS } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, MessageSquarePlusIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -51,9 +51,13 @@ export function DiagramFooter(props: {
         ) : (
           <p className="min-w-0 truncate text-muted-foreground text-xs">
             {dropped > 0
-              ? dropped === 1
-                ? gt`1 of your changes no longer fits the agent's new version.`
-                : gt`${{ dropped }} of your changes no longer fit the agent's new version.`
+              ? gt`${plural(
+                  { dropped },
+                  {
+                    one: part`${{ dropped }} of your changes no longer fits the agent's new version.`,
+                    other: part`${{ dropped }} of your changes no longer fit the agent's new version.`,
+                  },
+                )}`
               : props.locked
                 ? gt`Locked: look around, or unlock to edit.`
                 : gt`Drag to move, double-click to rename, drag from a handle to connect.`}
@@ -67,9 +71,13 @@ export function DiagramFooter(props: {
       <span className="shrink-0 whitespace-nowrap font-medium text-xs tabular-nums">
         {pending === 0
           ? gt`New diagram`
-          : pending === 1
-            ? gt`1 change`
-            : gt`${{ pending }} changes`}
+          : gt`${plural(
+              { pending },
+              {
+                one: part`${{ pending }} change`,
+                other: part`${{ pending }} changes`,
+              },
+            )}`}
       </span>
       {send.status === "failed" ? (
         <p role="alert" className="min-w-0 flex-1 text-destructive-foreground text-xs">

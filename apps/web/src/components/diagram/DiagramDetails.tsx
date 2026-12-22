@@ -14,7 +14,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { DiagramCodeButton } from "./DiagramCodeLink";
-import { useDiagramWords } from "./diagramLook";
+import { useDiagramWords, usePartCount } from "./diagramLook";
 import type { DiagramSelection } from "./diagramSelection";
 
 function Field(props: { readonly label: string; readonly children: ReactNode }) {
@@ -116,6 +116,7 @@ export function DiagramDetails(props: {
   const [elsewhere] = useState(props.elsewhere);
   const gt = useGT();
   const words = useDiagramWords();
+  const parts = usePartCount();
   const named = <Value extends string>(
     values: ReadonlyArray<Value>,
     names: Readonly<Record<Value, string>>,
@@ -194,9 +195,7 @@ export function DiagramDetails(props: {
     return panel(
       group.label,
       <>
-        <p className="text-muted-foreground text-xs">
-          {count === 1 ? gt`1 part` : gt`${{ count }} parts`}
-        </p>
+        <p className="text-muted-foreground text-xs">{parts(count)}</p>
         <TextField
           key={group.id}
           label={gt`Description`}
@@ -220,9 +219,8 @@ export function DiagramDetails(props: {
   const [node, ...others] = nodes;
   if (node === undefined) return null;
   if (others.length > 0) {
-    const count = nodes.length;
     return panel(
-      gt`${{ count }} parts`,
+      parts(nodes.length),
       <p dir="auto" className="line-clamp-4 text-muted-foreground text-xs">
         {nodes.map((item) => item.label).join(", ")}
       </p>,

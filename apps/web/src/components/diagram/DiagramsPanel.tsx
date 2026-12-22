@@ -24,6 +24,7 @@ import { Input } from "../ui/input";
 import { ScrollArea } from "../ui/scroll-area";
 import { toastManager } from "../ui/toast";
 import { DiagramTool } from "./DiagramControls";
+import { usePartCount } from "./diagramLook";
 
 function Section(props: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -32,14 +33,6 @@ function Section(props: { readonly title: string; readonly children: ReactNode }
       {props.children}
     </section>
   );
-}
-
-function usePartCount() {
-  const gt = useGT();
-  return (spec: DiagramSpec) => {
-    const count = spec.nodes.length;
-    return count === 1 ? gt`1 part` : gt`${{ count }} parts`;
-  };
 }
 
 function TemplateRow(props: {
@@ -87,7 +80,9 @@ function TemplateRow(props: {
       <span dir="auto" className="min-w-0 truncate text-sm">
         {name}
       </span>
-      <span className="shrink-0 ps-1 text-muted-foreground text-xs">{parts(template.spec)}</span>
+      <span className="shrink-0 ps-1 text-muted-foreground text-xs">
+        {parts(template.spec.nodes.length)}
+      </span>
       {editable ? (
         <div className="ms-auto flex shrink-0 items-center gap-0.5">
           <DiagramTool label={gt`Rename template`} onClick={() => setDraft(name)}>
@@ -182,7 +177,7 @@ export function DiagramsPanel(props: { readonly threadRef: ScopedThreadRef }) {
                       {diagram.title}
                     </span>
                     <span className="ms-auto shrink-0 font-normal text-muted-foreground text-xs">
-                      {parts(diagram.spec)}
+                      {parts(diagram.spec.nodes.length)}
                     </span>
                   </Button>
                 </li>
