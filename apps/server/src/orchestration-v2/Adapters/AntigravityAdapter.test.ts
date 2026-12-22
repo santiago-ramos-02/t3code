@@ -933,6 +933,10 @@ describe("AntigravityAdapter profile MCP wait", () => {
       const runtime = yield* flavor.makeRuntime({
         cwd: profileDirectory,
         mcpServers: [],
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("antigravity-mcp-wait-test"),
+          model: "gemini-test-low",
+        },
       } as unknown as Parameters<typeof flavor.makeRuntime>[0]);
 
       const first = yield* Effect.forkChild(
@@ -1001,6 +1005,10 @@ describe("AntigravityAdapter profile MCP wait", () => {
       const runtime = yield* flavor.makeRuntime({
         cwd: profileDirectory,
         mcpServers: [],
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("antigravity-mcp-wait-test"),
+          model: "gemini-test-low",
+        },
       } as unknown as Parameters<typeof flavor.makeRuntime>[0]);
       yield* runtime.handleSessionUpdate(() => Effect.void);
 
@@ -1067,6 +1075,10 @@ describe("AntigravityAdapter profile MCP wait", () => {
       const runtime = yield* flavor.makeRuntime({
         cwd: profileDirectory,
         mcpServers: [],
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("antigravity-mcp-wait-test"),
+          model: "gemini-test-low",
+        },
       } as unknown as Parameters<typeof flavor.makeRuntime>[0]);
 
       const first = yield* Effect.forkChild(
