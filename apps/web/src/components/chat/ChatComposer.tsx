@@ -5136,9 +5136,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             draftTarget={composerDraftTarget}
             isDraft={isLocalDraftThread}
             thread={
-              isLocalDraftThread || activeThread === undefined
-                ? undefined
-                : { id: activeThread.id, runtimeMode: activeThread.runtimeMode }
+              isLocalDraftThread || activeThread === undefined ? undefined : { id: activeThread.id }
             }
             multipleModels={multipleModelSelections !== null}
             environmentId={environmentId}

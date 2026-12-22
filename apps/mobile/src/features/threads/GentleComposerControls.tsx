@@ -40,7 +40,6 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { useGentleAiQuery } from "../settings/SettingsGentleAiRouteScreen";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { GentleRoseIcon } from "./GentleRoseIcon";
-import { useGentleBackgroundSubagentsMenu } from "./gentleDesktop/agents/useGentleBackgroundSubagentsMenu";
 import { useGentleThreadMenu } from "./gentleDesktop/profiles/useGentleThreadMenu";
 import { useGentleSessionMenu } from "./gentleDesktop/session/useGentleSessionMenu";
 import { useGentleProfileMenu } from "./useGentleProfileMenu";
@@ -195,22 +194,14 @@ export function GentleComposerControls(props: {
     onModelSelectionChange: props.onUpdateModelSelection,
     onApplied: () => setGentleRefresh((value) => value + 1),
   });
-  // Its own profile, permission mode and session controls need the thread's live session, which a
-  // new thread lacks.
-  const gentleSessionThread = canChangeGentle
-    ? undefined
-    : { id: props.selectedThread.id, runtimeMode: props.selectedThread.runtimeMode };
+  // Its own profile and session controls need the thread's live session, which a new thread lacks.
+  const gentleSessionThread = canChangeGentle ? undefined : { id: props.selectedThread.id };
   const gentleSessionLive = isPiThread && gentleEnabled && props.connectionState === "connected";
   const gentleThread = useGentleThreadMenu({
     environmentId: props.environmentId,
     thread: gentleSessionThread,
     enabled: gentleSessionLive,
     profiles: gentleEnabled ? (gentleState?.profiles ?? []) : [],
-  });
-  const gentleBackground = useGentleBackgroundSubagentsMenu({
-    environmentId: props.environmentId,
-    threadId: gentleSessionThread?.id ?? null,
-    enabled: gentleSessionLive,
   });
   const gentleSessionState = useGentleDesktopState({
     environmentId: props.environmentId,
@@ -234,7 +225,6 @@ export function GentleComposerControls(props: {
       : []),
     ...(gentleProfiles.action === null ? [] : [gentleProfiles.action]),
     ...gentleThread.actions,
-    ...gentleBackground.actions,
     ...gentleSession.actions,
     ...(gentleOddListed
       ? [
@@ -287,7 +277,6 @@ export function GentleComposerControls(props: {
         onPressAction={({ nativeEvent }) => {
           if (gentleProfiles.handle(nativeEvent.event)) return;
           if (gentleThread.handle(nativeEvent.event)) return;
-          if (gentleBackground.handle(nativeEvent.event)) return;
           if (gentleSession.handle(nativeEvent.event)) return;
           if (nativeEvent.event === "enable" && canChangeGentle) {
             props.onUpdateModelSelection({

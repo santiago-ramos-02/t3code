@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { NonNegativeInt, ThreadId } from "./baseSchemas.ts";
+import { ThreadId } from "./baseSchemas.ts";
 import type { RuntimeMode } from "./providerPolicy.ts";
 
 /**
@@ -64,32 +64,6 @@ export const GentleDesktopSubagent = Schema.Struct({
 });
 export type GentleDesktopSubagent = typeof GentleDesktopSubagent.Type;
 
-export const GentleDesktopSubagentThreadItem = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literals(["text", "thinking", "note"]),
-    text: Schema.String,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("tool"),
-    name: Schema.String,
-    args: Schema.optionalKey(Schema.String),
-    running: Schema.Boolean,
-    isError: Schema.Boolean,
-    output: Schema.optionalKey(Schema.String),
-  }),
-]);
-export type GentleDesktopSubagentThreadItem = typeof GentleDesktopSubagentThreadItem.Type;
-
-/** A subagent's recent thread. With the same `version` as `sinceVersion`, nothing changed. */
-export const GentleDesktopSubagentThread = Schema.Struct({
-  id: GentleDesktopId,
-  version: NonNegativeInt,
-  items: Schema.Array(GentleDesktopSubagentThreadItem),
-  dropped: Schema.Number,
-  truncated: Schema.Boolean,
-});
-export type GentleDesktopSubagentThread = typeof GentleDesktopSubagentThread.Type;
-
 export const GentleDesktopJobStatus = Schema.Literals(["running", "exited", "stopped", "failed"]);
 export type GentleDesktopJobStatus = typeof GentleDesktopJobStatus.Type;
 
@@ -110,37 +84,6 @@ export const GentleDesktopJobOutput = Schema.Struct({
   truncated: Schema.Boolean,
 });
 export type GentleDesktopJobOutput = typeof GentleDesktopJobOutput.Type;
-
-export const GentleDesktopBackgroundSubagentsPolicy = Schema.Literals(["on", "off"]);
-
-export const GentleDesktopBackgroundSubagentsState = Schema.Struct({
-  effective: GentleDesktopBackgroundSubagentsPolicy,
-  source: Schema.Literals(["project", "global", "environment", "default"]),
-  malformed: Schema.Boolean,
-  projectFile: Schema.Literals(["present", "absent"]),
-  globalFile: Schema.Literals(["present", "absent"]),
-  capability: Schema.Literals(["ready", "absent"]),
-});
-export type GentleDesktopBackgroundSubagentsState =
-  typeof GentleDesktopBackgroundSubagentsState.Type;
-
-/** Without a matching token the first call answers `confirmation_required` and writes nothing. */
-export const GentleDesktopBackgroundSubagentsChange = Schema.Union([
-  Schema.Struct({
-    status: Schema.Literal("confirmation_required"),
-    policy: GentleDesktopBackgroundSubagentsPolicy,
-    state: GentleDesktopBackgroundSubagentsState,
-    confirmation: GentleDesktopConfirmation,
-  }),
-  Schema.Struct({
-    status: Schema.Literal("applied"),
-    policy: GentleDesktopBackgroundSubagentsPolicy,
-    changed: Schema.Boolean,
-    state: GentleDesktopBackgroundSubagentsState,
-  }),
-]);
-export type GentleDesktopBackgroundSubagentsChange =
-  typeof GentleDesktopBackgroundSubagentsChange.Type;
 
 export const GentleDesktopPermissionMode = Schema.Literals([
   "normal",
@@ -232,33 +175,6 @@ export const GentleDesktopReviewModeChange = Schema.Union([
 ]);
 export type GentleDesktopReviewModeChange = typeof GentleDesktopReviewModeChange.Type;
 
-export const GentleDesktopAuthProvider = Schema.Struct({
-  provider: Schema.String,
-  displayName: Schema.optionalKey(Schema.String),
-  configured: Schema.Boolean,
-  type: Schema.NullOr(Schema.Literals(["oauth", "api_key"])),
-  source: Schema.NullOr(
-    Schema.Literals(["stored", "runtime", "environment", "models_json", "extension"]),
-  ),
-});
-export type GentleDesktopAuthProvider = typeof GentleDesktopAuthProvider.Type;
-
-/** Never carries a credential value, only whether Pi has one and where it found it. */
-export const GentleDesktopAuthStatus = Schema.Struct({
-  providers: Schema.Array(GentleDesktopAuthProvider),
-  truncated: Schema.Boolean,
-});
-export type GentleDesktopAuthStatus = typeof GentleDesktopAuthStatus.Type;
-
-export const GentleDesktopCredentialsReload = Schema.Struct({
-  reloaded: Schema.Boolean,
-  aborted: Schema.Boolean,
-  failedProviders: Schema.Array(Schema.String),
-  providers: Schema.Array(GentleDesktopAuthProvider),
-  truncated: Schema.Boolean,
-});
-export type GentleDesktopCredentialsReload = typeof GentleDesktopCredentialsReload.Type;
-
 const designCanvasFields = {
   running: Schema.Boolean,
   slug: Schema.NullOr(Schema.String),
@@ -296,19 +212,10 @@ const resultOf = <const Method extends string, const Data extends Schema.Top>(
 export const GentleDesktopCall = Schema.Union([
   callWithoutParams("capabilities"),
   callWithoutParams("list_subagents"),
-  callWithParams("get_subagent_thread", {
-    id: GentleDesktopId,
-    sinceVersion: Schema.optionalKey(NonNegativeInt),
-  }),
   callWithParams("cancel_subagent", { id: GentleDesktopId }),
   callWithoutParams("list_jobs"),
   callWithParams("get_job_output", { id: GentleDesktopId }),
   callWithParams("cancel_job", { id: GentleDesktopId }),
-  callWithoutParams("get_background_subagents"),
-  callWithParams("set_background_subagents", {
-    policy: GentleDesktopBackgroundSubagentsPolicy,
-    confirmationToken: Schema.optionalKey(ConfirmationToken),
-  }),
   callWithoutParams("get_permission_mode"),
   callWithParams("set_permission_mode", {
     mode: GentleDesktopPermissionMode,
@@ -327,8 +234,6 @@ export const GentleDesktopCall = Schema.Union([
     scope: GentleDesktopReviewScope,
     confirmationToken: Schema.optionalKey(ConfirmationToken),
   }),
-  callWithoutParams("get_auth_status"),
-  callWithoutParams("reload_credentials"),
   Schema.Struct({
     method: Schema.Literal("get_design_canvas"),
     params: Schema.optionalKey(Schema.Struct({ includeUrl: Schema.optionalKey(Schema.Boolean) })),
@@ -341,7 +246,6 @@ export type GentleDesktopMethod = GentleDesktopCall["method"];
 export const GentleDesktopResult = Schema.Union([
   resultOf("capabilities", GentleDesktopCapabilities),
   resultOf("list_subagents", Schema.Struct({ agents: Schema.Array(GentleDesktopSubagent) })),
-  resultOf("get_subagent_thread", GentleDesktopSubagentThread),
   resultOf(
     "cancel_subagent",
     Schema.Struct({
@@ -352,8 +256,6 @@ export const GentleDesktopResult = Schema.Union([
   resultOf("list_jobs", Schema.Struct({ jobs: Schema.Array(GentleDesktopJob) })),
   resultOf("get_job_output", GentleDesktopJobOutput),
   resultOf("cancel_job", Schema.Struct({ job: GentleDesktopJob })),
-  resultOf("get_background_subagents", GentleDesktopBackgroundSubagentsState),
-  resultOf("set_background_subagents", GentleDesktopBackgroundSubagentsChange),
   resultOf("get_permission_mode", GentleDesktopPermissionModeState),
   resultOf("set_permission_mode", GentleDesktopPermissionModeChange),
   resultOf("get_profile_binding", GentleDesktopProfileBinding),
@@ -361,8 +263,6 @@ export const GentleDesktopResult = Schema.Union([
   resultOf("apply_profile", GentleDesktopApplyProfileResult),
   resultOf("get_review_mode", GentleDesktopReviewMode),
   resultOf("set_review_mode", GentleDesktopReviewModeChange),
-  resultOf("get_auth_status", GentleDesktopAuthStatus),
-  resultOf("reload_credentials", GentleDesktopCredentialsReload),
   resultOf("get_design_canvas", GentleDesktopDesignCanvasRead),
 ]);
 export type GentleDesktopResult = typeof GentleDesktopResult.Type;
@@ -396,10 +296,6 @@ export const GentleDesktopEvent = Schema.Union([
     data: Schema.Struct({ jobs: Schema.Array(GentleDesktopJob) }),
   }),
   Schema.Struct({
-    event: Schema.Literal("permission_mode_changed"),
-    data: GentleDesktopPermissionModeState,
-  }),
-  Schema.Struct({
     event: Schema.Literal("profile_binding_changed"),
     data: GentleDesktopProfileBinding,
   }),
@@ -422,7 +318,6 @@ export type GentleDesktopEvent = typeof GentleDesktopEvent.Type;
 export const GentleDesktopSessionState = Schema.Struct({
   available: Schema.Boolean,
   capabilities: GentleDesktopCapabilities,
-  permissionMode: Schema.optionalKey(GentleDesktopPermissionModeState),
   profileBinding: Schema.optionalKey(GentleDesktopProfileBinding),
   profileApplied: Schema.optionalKey(
     Schema.Struct({ profile: Schema.String, mode: GentleDesktopApplyProfileMode }),

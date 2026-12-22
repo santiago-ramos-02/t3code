@@ -50,12 +50,7 @@ import {
   useGentleThreadProfile,
   type GentleThreadTarget,
 } from "./gentleDesktop/profiles/useGentleThreadProfile";
-import {
-  GentleBackgroundSubagentsConfirmation,
-  GentleBackgroundSubagentsMenuGroup,
-  useGentleBackgroundSubagents,
-} from "./gentleDesktop/agents/GentleBackgroundSubagentsMenu";
-import { GentleSessionMenuItems } from "./gentleDesktop/session/GentleSessionMenu";
+import { GentleDesignMenu } from "./gentleDesktop/session/GentleDesignMenu";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import {
   Menu,
@@ -184,11 +179,6 @@ function GentleComposerActions({
   const sessionThreadId = thread?.id ?? GENTLE_NO_THREAD;
   const sessionLive = pi && enabled && thread !== undefined;
   const sessionState = useGentleDesktopState({
-    environmentId,
-    threadId: sessionThreadId,
-    enabled: sessionLive,
-  });
-  const backgroundSubagents = useGentleBackgroundSubagents({
     environmentId,
     threadId: sessionThreadId,
     enabled: sessionLive,
@@ -337,20 +327,15 @@ function GentleComposerActions({
               <GentleThreadMenuGroup
                 thread={threadProfile}
                 profiles={profiles}
-                runtimeMode={thread.runtimeMode}
                 floatingLayer={floatingLayer}
               />
             ) : null}
             {sessionLive ? (
-              <>
-                <GentleBackgroundSubagentsMenuGroup controller={backgroundSubagents} />
-                {backgroundSubagents.supported ? <MenuSeparator /> : null}
-                <GentleSessionMenuItems
-                  environmentId={environmentId}
-                  threadId={sessionThreadId}
-                  state={sessionState}
-                />
-              </>
+              <GentleDesignMenu
+                environmentId={environmentId}
+                threadId={sessionThreadId}
+                state={sessionState}
+              />
             ) : null}
             {claudeData !== null && claudeData.profiles.length > 0 ? (
               <>
@@ -452,7 +437,6 @@ function GentleComposerActions({
           </MenuPopup>
         </Menu>
         <GentleThreadConfirmDialog thread={threadProfile} floatingLayer={floatingLayer} />
-        <GentleBackgroundSubagentsConfirmation controller={backgroundSubagents} />
         <Dialog open={errorOpen} onOpenChange={setErrorOpen}>
           <DialogPopup {...floatingLayer} className="max-w-md">
             <DialogHeader>

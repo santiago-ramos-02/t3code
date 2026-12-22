@@ -22,13 +22,13 @@ import { gentleDesktopEnvironment } from "~/state/gentleDesktop";
 import { previewEnvironment } from "~/state/preview";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { MenuItem, MenuSub, MenuSubPopup, MenuSubTrigger } from "../../../ui/menu";
+import { MenuItem, MenuSeparator, MenuSub, MenuSubPopup, MenuSubTrigger } from "../../../ui/menu";
 import { stackedThreadToast, toastManager } from "../../../ui/toast";
 import { useComposerMenuProps } from "../../composerEventScope";
 import { useGentleSessionCall } from "./useGentleSessionCall";
 
 /** Whether the session has a running design canvas, and the user may ask it to open one. */
-export function showsGentleDesign(state: GentleDesktopSessionState, permitted: boolean) {
+function showsGentleDesign(state: GentleDesktopSessionState, permitted: boolean) {
   return (
     permitted &&
     gentleDesktopSupports(state, "get_design_canvas") &&
@@ -38,7 +38,7 @@ export function showsGentleDesign(state: GentleDesktopSessionState, permitted: b
 
 /**
  * Lists the designs of the thread's running Gentle design canvas and opens one in the thread's
- * preview. The canvas is a tokenized local server on the environment's host, so the URL is read
+ * preview, with the separator after it only while it shows. The canvas is a tokenized local server on the environment's host, so the URL is read
  * when a design is opened (it is never part of the pushed state) and opened through the same
  * preview path as any localhost link, which reaches it from remote clients too.
  */
@@ -92,30 +92,35 @@ export function GentleDesignMenu(props: {
 
   const available = canOperatePreview && previewAvailable;
   return (
-    <MenuSub>
-      <MenuSubTrigger>
-        <PaletteIcon aria-hidden /> <T>Open design</T>
-      </MenuSubTrigger>
-      <MenuSubPopup {...floatingLayer} className="max-w-sm">
-        {!available ? (
-          <MenuItem disabled>
-            <T>The preview is not available here.</T>
-          </MenuItem>
-        ) : canvas.designs.length === 0 ? (
-          <MenuItem disabled>
-            <T>No designs yet</T>
-          </MenuItem>
-        ) : (
-          canvas.designs.map((design) => (
-            <MenuItem key={design.slug} onClick={() => void openDesign(design.slug)}>
-              <span className="min-w-0">
-                <span className="block truncate">{design.title}</span>
-                <span className="block truncate text-muted-foreground text-xs">{design.slug}</span>
-              </span>
+    <>
+      <MenuSub>
+        <MenuSubTrigger>
+          <PaletteIcon aria-hidden /> <T>Open design</T>
+        </MenuSubTrigger>
+        <MenuSubPopup {...floatingLayer} className="max-w-sm">
+          {!available ? (
+            <MenuItem disabled>
+              <T>The preview is not available here.</T>
             </MenuItem>
-          ))
-        )}
-      </MenuSubPopup>
-    </MenuSub>
+          ) : canvas.designs.length === 0 ? (
+            <MenuItem disabled>
+              <T>No designs yet</T>
+            </MenuItem>
+          ) : (
+            canvas.designs.map((design) => (
+              <MenuItem key={design.slug} onClick={() => void openDesign(design.slug)}>
+                <span className="min-w-0">
+                  <span className="block truncate">{design.title}</span>
+                  <span className="block truncate text-muted-foreground text-xs">
+                    {design.slug}
+                  </span>
+                </span>
+              </MenuItem>
+            ))
+          )}
+        </MenuSubPopup>
+      </MenuSub>
+      <MenuSeparator />
+    </>
   );
 }

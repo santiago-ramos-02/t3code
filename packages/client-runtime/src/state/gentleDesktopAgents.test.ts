@@ -5,17 +5,14 @@ import {
   type GentleDesktopJob,
   type GentleDesktopResult,
   type GentleDesktopSubagent,
-  type GentleDesktopSubagentThread,
 } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  applyGentleSubagentThread,
   canStopGentleAgent,
   deriveGentleSubagentBarTarget,
   deriveGentleJobRow,
   deriveGentleSubagentControls,
-  describeGentleBackgroundSubagents,
   gentleDesktopErrorMessage,
   gentleJobIdOfTask,
   startGentlePoll,
@@ -78,25 +75,6 @@ describe("deriveGentleSubagentBarTarget", () => {
   });
 });
 
-const thread = (
-  version: number,
-  items: GentleDesktopSubagentThread["items"],
-): GentleDesktopSubagentThread => ({ id: "a1", version, items, dropped: 0, truncated: false });
-
-describe("applyGentleSubagentThread", () => {
-  const held = thread(3, [{ kind: "text", text: "Mapping." }]);
-
-  it("keeps the view when Gentle says nothing changed", () => {
-    expect(applyGentleSubagentThread(held, thread(3, []))).toBe(held);
-  });
-
-  it("replaces the view with the whole window otherwise", () => {
-    const next = thread(4, [{ kind: "text", text: "Mapping the repository." }]);
-    expect(applyGentleSubagentThread(held, next)).toBe(next);
-    expect(applyGentleSubagentThread(null, thread(0, []))).toEqual(thread(0, []));
-  });
-});
-
 describe("canStopGentleAgent", () => {
   const agent = (status: GentleDesktopSubagent["status"]) => ({ status });
   it("stops queued and running agents only", () => {
@@ -123,14 +101,13 @@ describe("deriveGentleSubagentControls", () => {
     status,
     lastStep: status,
   });
-  const all = ["get_subagent_thread", "cancel_subagent", "get_job_output", "cancel_job"];
+  const all = ["cancel_subagent"];
 
   it("offers Stop for a running agent and shows it stopping until Gentle says it ended", () => {
     const state = session(all, [agent("running")]);
     expect(deriveGentleSubagentControls({ state, target, stop: "idle" })).toMatchObject({
       stoppable: true,
       stopping: false,
-      canReadTranscript: true,
     });
     expect(deriveGentleSubagentControls({ state, target, stop: "stopping" })).toMatchObject({
       stoppable: true,
@@ -142,7 +119,7 @@ describe("deriveGentleSubagentControls", () => {
         target,
         stop: "stopping",
       }),
-    ).toMatchObject({ live: false, stoppable: false, stopping: false });
+    ).toMatchObject({ stoppable: false, stopping: false });
   });
 
   it("hides what the session's Gentle cannot do and what the thread is not", () => {
@@ -152,14 +129,14 @@ describe("deriveGentleSubagentControls", () => {
         target,
         stop: "idle",
       }),
-    ).toMatchObject({ stoppable: false, canReadTranscript: false, canReadJobs: false });
+    ).toMatchObject({ stoppable: false });
     expect(
       deriveGentleSubagentControls({
         state: session(all, []),
         target: { ...target, agentId: null },
         stop: "idle",
       }),
-    ).toMatchObject({ stoppable: false, canReadTranscript: false });
+    ).toMatchObject({ stoppable: false });
   });
 
   it("falls back to the thread's own status before Gentle lists the agent", () => {
@@ -241,17 +218,13 @@ describe("deriveGentleJobRow", () => {
 });
 
 describe("gentleDesktopErrorMessage", () => {
-  it("explains Gentle's busy and unavailable codes in plain words", () => {
+  it("explains Gentle's unavailable codes in plain words", () => {
     expect(
-      gentleDesktopErrorMessage(
-        new GentleDesktopError({ code: "background_subagents_busy", message: "busy" }),
-      ),
-    ).toBe("Another change to background subagents is in progress. Try again in a moment.");
+      gentleDesktopErrorMessage(new GentleDesktopError({ code: "not_found", message: "gone" })),
+    ).toBe("This item is no longer in the Gentle session.");
     expect(
-      gentleDesktopErrorMessage(
-        new GentleDesktopError({ code: "background_subagents_unavailable", message: "x" }),
-      ),
-    ).toBe("Gentle cannot read or change the background subagents setting in this session.");
+      gentleDesktopErrorMessage(new GentleDesktopError({ code: "unavailable", message: "x" })),
+    ).toBe("This thread has no live Gentle session.");
   });
 
   it("falls back to Gentle's own message for other codes", () => {
@@ -261,39 +234,6 @@ describe("gentleDesktopErrorMessage", () => {
       ),
     ).toBe("Gentle says no");
     expect(gentleDesktopErrorMessage("boom")).toBe("Something went wrong. Try again.");
-  });
-});
-
-describe("describeGentleBackgroundSubagents", () => {
-  const state = {
-    effective: "off",
-    source: "project",
-    malformed: false,
-    projectFile: "present",
-    globalFile: "absent",
-    capability: "ready",
-  } as const;
-
-  it("names the setting and the policy a switch asks for", () => {
-    expect(describeGentleBackgroundSubagents(state)).toEqual({
-      status: "Off",
-      source: "this project's setting",
-      summary: "Off, from this project's setting",
-      nextPolicy: "on",
-      problem: null,
-    });
-    expect(
-      describeGentleBackgroundSubagents({ ...state, effective: "on", source: "default" }),
-    ).toMatchObject({ status: "On", source: "Gentle's default", nextPolicy: "off" });
-  });
-
-  it("says why it cannot work", () => {
-    expect(describeGentleBackgroundSubagents({ ...state, malformed: true }).problem).toMatch(
-      /not valid/,
-    );
-    expect(describeGentleBackgroundSubagents({ ...state, capability: "absent" }).problem).toMatch(
-      /cannot launch/,
-    );
   });
 });
 

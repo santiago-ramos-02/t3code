@@ -2,7 +2,6 @@ import {
   GENTLE_NO_THREAD,
   gentleDesktopSupports,
   gentleNotesSummary,
-  gentlePermissionDrift,
 } from "@t3tools/client-runtime/state/gentle-desktop";
 import {
   isAtomCommandInterrupted,
@@ -13,7 +12,6 @@ import {
   type GentleDesktopCall,
   type GentleDesktopConfirmation,
   type ThreadId,
-  type RuntimeMode,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -25,13 +23,12 @@ import { toastManager } from "../../../ui/toast";
 
 export interface GentleThreadTarget {
   readonly id: ThreadId;
-  readonly runtimeMode: RuntimeMode;
 }
 
 /**
- * What a Pi Gentle thread shows and does about its own profile and permission mode: the binding
- * Gentle reports, a profile for this session only, and clearing it. Gentle asks before some
- * profiles apply, so `confirmation` holds its text until the user answers.
+ * What a Pi Gentle thread shows and does about its own profile: the binding Gentle reports, a
+ * profile for this session only, and clearing it. Gentle asks before some profiles apply, so
+ * `confirmation` holds its text until the user answers.
  */
 export function useGentleThreadProfile(input: {
   readonly environmentId: EnvironmentId;
@@ -125,7 +122,6 @@ export function useGentleThreadProfile(input: {
 
   return {
     binding: gentleDesktopSupports(state, "get_profile_binding") ? state.profileBinding : undefined,
-    drift: thread === undefined ? null : gentlePermissionDrift(state, thread.runtimeMode),
     canApply: gentleDesktopSupports(state, "apply_profile"),
     canClear: gentleDesktopSupports(state, "clear_profile_binding"),
     /** The profile being applied, or the empty string while clearing. */

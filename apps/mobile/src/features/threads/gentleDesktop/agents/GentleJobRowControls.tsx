@@ -4,13 +4,13 @@ import {
   gentleDesktopErrorMessage,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 
+import { AppText as Text } from "../../../../components/ui/AppText";
 import { Button } from "../../../../components/ui/Button";
 import { gentleDesktopEnvironment, useGentleDesktopState } from "../../../../state/gentleDesktop";
-import { JobOutput } from "./GentleSubagentActions";
 import { useGentleCall, useGentleJobOutput } from "./useGentleAgentReads";
 
 /**
@@ -80,6 +80,45 @@ export function GentleJobRowControls(props: {
           error={error}
         />
       ) : null}
+    </View>
+  );
+}
+
+/** A job's last output lines, or what is keeping them from showing. */
+function JobOutput(props: {
+  readonly output: string | null;
+  readonly truncated: boolean;
+  readonly error: string | null;
+}) {
+  return (
+    <View className="gap-1">
+      {props.error !== null ? (
+        <Text
+          selectable
+          accessibilityRole="alert"
+          className="font-sans text-sm text-danger-foreground"
+        >
+          {props.error}
+        </Text>
+      ) : null}
+      {props.output === null ? (
+        props.error === null ? (
+          <Text className="font-sans text-xs text-foreground-secondary">
+            <T>Loading…</T>
+          </Text>
+        ) : null
+      ) : (
+        <>
+          {props.truncated ? (
+            <Text className="font-sans text-xs text-foreground-secondary">
+              <T>Showing the last lines only.</T>
+            </Text>
+          ) : null}
+          <Text selectable className="font-mono text-xs text-foreground">
+            {props.output === "" ? <T>No output yet.</T> : props.output}
+          </Text>
+        </>
+      )}
     </View>
   );
 }

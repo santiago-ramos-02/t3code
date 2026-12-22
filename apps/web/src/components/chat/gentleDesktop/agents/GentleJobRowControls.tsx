@@ -10,7 +10,6 @@ import { useState } from "react";
 import { gentleDesktopEnvironment, useGentleDesktopState } from "~/state/gentleDesktop";
 import { InlineButton } from "../../../ui/button";
 import { toastManager } from "../../../ui/toast";
-import { JobOutput } from "./GentleSubagentActions";
 import { useGentleCall, useGentleJobOutput } from "./useGentleAgentReads";
 
 /**
@@ -100,5 +99,40 @@ export function GentleJobRowView(props: {
         />
       ) : null}
     </>
+  );
+}
+
+/** A job's last output lines, or what is keeping them from showing. */
+function JobOutput(props: {
+  readonly output: string | null;
+  readonly truncated: boolean;
+  readonly error: string | null;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {props.error !== null ? (
+        <p role="alert" className="text-sm text-destructive-foreground">
+          {props.error}
+        </p>
+      ) : null}
+      {props.output === null ? (
+        props.error === null ? (
+          <p className="text-xs text-muted-foreground">
+            <T>Loading…</T>
+          </p>
+        ) : null
+      ) : (
+        <>
+          {props.truncated ? (
+            <p className="text-xs text-muted-foreground">
+              <T>Showing the last lines only.</T>
+            </p>
+          ) : null}
+          <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-2 font-mono text-xs text-foreground">
+            {props.output === "" ? <T>No output yet.</T> : props.output}
+          </pre>
+        </>
+      )}
+    </div>
   );
 }

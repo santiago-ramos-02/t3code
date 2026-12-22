@@ -1,14 +1,12 @@
 import {
   GentleDesktopError,
   isProviderNativeSubagentThread,
-  type GentleDesktopBackgroundSubagentsState,
   type GentleDesktopCall,
   type GentleDesktopJob,
   type GentleDesktopJobOutput,
   type GentleDesktopResult,
   type GentleDesktopSubagent,
   type GentleDesktopSessionState,
-  type GentleDesktopSubagentThread,
   type OrchestrationV2AppThread,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2ExecutionNode,
@@ -29,7 +27,7 @@ import {
   type AtomCommandResult,
 } from "./runtime.ts";
 
-/** Gentle has no event for a subagent's transcript or a job's output, so an open view polls. */
+/** Gentle has no event for a job's output, so an open view polls. */
 const GENTLE_POLL_INTERVAL_MS = 2_000;
 
 const JOB_NATIVE_PREFIX = "gentle:job:";
@@ -112,50 +110,27 @@ const isGentleAgentActive = (agent: Pick<GentleDesktopSubagent, "status">) =>
 export const canStopGentleAgent = (agent: Pick<GentleDesktopSubagent, "status">) =>
   agent.status === "queued" || agent.status === "running";
 
-export const canStopGentleJob = (job: Pick<GentleDesktopJob, "status">) => job.status === "running";
-
-/**
- * The transcript after one read. Gentle answers a read at the version already held with no items,
- * which leaves the view as it is; any other answer is the whole bounded window, which replaces it.
- */
-export function applyGentleSubagentThread(
-  previous: GentleDesktopSubagentThread | null,
-  next: GentleDesktopSubagentThread,
-): GentleDesktopSubagentThread {
-  return previous !== null &&
-    previous.id === next.id &&
-    previous.version === next.version &&
-    next.items.length === 0
-    ? previous
-    : next;
-}
+const canStopGentleJob = (job: Pick<GentleDesktopJob, "status">) => job.status === "running";
 
 /** Where a Stop of this subagent stands: asked for, with Gentle's update still to come, or done. */
 export type GentleStopProgress = "idle" | "stopping" | "ended";
 
 /** What a Gentle subagent's thread offers right now, from the session state and its own progress. */
 export function deriveGentleSubagentControls(input: {
-  readonly state: Pick<GentleDesktopSessionState, "available" | "capabilities" | "agents" | "jobs">;
+  readonly state: Pick<GentleDesktopSessionState, "available" | "capabilities" | "agents">;
   readonly target: GentleSubagentBarTarget;
   readonly stop: GentleStopProgress;
 }) {
   const { state, target, stop } = input;
   const agent = findGentleAgent(state.agents, target.agentId);
   const live = stop !== "ended" && isGentleSubagentLive(agent, target.projectedActive);
-  const jobs = state.jobs ?? [];
   return {
-    live,
-    canReadTranscript:
-      target.agentId !== null && gentleDesktopSupports(state, "get_subagent_thread"),
     stoppable:
       target.agentId !== null &&
       live &&
       gentleDesktopSupports(state, "cancel_subagent") &&
       (agent === undefined || canStopGentleAgent(agent) || stop === "stopping"),
     stopping: stop === "stopping" && live,
-    jobs,
-    canReadJobs: jobs.length > 0 && gentleDesktopSupports(state, "get_job_output"),
-    canStopJobs: gentleDesktopSupports(state, "cancel_job"),
   };
 }
 
@@ -211,12 +186,6 @@ const ERROR_MESSAGES = {
   not_found: msg("This item is no longer in the Gentle session."),
   agents_unavailable: msg("Gentle is not running subagents in this session."),
   jobs_unavailable: msg("Gentle is not running background jobs in this session."),
-  background_subagents_busy: msg(
-    "Another change to background subagents is in progress. Try again in a moment.",
-  ),
-  background_subagents_unavailable: msg(
-    "Gentle cannot read or change the background subagents setting in this session.",
-  ),
   unavailable: msg("This thread has no live Gentle session."),
   timeout: msg("Gentle did not answer in time. Try again."),
 } as const;
@@ -233,17 +202,8 @@ export function gentleDesktopErrorMessage(error: unknown, resolve: M = mSource):
   return errorDisplayMessage(error, resolve) ?? resolve(msg("Something went wrong. Try again."));
 }
 
-const readGentleSubagentThread = (result: GentleDesktopResult) =>
-  result.method === "get_subagent_thread" ? result.data : null;
-
 const readGentleJobOutput = (result: GentleDesktopResult): GentleDesktopJobOutput | null =>
   result.method === "get_job_output" ? result.data : null;
-
-export const readGentleBackgroundSubagentsState = (result: GentleDesktopResult) =>
-  result.method === "get_background_subagents" ? result.data : null;
-
-export const readGentleBackgroundSubagentsChange = (result: GentleDesktopResult) =>
-  result.method === "set_background_subagents" ? result.data : null;
 
 export const readGentleCancelledAgent = (result: GentleDesktopResult) =>
   result.method === "cancel_subagent" ? result.data.agent : null;
@@ -281,44 +241,11 @@ export function startGentlePoll(input: GentlePollInput): () => void {
   return () => controller.abort();
 }
 
-/** The transcript's items with the keys they render under: their place in the window Gentle sent. */
-export function keyGentleThreadItems(items: GentleDesktopSubagentThread["items"]) {
-  return items.map((item, position) => ({ key: position, item }));
-}
-
 /** Runs one Gentle method on a thread's live session and settles the outcome. */
 export type GentleCaller = (
   call: GentleDesktopCall,
   signal?: AbortSignal,
 ) => Promise<GentleCallSettled>;
-
-/**
- * Reads a subagent's transcript now and, while `keepPolling`, every interval, asking Gentle only
- * for what changed since the last read. Each answer reaches `onThread` as the view to show.
- */
-export function startGentleTranscriptRead(input: {
-  readonly call: GentleCaller;
-  readonly resolve: M;
-  readonly agentId: string;
-  readonly keepPolling: boolean;
-  readonly onThread: (thread: GentleDesktopSubagentThread) => void;
-  /** A failure's plain message, or null once a read succeeds again. */
-  readonly onError: (message: string | null) => void;
-}): () => void {
-  let held: GentleDesktopSubagentThread | null = null;
-  return startGentlePoll({
-    keepPolling: input.keepPolling,
-    read: (signal) => input.call(gentleSubagentThreadCall(input.agentId, held?.version), signal),
-    onAnswer: (result) => {
-      const next = readGentleSubagentThread(result);
-      if (next === null) return;
-      held = applyGentleSubagentThread(held, next);
-      input.onThread(held);
-      input.onError(null);
-    },
-    onError: (failure) => input.onError(gentleDesktopErrorMessage(failure, input.resolve)),
-  });
-}
 
 /** Reads a job's output now and, while `keepPolling`, every interval. */
 export function startGentleJobOutputRead(input: {
@@ -342,48 +269,9 @@ export function startGentleJobOutputRead(input: {
   });
 }
 
-const gentleSubagentThreadCall = (
-  id: string,
-  sinceVersion: number | undefined,
-): GentleDesktopCall => ({
-  method: "get_subagent_thread",
-  params: sinceVersion === undefined ? { id } : { id, sinceVersion },
-});
-
 /**
  * Whether a Gentle subagent can still gain transcript items: Gentle's own word when it lists the
  * agent, otherwise what the thread shows.
  */
 const isGentleSubagentLive = (agent: GentleDesktopSubagent | undefined, projectedActive: boolean) =>
   agent === undefined ? projectedActive : isGentleAgentActive(agent);
-
-const POLICY_LABELS = { on: msg("On"), off: msg("Off") } as const;
-
-const SOURCE_LABELS = {
-  project: msg("this project's setting"),
-  global: msg("the machine-wide setting"),
-  environment: msg("the environment variable"),
-  default: msg("Gentle's default"),
-} as const;
-
-/** What the background subagents section shows for Gentle's answer. */
-export function describeGentleBackgroundSubagents(
-  state: GentleDesktopBackgroundSubagentsState,
-  resolve: M = mSource,
-) {
-  const status = resolve(POLICY_LABELS[state.effective]);
-  const source = resolve(SOURCE_LABELS[state.source]);
-  return {
-    status,
-    source,
-    /** For example "Off, from this project's setting". */
-    summary: resolve(msg`${{ status }}, from ${{ source }}`),
-    /** The policy a switch would ask for. */
-    nextPolicy: state.effective === "on" ? ("off" as const) : ("on" as const),
-    problem: state.malformed
-      ? resolve(msg("The setting file is not valid, so background subagents stay off."))
-      : state.capability === "absent"
-        ? resolve(msg("This session cannot launch background subagents."))
-        : null,
-  };
-}

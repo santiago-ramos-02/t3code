@@ -98,16 +98,16 @@ describe("Gentle desktop contracts", () => {
   it("reads pushed events by name and passes over the ones T3 Code does not keep", () => {
     expect(
       decodeEvent({
-        event: "permission_mode_changed",
+        event: "review_mode_changed",
         data: {
-          mode: "yolo",
-          previous_mode: "normal",
-          default_mode: "normal",
-          persisted: false,
-          source: "external",
+          mode: {
+            effective: "disabled",
+            source: "clone",
+            scopes: { global: "unset", clone: "disabled" },
+          },
         },
       }),
-    ).toMatchObject({ value: { data: { mode: "yolo", default_mode: "normal" } } });
+    ).toMatchObject({ value: { data: { mode: { effective: "disabled", source: "clone" } } } });
     expect(decodeEvent({ event: "rate_limit", data: {} })._tag).toBe("None");
   });
 

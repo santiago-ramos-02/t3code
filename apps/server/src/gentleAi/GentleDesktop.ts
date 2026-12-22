@@ -38,7 +38,6 @@ const decodeEvent = Schema.decodeUnknownOption(GentleDesktopEvent);
 
 /** What a thread's state starts from, in the order Gentle is asked, when it lists the method. */
 const SEEDED_READS = [
-  "get_permission_mode",
   "get_profile_binding",
   "get_review_mode",
   "get_design_canvas",
@@ -67,8 +66,6 @@ const decode = (method: GentleDesktopCall["method"], data: unknown) =>
 /** The state a read answers. The canvas URL is a capability, so it is read on demand, never kept. */
 const stateFromRead = (result: GentleDesktopResult): Partial<GentleDesktopSessionState> => {
   switch (result.method) {
-    case "get_permission_mode":
-      return { permissionMode: result.data };
     case "get_profile_binding":
       return { profileBinding: result.data };
     case "get_review_mode":
@@ -100,8 +97,6 @@ const applyEvent = (
       return { ...state, agents: event.data.agents };
     case "jobs_update":
       return { ...state, jobs: event.data.jobs };
-    case "permission_mode_changed":
-      return { ...state, permissionMode: event.data };
     case "profile_binding_changed":
       return { ...state, profileBinding: event.data };
     case "profile_applied":

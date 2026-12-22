@@ -1,12 +1,9 @@
 import {
   ThreadId,
   WS_METHODS,
-  gentlePermissionModeFor,
   type GentleDesktopApplyProfileResult,
   type GentleDesktopMethod,
-  type GentleDesktopPermissionMode,
   type GentleDesktopSessionState,
-  type RuntimeMode,
 } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
@@ -45,15 +42,6 @@ export function gentleDesktopSupports(
   method: GentleDesktopMethod,
 ): boolean {
   return state?.available === true && state.capabilities.methods.includes(method);
-}
-
-/** Gentle's live permission mode when it is not the one this thread's access mode sets. */
-export function gentlePermissionDrift(
-  state: Pick<GentleDesktopSessionState, "permissionMode">,
-  runtimeMode: RuntimeMode,
-): GentleDesktopPermissionMode | null {
-  const live = state.permissionMode?.mode;
-  return live === undefined || live === gentlePermissionModeFor(runtimeMode) ? null : live;
 }
 
 type GentleNotes = Extract<GentleDesktopApplyProfileResult, { readonly notes: unknown }>["notes"];

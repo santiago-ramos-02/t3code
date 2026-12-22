@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { GentleDesktopError, ThreadId } from "@t3tools/contracts";
+import { GentleDesktopError, ThreadId, type GentleDesktopReviewMode } from "@t3tools/contracts";
 import {
   PiDesktopSessionRegistry,
   type PiDesktopEvent,
@@ -13,15 +13,21 @@ import * as Stream from "effect/Stream";
 
 import * as GentleDesktop from "./GentleDesktop.ts";
 
+const REVIEW_ENABLED: GentleDesktopReviewMode = {
+  effective: "enabled",
+  source: "default",
+  scopes: { global: "unset", clone: "unset" },
+};
+
 const answers = new Map<string, unknown>([
   [
     "capabilities",
     {
-      methods: ["capabilities", "get_permission_mode", "list_jobs"],
-      events: ["permission_mode_changed", "jobs_update"],
+      methods: ["capabilities", "get_review_mode", "list_jobs"],
+      events: ["review_mode_changed", "jobs_update"],
     },
   ],
-  ["get_permission_mode", { mode: "normal", default_mode: "normal" }],
+  ["get_review_mode", REVIEW_ENABLED],
   ["list_jobs", { jobs: [] }],
   [
     "set_permission_mode",
@@ -120,9 +126,7 @@ it.layer(GentleDesktop.layer)("GentleDesktop", (it) => {
       const { session } = yield* makeSession(() => ({ mode: "root" }));
       yield* registry.register(threadId, session);
 
-      const error = yield* Effect.flip(
-        gentleDesktop.call(threadId, { method: "get_permission_mode" }),
-      );
+      const error = yield* Effect.flip(gentleDesktop.call(threadId, { method: "get_review_mode" }));
 
       assert.strictEqual(error.code, "invalid_response");
     }).pipe(Effect.scoped),
@@ -139,26 +143,26 @@ it.layer(GentleDesktop.layer)("GentleDesktop", (it) => {
       const states = gentleDesktop.subscribe(threadId);
 
       const seeded = yield* states.pipe(
-        Stream.filter((state) => state.permissionMode !== undefined && state.jobs !== undefined),
+        Stream.filter((state) => state.reviewMode !== undefined && state.jobs !== undefined),
         Stream.runHead,
       );
       assert.deepStrictEqual(seeded._tag === "Some" ? seeded.value : undefined, {
         available: true,
         capabilities: {
-          methods: ["capabilities", "get_permission_mode", "list_jobs"],
-          events: ["permission_mode_changed", "jobs_update"],
+          methods: ["capabilities", "get_review_mode", "list_jobs"],
+          events: ["review_mode_changed", "jobs_update"],
         },
-        permissionMode: { mode: "normal", default_mode: "normal" },
+        reviewMode: REVIEW_ENABLED,
         jobs: [],
       });
 
       yield* PubSub.publish(events, {
-        event: "permission_mode_changed",
+        event: "review_mode_changed",
         seq: 1,
-        data: { mode: "yolo", previous_mode: "normal", default_mode: "normal", source: "external" },
+        data: { mode: { ...REVIEW_ENABLED, effective: "disabled" } },
       });
       const pushed = yield* states.pipe(
-        Stream.filter((state) => state.permissionMode?.mode === "yolo"),
+        Stream.filter((state) => state.reviewMode?.effective === "disabled"),
         Stream.runHead,
       );
       assert.isTrue(pushed._tag === "Some");

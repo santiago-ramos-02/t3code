@@ -29,7 +29,7 @@ export function ProviderSubagentBar(props: {
   readonly onOpenParent: (() => void) | null;
   /** Set for providers whose children T3 reads on demand instead of streaming. */
   readonly inspect: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null;
-  /** The thread's Gentle subagent, whose transcript, Stop and jobs the bar offers. */
+  /** The thread's Gentle subagent, whose Stop the bar offers. */
   readonly gentle?: {
     readonly environmentId: EnvironmentId;
     readonly projection: GentleSubagentProjection | null;

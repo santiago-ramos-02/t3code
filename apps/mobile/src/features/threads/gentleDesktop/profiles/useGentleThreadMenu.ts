@@ -4,19 +4,12 @@ import {
   GENTLE_NO_THREAD,
   gentleDesktopSupports,
   gentleNotesSummary,
-  gentlePermissionDrift,
 } from "@t3tools/client-runtime/state/gentle-desktop";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  gentlePermissionModeFor,
-  type EnvironmentId,
-  type GentleDesktopCall,
-  type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type GentleDesktopCall, type ThreadId } from "@t3tools/contracts";
 import { select, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Alert } from "react-native";
@@ -29,12 +22,12 @@ const CLEAR_EVENT = "thread-profile-clear";
 
 /**
  * The Gentle menu's section for this thread alone: the profile it runs and why, a profile for
- * this session only, clearing it, and Gentle's permission mode when it is not what the thread's
- * access mode sets. The Profile submenu keeps the project's and the global default.
+ * this session only, and clearing it. The Profile submenu keeps the project's and the global
+ * default.
  */
 export function useGentleThreadMenu(input: {
   readonly environmentId: EnvironmentId;
-  readonly thread: { readonly id: ThreadId; readonly runtimeMode: RuntimeMode } | undefined;
+  readonly thread: { readonly id: ThreadId } | undefined;
   readonly enabled: boolean;
   readonly profiles: ReadonlyArray<GentleProfileOption>;
 }) {
@@ -53,7 +46,6 @@ export function useGentleThreadMenu(input: {
   const binding = gentleDesktopSupports(state, "get_profile_binding")
     ? state.profileBinding
     : undefined;
-  const drift = thread === undefined ? null : gentlePermissionDrift(state, thread.runtimeMode);
   const explicitProfile = binding?.kind === "explicit" ? binding.profile : null;
   const canApply = gentleDesktopSupports(state, "apply_profile") && profiles.length > 0;
   const canClear =
@@ -128,8 +120,8 @@ export function useGentleThreadMenu(input: {
   };
 
   const disabled = busy === null ? {} : { attributes: { disabled: true } };
-  const actions: MenuAction[] = [
-    ...(binding === undefined
+  const actions: MenuAction[] =
+    binding === undefined
       ? []
       : [
           {
@@ -189,19 +181,7 @@ export function useGentleThreadMenu(input: {
                 : []),
             ],
           },
-        ]),
-    ...(drift === null || thread === undefined
-      ? []
-      : [
-          {
-            id: "thread-permission",
-            title: gt`Gentle permission: ${{ mode: drift }}`,
-            subtitle: gt`This thread's access mode sets ${{ mode: gentlePermissionModeFor(thread.runtimeMode) }}`,
-            image: "lock",
-            attributes: { disabled: true },
-          },
-        ]),
-  ];
+        ];
 
   /** Handles a menu event; returns false for events that are not this section's. */
   const handle = (event: string) => {
