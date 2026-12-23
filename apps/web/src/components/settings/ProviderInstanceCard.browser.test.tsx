@@ -4,7 +4,6 @@ import {
   type ProviderInstanceConfig,
 } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -33,30 +32,7 @@ function provider(overrides: Partial<ServerProvider>): ServerProvider {
   };
 }
 
-async function renderCard(
-  liveProvider: ServerProvider,
-  mode: ComponentProps<typeof ProviderInstanceCard>["mode"],
-) {
-  return render(
-    <ProviderInstanceCard
-      instanceId={liveProvider.instanceId}
-      instance={{ driver }}
-      driverOption={undefined}
-      liveProvider={liveProvider}
-      mode={mode}
-      onUpdate={() => Promise.resolve(true)}
-      hiddenModels={[]}
-      favoriteModels={[]}
-      modelOrder={[]}
-      onHiddenModelsChange={() => undefined}
-      onFavoriteModelsChange={() => undefined}
-      onToggleFavorite={() => undefined}
-      onModelOrderChange={() => undefined}
-    />,
-  );
-}
-
-describe("ProviderInstanceCard status truthfulness", () => {
+describe("ProviderInstanceCard status check", () => {
   const piId = ProviderInstanceId.make("pi");
   const piDriver = ProviderDriverKind.make("pi");
 
@@ -109,71 +85,11 @@ describe("ProviderInstanceCard status truthfulness", () => {
     );
   }
 
-  it("reads an enabled instance with a missing snapshot as Checking, not Disabled", async () => {
-    await using screen = await render(piCard({ liveProvider: undefined }));
-    expect(screen.container.textContent).toContain("Checking provider status");
-    expect(screen.container.textContent).not.toContain("Disabled");
-  });
-
-  it("reads an enabled instance with a stale disabled snapshot as Checking", async () => {
-    await using screen = await render(
-      piCard({
-        liveProvider: piSnapshot({ enabled: false, status: "disabled" }),
-        isChecking: true,
-      }),
-    );
-    expect(screen.container.textContent).toContain("Checking provider status");
-    expect(screen.container.textContent).not.toMatch(/(^| )Disabled( |$)/);
-  });
-
-  it("reads a disabled instance as Disabled immediately, even with a healthy snapshot", async () => {
-    await using screen = await render(
-      piCard({ instance: piInstance(false), liveProvider: piSnapshot() }),
-    );
-    expect(screen.container.textContent).toContain("Disabled");
-    expect(screen.container.textContent).not.toContain("Available");
-  });
-
   it("writes the toggle through onUpdate so the panel can coordinate the refresh", async () => {
     const onUpdate = vi.fn(() => Promise.resolve(true));
     await using _screen = await render(piCard({ liveProvider: piSnapshot(), onUpdate }));
     await userEvent.click(page.getByRole("switch", { name: "Enable Pi" }));
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabled: false }));
-  });
-
-  it("names the detected version and model count for a ready Pi snapshot", async () => {
-    await using screen = await render(piCard({ liveProvider: piSnapshot(), mode: "editor" }));
-    expect(screen.container.textContent).toContain("Available");
-    expect(screen.container.textContent).toContain("v0.86.1");
-    expect(screen.container.textContent).toContain("1 model");
-  });
-
-  it("distinguishes missing binary, unsupported version, zero models, and errors", async () => {
-    await using screen = await render(
-      piCard({
-        liveProvider: piSnapshot({ installed: false, message: "No pi binary on PATH." }),
-        mode: "editor",
-      }),
-    );
-    expect(screen.container.textContent).toContain("Not found");
-
-    await screen.rerender(
-      piCard({
-        liveProvider: piSnapshot({
-          status: "warning",
-          message: "Pi 0.40 is no longer supported. Update to 0.86.",
-        }),
-      }),
-    );
-    expect(screen.container.textContent).toContain("Needs attention");
-
-    await screen.rerender(piCard({ liveProvider: piSnapshot({ models: [] }) }));
-    expect(screen.container.textContent).toContain("No models found");
-
-    await screen.rerender(
-      piCard({ liveProvider: piSnapshot({ status: "error", message: "Probe failed." }) }),
-    );
-    expect(screen.container.textContent).toContain("Unavailable");
   });
 
   it("shows an actionable retry when the provider needs attention", async () => {
@@ -204,14 +120,5 @@ describe("ProviderInstanceCard status truthfulness", () => {
     await expect
       .element(page.getByRole("button", { name: "Checking", exact: true }))
       .toBeDisabled();
-  });
-
-  it("keeps an existing healthy provider rendering unchanged", async () => {
-    await using screen = await renderCard(
-      provider({ auth: { status: "authenticated", label: "ChatGPT" } }),
-      "list",
-    );
-    expect(screen.container.textContent).toContain("Authenticated");
-    expect(screen.container.textContent).toContain("v1.0.0");
   });
 });

@@ -28,8 +28,8 @@ import {
 } from "@t3tools/client-runtime/provider-instance-settings";
 import { deriveProviderSettingsFields } from "@t3tools/client-runtime/provider-settings-form";
 import {
-  getProviderReadyMeta,
-  resolveProviderCardDisplay,
+  getProviderInstanceSummary,
+  getProviderStatusKey,
   getProviderVersionLabel,
   providerAuthLabel,
 } from "@t3tools/client-runtime/provider-status";
@@ -638,8 +638,7 @@ interface ProviderInstanceCardProps {
   readonly isUpdating?: boolean | undefined;
   /**
    * True while an explicit scoped status refresh is in flight for this
-   * instance. An enabled card with a stale or missing snapshot reads as
-   * Checking until the refresh lands.
+   * instance.
    */
   readonly isChecking?: boolean | undefined;
   /**
@@ -735,15 +734,10 @@ export function ProviderInstanceCard({
   // On in some of a project's checkouts still runs there, so its status shows.
   const enabled = switchedOn || projectOverride?.mixed === true;
   const effectiveProvider = liveProvider && { ...liveProvider, enabled };
-  const summary = resolveProviderCardDisplay(
-    { enabled, provider: effectiveProvider, isChecking, driver: instance.driver },
-    m,
-  );
-  const { statusKey } = summary;
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;
+  const statusKey = enabled ? getProviderStatusKey(effectiveProvider) : "disabled";
   const statusStyle = PROVIDER_STATUS_STYLES[statusKey];
-  const readyMeta =
-    statusKey === "ready" && !isChecking ? getProviderReadyMeta(liveProvider, m) : null;
+  const summary = getProviderInstanceSummary(liveProvider, enabled, m);
   const authEmail = liveProvider?.auth.email?.trim();
   const isAuthenticated = enabled && liveProvider?.auth.status === "authenticated";
   const authLabel =
@@ -948,7 +942,6 @@ export function ProviderInstanceCard({
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}
-        {readyMeta ? <span className="min-w-0 [overflow-wrap:anywhere]">· {readyMeta}</span> : null}
       </>
     ) : (
       <>
@@ -957,13 +950,9 @@ export function ProviderInstanceCard({
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}
-        {readyMeta ? <span className="min-w-0 [overflow-wrap:anywhere]">· {readyMeta}</span> : null}
       </>
     );
-  // Inline retry for a check that is running or left the provider needing
-  // attention. Scoped to this instance so one slow probe never blocks the
-  // rest of the list; hidden in read-only views via `onRefresh`. Unavailable
-  // shadows have no live instance to refresh, so they never offer the button.
+  // Unavailable shadows have no live instance to refresh, so they never offer the button.
   const isUnavailable = liveProvider?.availability === "unavailable";
   const statusCheckRow =
     enabled && !isUnavailable && onRefresh !== undefined && (isChecking || needsAttention) ? (
@@ -973,7 +962,7 @@ export function ProviderInstanceCard({
           <span>
             {isChecking
               ? gt`Verifying installation, version, and models.`
-              : (summary.detail ?? gt`Refresh to re-check installation and models.`)}
+              : gt`Refresh to re-check installation and models.`}
           </span>
         }
         control={
