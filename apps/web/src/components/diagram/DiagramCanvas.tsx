@@ -34,9 +34,10 @@ import { cn } from "~/lib/utils";
 
 import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
 import { DiagramControls, DiagramMinimap } from "./DiagramControls";
-import { DiagramParts } from "./DiagramParts";
+import { DiagramParts, handlePoint } from "./DiagramParts";
 import {
   clearOfDetails,
+  focusOf,
   type DiagramRename,
   type DiagramSelection,
   isNothing,
@@ -47,6 +48,8 @@ import type { useDiagramCanvasView } from "./useDiagramCanvasView";
 
 const CLICK_SLOP = 3;
 const EDGE_REACH = 6;
+/** A dot is 20 pixels wide; this is a little more forgiving. */
+const DOT_REACH = 14;
 const NOTHING_MOVES: ReadonlyArray<string> = [];
 
 type Side = "in" | "out";
@@ -221,6 +224,7 @@ function listenToWheel(element: HTMLElement, camera: DiagramCamera, pans: boolea
 
 export function DiagramCanvas(props: {
   readonly spec: DiagramSpec;
+  readonly nested: ReadonlySet<string>;
   readonly layout: DiagramLayout;
   readonly canvas: ReturnType<typeof useDiagramCanvasView>;
   readonly editable: boolean;
@@ -306,6 +310,17 @@ export function DiagramCanvas(props: {
     });
   };
 
+  /** The part a connection dropped at `at` ends at; only its other dot connects a part to itself. */
+  const connectionEnd = (id: string, side: Side, at: DiagramPoint): string | undefined => {
+    const own = layout.nodes.get(id);
+    if (own !== undefined) {
+      const dot = handlePoint(own, side === "in" ? "out" : "in", spec.direction === "LR");
+      if (Math.hypot(at.x - dot.x, at.y - dot.y) * view.scale <= DOT_REACH) return id;
+    }
+    const over = diagramNodeAt(layout, at);
+    return over === id ? undefined : over;
+  };
+
   const beginMove = (press: Extract<Gesture, { kind: "press" }>, at: DiagramPoint): Gesture => {
     const { target, start } = press;
     if (press.pan || !editable || target.kind === "background" || target.kind === "edge") {
@@ -384,7 +399,12 @@ export function DiagramCanvas(props: {
 
   const connect = (from: string, to: string) => {
     const id = freshDiagramEdgeId(spec, from, to);
-    onEdit([{ op: "add_edge", edge: { id, from, to, style: "sync" } }]);
+    // Ideas belong together rather than lead to each other.
+    const ideas = spec.nodes.filter(
+      (node) => node.kind === "topic" && (node.id === from || node.id === to),
+    );
+    const style = ideas.length === 2 ? "line" : "sync";
+    onEdit([{ op: "add_edge", edge: { id, from, to, style } }]);
     onSelect({ kind: "edge", id });
   };
 
@@ -415,8 +435,8 @@ export function DiagramCanvas(props: {
         return onEdit([...moves, ...groups]);
       }
       case "connect": {
-        const other = diagramNodeAt(layout, toDiagramPoint(view, gesture.to));
-        if (other === undefined || other === gesture.id) return;
+        const other = connectionEnd(gesture.id, gesture.side, toDiagramPoint(view, gesture.to));
+        if (other === undefined) return;
         return gesture.side === "out" ? connect(gesture.id, other) : connect(other, gesture.id);
       }
       case "pan":
@@ -484,7 +504,10 @@ export function DiagramCanvas(props: {
     gesture?.kind === "connect"
       ? { id: gesture.id, side: gesture.side, to: toDiagramPoint(view, gesture.to) }
       : undefined;
-  const over = connection === undefined ? undefined : diagramNodeAt(layout, connection.to);
+  const over =
+    connection === undefined
+      ? undefined
+      : connectionEnd(connection.id, connection.side, connection.to);
 
   return (
     <div
@@ -543,6 +566,7 @@ export function DiagramCanvas(props: {
         />
         <DiagramParts
           spec={spec}
+          nested={props.nested}
           layout={layout}
           still={gesture?.kind === "drag" ? gesture.base : layout}
           moving={gesture?.kind === "drag" ? gesture.ids : NOTHING_MOVES}
@@ -550,8 +574,10 @@ export function DiagramCanvas(props: {
           scale={view.scale}
           editable={editable}
           selection={selection}
+          // A connection may end at any part, so none fades while one is drawn.
+          focus={connection === undefined ? focusOf(selection, spec) : undefined}
           hovered={hovered.kind === "background" ? undefined : hovered.id}
-          connectingTo={over === connection?.id ? undefined : over}
+          connectingTo={over}
           connection={connection}
           renaming={renaming}
           onRenamed={(change) => {

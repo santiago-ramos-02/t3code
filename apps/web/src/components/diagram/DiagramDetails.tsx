@@ -5,7 +5,9 @@ import {
   type DiagramSpec,
   DiagramStatus,
 } from "@t3tools/contracts";
+import { diagramLink } from "@t3tools/shared/diagram/text";
 import { T, useGT } from "gt-react";
+import { NetworkIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -98,6 +100,8 @@ export interface DiagramDetailsActions {
   readonly onRename: () => void;
   readonly onGroup: () => void;
   readonly onRemove: () => void;
+  /** Shows the diagram inside the selected part, a new blank one where there is none. */
+  readonly onInside: () => void;
   /** Absent where there is no composer to write in. */
   readonly onAsk: (() => void) | undefined;
 }
@@ -106,6 +110,8 @@ export interface DiagramDetailsActions {
 export function DiagramDetails(props: {
   readonly spec: DiagramSpec;
   readonly selection: DiagramSelection;
+  /** What is inside the selected part: a diagram's title, or `null` where one may be added. */
+  readonly inside: string | null | undefined;
   readonly editable: boolean;
   readonly actions: DiagramDetailsActions;
   /** Opens at the top or left, because the part is where these would cover it. */
@@ -161,12 +167,12 @@ export function DiagramDetails(props: {
     if (edge === undefined) return null;
     const label = (id: string) => spec.nodes.find((node) => node.id === id)?.label ?? id;
     return panel(
-      `${label(edge.from)} → ${label(edge.to)}`,
+      diagramLink(edge, label),
       <>
         <Choice
           label={gt`Style`}
           value={edge.style}
-          options={named(DiagramEdgeStyle.literals, words.styles)}
+          options={named(DiagramEdgeStyle.literals, words.stylesIn(spec))}
           editable={editable}
           onChange={(style) => {
             if (style !== NONE) actions.onEdit([{ op: "update_edge", edge: edge.id, style }]);
@@ -288,6 +294,16 @@ export function DiagramDetails(props: {
         maxLength={1000}
         onCommit={(description) => patch({ description })}
       />
+      {props.inside === undefined ? null : (
+        <Field label={gt`Inside`}>
+          <Button size="xs" variant="outline" onClick={actions.onInside}>
+            {props.inside === null ? <PlusIcon /> : <NetworkIcon />}
+            <span dir="auto" className="truncate">
+              {props.inside ?? gt`Add a diagram`}
+            </span>
+          </Button>
+        </Field>
+      )}
       {node.ref === undefined ? null : (
         <Field label={gt`Code`}>
           <DiagramCodeButton codeRef={node.ref} />

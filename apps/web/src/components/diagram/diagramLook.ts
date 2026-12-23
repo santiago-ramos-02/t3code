@@ -2,9 +2,10 @@ import type {
   DiagramEdge,
   DiagramEdgeStyle,
   DiagramNodeKind,
+  DiagramSpec,
   DiagramStatus,
 } from "@t3tools/contracts";
-import { diagramEdgeLook } from "@t3tools/shared/diagram/style";
+import { diagramEdgeLook, isDiagramFlow } from "@t3tools/shared/diagram/style";
 import { part, plural, useGT } from "gt-react";
 
 export const STATUS_DOT_CLASS: Readonly<Record<DiagramStatus, string>> = {
@@ -38,6 +39,10 @@ export function useDiagramWords() {
     external: gt`External`,
     storage: gt`Storage`,
     function: gt`Function`,
+    step: gt({ context: "noun, a step in a flowchart" })`Step`,
+    decision: gt({ context: "noun, a yes or no question in a flowchart" })`Decision`,
+    state: gt({ context: "noun, a state in a state machine" })`State`,
+    topic: gt({ context: "noun, an idea in a mind map" })`Topic`,
     note: gt({ context: "noun, a comment placed on a diagram" })`Note`,
   };
   const statuses: Readonly<Record<DiagramStatus, string>> = {
@@ -51,6 +56,11 @@ export function useDiagramWords() {
     async: gt`Async`,
     data: gt`Data flow`,
     dependency: gt`Dependency`,
+    line: gt({ context: "noun, a line without an arrow between two parts" })`Line`,
   };
-  return { kinds, statuses, styles };
+  const arrow = gt({ context: "noun, an arrow from one step of a flowchart to the next" })`Arrow`;
+  /** The styles as they read in this diagram: only between systems is a plain arrow a call. */
+  const stylesIn = (spec: DiagramSpec) =>
+    isDiagramFlow(spec) ? { ...styles, sync: arrow } : styles;
+  return { kinds, statuses, styles, stylesIn };
 }

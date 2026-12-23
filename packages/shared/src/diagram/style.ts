@@ -3,6 +3,7 @@ import {
   type DiagramEdge,
   type DiagramNode,
   type DiagramNodeKind,
+  type DiagramSpec,
 } from "@t3tools/contracts";
 
 const COLOR_SYNONYMS: Readonly<Record<string, DiagramColor>> = {
@@ -23,6 +24,7 @@ const COLOR_SYNONYMS: Readonly<Record<string, DiagramColor>> = {
 const DIAGRAM_ICONS = [
   "activity",
   "archive",
+  "arrow-right",
   "book-open",
   "bot",
   "box",
@@ -34,6 +36,7 @@ const DIAGRAM_ICONS = [
   "calendar",
   "chart-column",
   "circle-check",
+  "circle-dot",
   "circle-x",
   "clock",
   "cloud",
@@ -202,6 +205,28 @@ export function diagramIcon(value: unknown): DiagramIcon | undefined {
   return alias ?? DIAGRAM_ICONS.find((icon) => icon === name);
 }
 
+/** The kinds by what they describe: systems, then processes and ideas, then remarks on either. */
+export const DIAGRAM_KIND_GROUPS: ReadonlyArray<ReadonlyArray<DiagramNodeKind>> = [
+  ["service", "database", "queue", "cache", "client", "external", "storage", "function"],
+  ["step", "decision", "state", "topic"],
+  ["note"],
+];
+
+/** A part of a flowchart, state machine or mind map, where the name says it all. */
+export function isDiagramFlowKind(kind: DiagramNodeKind): boolean {
+  return DIAGRAM_KIND_GROUPS[1]?.includes(kind) === true;
+}
+
+/** Has steps, states or ideas, so its arrows are not all calls. */
+export function isDiagramFlow({ nodes }: DiagramSpec): boolean {
+  return nodes.some((node) => isDiagramFlowKind(node.kind));
+}
+
+/** Nothing but a name, which then has the whole card. */
+export function isDiagramNameOnly(node: DiagramNode): boolean {
+  return isDiagramFlowKind(node.kind) && node.description === undefined && node.tech === undefined;
+}
+
 interface NodeLook {
   readonly color: DiagramColor;
   readonly icon: DiagramIcon | "sticky-note";
@@ -216,6 +241,10 @@ const KIND_LOOK: Readonly<Record<DiagramNodeKind, NodeLook>> = {
   external: { color: "gray", icon: "globe" },
   storage: { color: "teal", icon: "hard-drive" },
   function: { color: "purple", icon: "square-function" },
+  step: { color: "blue", icon: "arrow-right" },
+  decision: { color: "yellow", icon: "split" },
+  state: { color: "teal", icon: "circle-dot" },
+  topic: { color: "purple", icon: "lightbulb" },
   note: { color: "gold", icon: "sticky-note" },
 };
 
@@ -231,14 +260,21 @@ export interface DiagramEdgeLook {
   readonly width: number;
   /** Lengths of a dash and the gap after it. */
   readonly dash: readonly [number, number] | undefined;
+  readonly arrow: boolean;
 }
 
 const EDGE_LOOK: Readonly<Record<DiagramEdge["style"], DiagramEdgeLook>> = {
-  sync: { color: undefined, width: 1.5, dash: undefined },
-  async: { color: "yellow", width: 1.5, dash: [6, 4] },
-  data: { color: "blue", width: 2.25, dash: [10, 5] },
-  dependency: { color: undefined, width: 1.5, dash: [2, 4] },
+  sync: { color: undefined, width: 1.5, dash: undefined, arrow: true },
+  async: { color: "yellow", width: 1.5, dash: [6, 4], arrow: true },
+  data: { color: "blue", width: 2.25, dash: [10, 5], arrow: true },
+  dependency: { color: undefined, width: 1.5, dash: [2, 4], arrow: true },
+  line: { color: undefined, width: 1.5, dash: undefined, arrow: false },
 };
+
+/** Whether an edge's label also names its style; the two plain ones need no explaining. */
+export function isDiagramStyleNamed(style: DiagramEdge["style"]): boolean {
+  return style !== "sync" && style !== "line";
+}
 
 export function diagramEdgeLook(edge: Pick<DiagramEdge, "style" | "color">): DiagramEdgeLook {
   const look = EDGE_LOOK[edge.style];

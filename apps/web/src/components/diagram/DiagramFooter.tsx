@@ -80,7 +80,7 @@ export function DiagramFooter(props: {
             )}`}
       </span>
       {send.status === "failed" ? (
-        <p role="alert" className="min-w-0 flex-1 text-destructive-foreground text-xs">
+        <p role="alert" className="min-w-40 flex-1 text-destructive-foreground text-xs">
           <span className="line-clamp-2">{send.error}</span>
         </p>
       ) : note === null ? (
@@ -89,7 +89,7 @@ export function DiagramFooter(props: {
           <T>Add a note</T>
         </Button>
       ) : (
-        <div className="min-w-0 flex-1">
+        <div className="min-w-40 flex-1">
           <Input
             autoFocus
             size="compact"
@@ -127,7 +127,7 @@ export function DiagramFooter(props: {
 
 function Bar(props: { readonly children: React.ReactNode }) {
   return (
-    <footer className="flex min-h-[38px] shrink-0 items-center gap-2 border-t px-3 py-1">
+    <footer className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t px-3 py-1">
       {props.children}
     </footer>
   );

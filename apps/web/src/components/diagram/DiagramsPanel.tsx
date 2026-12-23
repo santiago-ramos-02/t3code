@@ -4,6 +4,7 @@ import {
   type DiagramSpec,
   type DiagramTemplate,
   type ScopedThreadRef,
+  type ThreadDiagram,
 } from "@t3tools/contracts";
 import { EMPTY_DIAGRAM, freshDiagramName } from "@t3tools/shared/diagram/model";
 import { T, useGT } from "gt-react";
@@ -111,6 +112,11 @@ export function DiagramsPanel(props: { readonly threadRef: ScopedThreadRef }) {
   const editable = useAtomValue(diagramsEnvironment.act.permissionAtom(threadRef.environmentId));
   const [title, setTitle] = useState("");
 
+  const place = ({ inside }: ThreadDiagram) => {
+    const outer = diagrams?.find((item) => item.id === inside?.diagram);
+    return outer === undefined ? null : gt`inside ${{ title: outer.title }} · `;
+  };
+
   const failed = (what: string, why: string) =>
     toastManager.add({ type: "error", title: what, description: why });
 
@@ -176,7 +182,8 @@ export function DiagramsPanel(props: { readonly threadRef: ScopedThreadRef }) {
                     <span dir="auto" className="min-w-0 truncate">
                       {diagram.title}
                     </span>
-                    <span className="ms-auto shrink-0 font-normal text-muted-foreground text-xs">
+                    <span className="ms-auto max-w-1/2 shrink-0 truncate font-normal text-muted-foreground text-xs">
+                      {place(diagram)}
                       {parts(diagram.spec.nodes.length)}
                     </span>
                   </Button>

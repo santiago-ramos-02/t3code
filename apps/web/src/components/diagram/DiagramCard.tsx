@@ -43,10 +43,15 @@ export function DiagramCard(props: {
   const gt = useGT();
   const diagrams = useThreadDiagrams(threadRef);
   const [expanded, setExpanded] = useState(false);
+  /** Goes into the diagrams inside its parts and back, here and expanded alike. */
+  const [openId, setOpenId] = useState(reference.id);
   const { title, version } = reference;
+  const diagram =
+    diagrams?.find((item) => item.id === openId) ??
+    diagrams?.find((item) => item.id === reference.id);
   // A side chat borrows its parent's panel, which would look for the diagram in the parent.
   const pinnable = rightPanelHostRef(threadRef) === threadRef;
-  const surfaceId = `diagram:${reference.id}`;
+  const surfaceId = `diagram:${diagram?.id ?? reference.id}`;
   const pinned = useRightPanelStore((state) => {
     const panel = selectThreadRightPanelState(state.byThreadKey, threadRef);
     return pinnable && panel.isOpen && panel.surfaces.some((item) => item.id === surfaceId);
@@ -55,7 +60,6 @@ export function DiagramCard(props: {
   if (props.superseded) {
     return <DiagramLine title={title}>{gt`v${{ version }}, updated below`}</DiagramLine>;
   }
-  const diagram = diagrams?.find((item) => item.id === reference.id);
   if (diagram === undefined) {
     return (
       <DiagramLine title={title}>
@@ -86,8 +90,10 @@ export function DiagramCard(props: {
     <>
       <div className="h-[460px] overflow-hidden rounded-xl border">
         <DiagramBoard
+          key={diagram.id}
           threadRef={threadRef}
           diagram={diagram}
+          onOpen={setOpenId}
           inConversation
           tools={
             <>
@@ -114,8 +120,10 @@ export function DiagramCard(props: {
         >
           <DialogTitle className="sr-only">{diagram.title}</DialogTitle>
           <DiagramBoard
+            key={diagram.id}
             threadRef={threadRef}
             diagram={diagram}
+            onOpen={setOpenId}
             inConversation={false}
             onLeave={() => setExpanded(false)}
             tools={

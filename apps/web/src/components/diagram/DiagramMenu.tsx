@@ -46,6 +46,8 @@ export function DiagramMenu(props: {
   /** May change this thread's diagrams. */
   readonly permitted: boolean;
   readonly onDocument: () => void;
+  /** Absent where there is no composer to write in. */
+  readonly onCompare: (() => void) | undefined;
 }) {
   const { threadRef, diagram, spec, permitted } = props;
   const { title } = diagram;
@@ -130,6 +132,11 @@ export function DiagramMenu(props: {
           {permitted ? (
             <>
               <MenuSeparator />
+              {props.onCompare === undefined ? null : (
+                <MenuItem disabled={spec.nodes.length === 0} onClick={props.onCompare}>
+                  <T>Ask the agent to match it to the code</T>
+                </MenuItem>
+              )}
               <MenuItem disabled={spec.nodes.length === 0} onClick={props.onDocument}>
                 <T>Ask the agent to add it to the docs</T>
               </MenuItem>

@@ -25,6 +25,7 @@ import {
   type DiagramPoint,
   type DiagramRect,
 } from "./geometry.ts";
+import { isDiagramStyleNamed } from "./style.ts";
 
 /** Room for the title, a two-line description and the kind and tech line. */
 const DIAGRAM_NODE_WIDTH = 208;
@@ -800,7 +801,7 @@ export function layoutDiagram(spec: DiagramSpec): DiagramLayout {
     spec.edges.flatMap((edge) =>
       edge.label === undefined || edge.label === ""
         ? []
-        : [[edge.id, diagramLabelSize(edge.label, edge.style !== "sync")] as const],
+        : [[edge.id, diagramLabelSize(edge.label, isDiagramStyleNamed(edge.style))] as const],
     ),
   );
   const ends = spec.edges.flatMap((edge) => {

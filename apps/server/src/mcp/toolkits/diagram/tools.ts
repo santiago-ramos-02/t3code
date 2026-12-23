@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure, ThreadDiagram } from "@t3tools/contracts";
+import { DiagramInside, OrchestratorMcpFailure, ThreadDiagram } from "@t3tools/contracts";
 import { DIAGRAM_TOOL_NAME } from "@t3tools/shared/diagram/tool";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
@@ -14,9 +14,9 @@ const JsonObject = Schema.Record(Schema.String, Schema.Json);
 const LooseObject = Schema.Union([JsonObject, Schema.fromJsonString(JsonObject)]);
 
 const DiagramTool = Tool.make(DIAGRAM_TOOL_NAME, {
-  description: `Show, update, read or close an architecture diagram in this thread that the user edits with you on a canvas: they move, rename, connect, group and delete parts. Use it, not html_render or Mermaid, for architecture, systems, services, dependencies and data flow, also unasked when you explain or propose 4 or more parts that work together. Not for simple answers or decoration; one new diagram per reply.
+  description: `Show, update, read or close a diagram in this thread that the user edits with you on a canvas. Use it, not html_render or Mermaid, for architecture, services, dependencies, data flow, flowcharts, state machines and mind maps, also unasked when you explain or propose 4 or more parts that work together. Not for simple answers or decoration; one new diagram per reply.
 
-show: \`spec\` {direction?: "LR"|"TB", groups?: [{id, label, description?, color?}], nodes: [{id, label, kind, group?, description, tech?, status?, ref?, color?, icon?}], edges: [{from, to, label, style?}]}. kind: service, database, queue, cache, client (people and apps that start the flow), external (systems you don't own), storage, function, note. status: planned, existing, deprecated, risk. style: sync, async, data, dependency. ids are short stable slugs. description: one line on what the part does. Edge labels: short verb phrases ("Reads orders"). ref {path, line?, endLine?} opens the part's code; add one for each part that has code here. Leave out x and y; the layout places parts.
+show: \`spec\` {direction?: "LR"|"TB", groups?: [{id, label, description?, color?}], nodes: [{id, label, kind, group?, description, tech?, status?, ref?, color?, icon?}], edges: [{from, to, label, style?}]}. kind: service, database, queue, cache, client (people and apps that start the flow), external (systems you don't own), storage, function; step, decision (a question, its answers as edge labels), state, topic (an idea in a mind map); note. status: planned, existing, deprecated, risk. style: sync (the plain arrow, default), async, data, dependency, line (no arrow). direction: LR, or TB for flowcharts. ids are short stable slugs. description: one line on what the part does; leave it out for steps, states and topics whose label says it. Edge labels: short verb phrases ("Reads orders"). ref {path, line?, endLine?} opens the part's code; add one for each part that has code here. Leave out x and y; the layout places parts. Keep a big system readable: show the parts, then, when the user wants to look into one, show another diagram with \`inside\`.
 
 update: \`version\` you last saw and \`patch\` {direction?, groups?, nodes?, edges?, remove?: {nodes?, groups?, edges?}} with only what changes. Items merge by id, null clears a field, remove takes ids. An edge's id is "from->to" unless you gave one. Update a diagram already shown instead of showing another. Refused as changed meanwhile: read it, then update what still fits.
 
@@ -33,6 +33,11 @@ The user's edits arrive as a message "I edited the diagram …". They are alread
     patch: Schema.optional(LooseObject.annotate({ description: "With update." })),
     version: Schema.optional(
       Schema.Number.annotate({ description: "With update: the version you last saw." }),
+    ),
+    inside: Schema.optional(
+      DiagramInside.annotate({
+        description: "With show: the part of an earlier diagram this one shows the inside of.",
+      }),
     ),
     userAsked: Schema.optional(
       Schema.Boolean.annotate({

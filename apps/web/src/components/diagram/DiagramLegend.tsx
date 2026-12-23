@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { cn } from "~/lib/utils";
 
 import { DIAGRAM_ICON_COMPONENTS } from "./diagramIcons";
 import { diagramEdgeStroke, STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
@@ -36,7 +37,8 @@ function Row(props: { readonly symbol: ReactNode; readonly name: string }) {
 /** What the symbols on this canvas mean: only those the diagram uses, drawn as it draws them. */
 export function DiagramLegend(props: { readonly id: string; readonly spec: DiagramSpec }) {
   const { nodes, edges } = props.spec;
-  const { kinds, statuses, styles } = useDiagramWords();
+  const { kinds, statuses, stylesIn } = useDiagramWords();
+  const styles = stylesIn(props.spec);
   return (
     <div
       id={props.id}
@@ -55,9 +57,12 @@ export function DiagramLegend(props: { readonly id: string; readonly spec: Diagr
               symbol={
                 <span
                   data-tone={look.color}
-                  className="flex size-4 items-center justify-center rounded-sm bg-tone text-white"
+                  className={cn(
+                    "flex size-4 items-center justify-center rounded-sm bg-tone text-white",
+                    kind === "decision" && "size-3.5 rotate-45",
+                  )}
                 >
-                  <Icon className="size-2.5" />
+                  <Icon className={cn("size-2.5", kind === "decision" && "-rotate-45")} />
                 </span>
               }
             />
@@ -83,7 +88,7 @@ export function DiagramLegend(props: { readonly id: string; readonly spec: Diagr
                   strokeWidth={look.width}
                 >
                   <path d="M0 4H22" strokeDasharray={look.dash?.join(" ")} />
-                  <path d="M19 1L22.5 4L19 7" />
+                  {look.arrow ? <path d="M19 1L22.5 4L19 7" /> : null}
                 </svg>
               }
             />

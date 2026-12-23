@@ -24,6 +24,9 @@ import {
   type DiagramEdgeLook,
   diagramEdgeLook,
   diagramNodeLook,
+  isDiagramFlowKind,
+  isDiagramNameOnly,
+  isDiagramStyleNamed,
 } from "@t3tools/shared/diagram/style";
 import { diagramTitleLines } from "@t3tools/shared/diagram/text";
 import { useGT } from "gt-react";
@@ -32,10 +35,15 @@ import { type CSSProperties, memo, type ReactNode, useState } from "react";
 import { cn } from "~/lib/utils";
 
 import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
-import { DiagramCodeIcon } from "./DiagramCodeLink";
+import { DiagramCodeIcon, DiagramInsideIcon } from "./DiagramCodeLink";
 import { DIAGRAM_ICON_COMPONENTS } from "./diagramIcons";
 import { diagramEdgeStroke, STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
-import { type DiagramRename, type DiagramSelection, selectsNode } from "./diagramSelection";
+import {
+  type DiagramFocus,
+  type DiagramRename,
+  type DiagramSelection,
+  selectsNode,
+} from "./diagramSelection";
 
 /** Below this zoom only names can be read, so cards show nothing else. */
 const DETAIL_ZOOM = 0.35;
@@ -94,6 +102,9 @@ function RenameField(props: {
 const placed = (transform: string, dragged: boolean) => (element: HTMLElement | null) =>
   element === null ? undefined : placeLayer(element, transform, dragged);
 
+/** Parts the selection has nothing to do with. */
+const FADED = "opacity-35";
+
 /** Over the parts that stay, which then share one layer instead of being split around these. */
 const DRAGGED = "z-1";
 
@@ -129,11 +140,12 @@ const GroupBox = memo(function GroupBox(props: {
   readonly group: DiagramGroup;
   readonly rect: DiagramRect;
   readonly selected: boolean;
+  readonly faded: boolean;
 }) {
   const { group, rect, selected } = props;
   const box = { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 16 };
   return (
-    <g data-tone={group.color ?? "gray"}>
+    <g data-tone={group.color ?? "gray"} className={props.faded ? FADED : undefined}>
       {selected ? (
         <rect {...box} className="diagram-part fill-transparent stroke-4 stroke-primary/35" />
       ) : null}
@@ -150,6 +162,7 @@ const GroupHeader = memo(function GroupHeader(props: {
   readonly rect: DiagramRect;
   readonly width: number;
   readonly dragged: boolean;
+  readonly faded: boolean;
   readonly renaming: boolean;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
 }) {
@@ -163,6 +176,7 @@ const GroupHeader = memo(function GroupHeader(props: {
       className={cn(
         "diagram-part absolute top-0 left-0 flex cursor-pointer items-center px-2.5 pt-1.5",
         props.dragged && DRAGGED,
+        props.faded && FADED,
       )}
       style={{ width: props.width, height: DIAGRAM_GROUP_HEADER }}
     >
@@ -204,12 +218,16 @@ function flowOf({ dash = [0, 0] }: DiagramEdgeLook, stretch: number): CSSPropert
   return { "--diagram-dash": `${-(dash[0] + dash[1]) * stretch}px` } as CSSProperties;
 }
 
+/** On the stroke: fading the element would draw flowing lines twice every frame. */
+const LINE_FADED = 0.3;
+
 /** All flowing edges that look the same, as one path: each animated element costs every frame. */
 const FlowingLines = memo(function FlowingLines(props: {
   readonly look: DiagramEdgeLook;
   readonly stretch: number;
   readonly lines: string;
   readonly arrows: string;
+  readonly faded: boolean;
 }) {
   const { look, stretch } = props;
   return (
@@ -218,6 +236,7 @@ const FlowingLines = memo(function FlowingLines(props: {
       fill="none"
       strokeLinejoin="round"
       strokeWidth={look.width}
+      strokeOpacity={props.faded ? LINE_FADED : undefined}
       className="stroke-tone"
     >
       <path
@@ -237,6 +256,7 @@ const EdgeLine = memo(function EdgeLine(props: {
   readonly stretch: number;
   readonly selected: boolean;
   readonly hovered: boolean;
+  readonly faded: boolean;
 }) {
   const { edge, path, stretch, selected, hovered } = props;
   const look = diagramEdgeLook(edge);
@@ -252,6 +272,7 @@ const EdgeLine = memo(function EdgeLine(props: {
         selected && "stroke-primary",
       )}
       strokeWidth={look.width + (selected || hovered ? 0.75 : 0)}
+      strokeOpacity={props.faded && !hovered ? LINE_FADED : undefined}
     >
       <path
         d={pathToSvg(path)}
@@ -259,7 +280,7 @@ const EdgeLine = memo(function EdgeLine(props: {
         className={flows ? "diagram-edge-flow" : undefined}
         style={flows ? flowOf(look, stretch) : undefined}
       />
-      <path d={pathArrow(path)} />
+      {look.arrow ? <path d={pathArrow(path)} /> : null}
     </g>
   );
 });
@@ -271,6 +292,7 @@ const EdgeLabel = memo(function EdgeLabel(props: {
   readonly caption: string | undefined;
   readonly selected: boolean;
   readonly hovered: boolean;
+  readonly faded: boolean;
   readonly renaming: boolean;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
 }) {
@@ -284,6 +306,7 @@ const EdgeLabel = memo(function EdgeLabel(props: {
       className={cn(
         "diagram-part absolute top-0 left-0 cursor-pointer rounded-md border bg-background px-1.5 py-px text-center text-2xs text-foreground/82 leading-3.5",
         props.dragged && DRAGGED,
+        props.faded && !props.hovered && FADED,
         props.hovered && "border-foreground/40",
         props.selected && "border-primary ring-2 ring-primary/35",
       )}
@@ -324,7 +347,11 @@ interface EdgesProps {
   readonly layout: DiagramLayout;
   readonly selected: string | undefined;
   readonly hovered: string | undefined;
+  readonly focus: DiagramFocus | undefined;
 }
+
+const fades = (edge: DiagramEdge, focus: DiagramFocus | undefined) =>
+  focus !== undefined && !focus.edges.has(edge.id);
 
 function EdgeLines(props: EdgesProps & { readonly stretch: number }) {
   return props.edges.map((edge) => {
@@ -337,6 +364,7 @@ function EdgeLines(props: EdgesProps & { readonly stretch: number }) {
         stretch={props.stretch}
         selected={props.selected === edge.id}
         hovered={props.hovered === edge.id}
+        faded={fades(edge, props.focus)}
       />
     );
   });
@@ -344,10 +372,11 @@ function EdgeLines(props: EdgesProps & { readonly stretch: number }) {
 
 /** Flowing lines on a layer of their own, so repainting them never repaints the others. */
 const SteadyLines = memo(function SteadyLines(props: EdgesProps & { readonly stretch: number }) {
-  const { edges, layout, stretch, selected, hovered } = props;
+  const { edges, layout, stretch, selected, hovered, focus } = props;
   const together = (edge: DiagramEdge) =>
     isFlowing(edge) && edge.id !== selected && edge.id !== hovered;
-  const lookKey = (edge: DiagramEdge) => `${edge.style} ${diagramEdgeLook(edge).color}`;
+  const lookKey = (edge: DiagramEdge) =>
+    `${edge.style} ${diagramEdgeLook(edge).color} ${fades(edge, focus)}`;
   const flowing = edges.filter(together);
   return (
     <>
@@ -364,6 +393,7 @@ const SteadyLines = memo(function SteadyLines(props: EdgesProps & { readonly str
               stretch={stretch}
               lines={paths.map(pathToSvg).join("")}
               arrows={paths.map(pathArrow).join("")}
+              faded={fades(sample, focus)}
             />
           );
         })}
@@ -392,9 +422,10 @@ const EdgeLabels = memo(function EdgeLabels(
         edge={edge}
         at={layout.labels.get(edge.id) ?? pathLabelPoint(path)}
         dragged={props.dragged}
-        caption={edge.style === "sync" ? undefined : styles[edge.style].toLowerCase()}
+        caption={isDiagramStyleNamed(edge.style) ? styles[edge.style].toLowerCase() : undefined}
         selected={props.selected === edge.id}
         hovered={props.hovered === edge.id}
+        faded={fades(edge, props.focus)}
         renaming={isRenaming(props.renaming, "edge", edge.id)}
         onRenamed={props.onRenamed}
       />
@@ -402,13 +433,17 @@ const EdgeLabels = memo(function EdgeLabels(
   });
 });
 
-/** About how many characters of the title fit beside the code link and the status dot. */
-function titleWidth(node: DiagramNode): number {
-  return 19 - (node.ref === undefined ? 0 : 3) - (node.status === undefined ? 0 : 2);
+/** About how many characters of the title fit beside the links and the status dot. */
+function titleWidth(node: DiagramNode, nested: boolean): number {
+  return (
+    19 - (node.ref === undefined ? 0 : 3) - (nested ? 3 : 0) - (node.status === undefined ? 0 : 2)
+  );
 }
 
 const NodeCard = memo(function NodeCard(props: {
   readonly node: DiagramNode;
+  /** Has a diagram inside. */
+  readonly nested: boolean;
   readonly rect: DiagramRect;
   readonly dragged: boolean;
   readonly leftRight: boolean;
@@ -416,6 +451,7 @@ const NodeCard = memo(function NodeCard(props: {
   readonly editable: boolean;
   readonly selected: boolean;
   readonly hovered: boolean;
+  readonly faded: boolean;
   readonly target: boolean;
   readonly renaming: boolean;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
@@ -425,6 +461,8 @@ const NodeCard = memo(function NodeCard(props: {
   const look = diagramNodeLook(node);
   const Icon = DIAGRAM_ICON_COMPONENTS[look.icon];
   const flat = node.kind === "note" || node.kind === "external";
+  const nameOnly = isDiagramNameOnly(node);
+  const flow = isDiagramFlowKind(node.kind);
   const handles = props.editable && (props.hovered || props.selected);
   return (
     <div
@@ -433,12 +471,14 @@ const NodeCard = memo(function NodeCard(props: {
       data-diagram-part="node"
       data-diagram-id={node.id}
       className={cn(
-        "diagram-part absolute top-0 left-0 flex cursor-pointer flex-col rounded-xl border bg-tone-card px-3 py-2",
+        "diagram-part absolute top-0 left-0 flex cursor-pointer flex-col border bg-tone-card py-2",
+        node.kind === "state" ? "rounded-3xl px-4" : "rounded-xl px-3",
         props.dragged && DRAGGED,
         !flat && "shadow-md/10",
         node.status === "risk" ? "border-destructive/70" : "border-tone/55",
         node.status === "planned" && "border-dashed",
         node.status === "deprecated" && "opacity-55",
+        props.faded && !props.hovered && FADED,
         props.hovered && "bg-tone-card-hover",
         props.selected && "ring-2 ring-primary/50 ring-offset-2 ring-offset-background",
         props.target && "ring-2 ring-primary",
@@ -446,9 +486,16 @@ const NodeCard = memo(function NodeCard(props: {
       )}
       style={{ width: rect.w, height: rect.h }}
     >
-      <div className={cn("flex min-w-0 items-center gap-2", !detail && "h-full")}>
-        <span className="flex size-6.5 shrink-0 items-center justify-center rounded-lg bg-tone text-white">
-          <Icon className="size-4" />
+      <div className={cn("flex min-w-0 items-center gap-2", (!detail || nameOnly) && "h-full")}>
+        <span
+          className={cn(
+            "flex shrink-0 items-center justify-center bg-tone text-white",
+            node.kind === "decision"
+              ? "mx-0.5 size-5.5 rotate-45 rounded-md"
+              : "size-6.5 rounded-lg",
+          )}
+        >
+          <Icon className={cn("size-4", node.kind === "decision" && "-rotate-45")} />
         </span>
         {props.renaming ? (
           <RenameField
@@ -465,13 +512,15 @@ const NodeCard = memo(function NodeCard(props: {
             dir="auto"
             className={cn(
               "min-w-0 flex-1 font-semibold text-foreground",
-              "line-clamp-2 wrap-anywhere",
+              "wrap-anywhere",
+              nameOnly && detail ? "line-clamp-4" : "line-clamp-2",
               detail ? "text-sm leading-4" : "text-xl leading-6",
             )}
           >
             {node.label}
           </span>
         )}
+        {props.nested && detail ? <DiagramInsideIcon node={node.id} /> : null}
         {node.ref !== undefined && detail ? <DiagramCodeIcon codeRef={node.ref} /> : null}
         {node.status !== undefined ? (
           <span
@@ -481,7 +530,7 @@ const NodeCard = memo(function NodeCard(props: {
           />
         ) : null}
       </div>
-      {detail ? (
+      {detail && !nameOnly ? (
         <>
           <div className="mt-1 min-h-0 flex-1">
             <p
@@ -489,7 +538,7 @@ const NodeCard = memo(function NodeCard(props: {
               className={cn(
                 // Whole lines only, also where the title wraps sooner than its length suggests.
                 "max-h-[round(down,100%,0.875rem)] text-2xs text-foreground/75 leading-3.5",
-                diagramTitleLines(node.label, titleWidth(node)).length > 1
+                diagramTitleLines(node, titleWidth(node, props.nested)).length > 1
                   ? "line-clamp-1"
                   : "line-clamp-2",
                 node.kind === "note" && "italic",
@@ -499,8 +548,8 @@ const NodeCard = memo(function NodeCard(props: {
             </p>
           </div>
           <p className="truncate font-mono text-3xs text-foreground/60 leading-3">
-            <span className="uppercase">{kinds[node.kind]}</span>
-            {node.tech === undefined ? null : ` · ${node.tech}`}
+            {flow ? null : <span className="uppercase">{kinds[node.kind]}</span>}
+            {flow || node.tech === undefined ? node.tech : ` · ${node.tech}`}
           </p>
         </>
       ) : null}
@@ -530,7 +579,11 @@ const NodeCard = memo(function NodeCard(props: {
 });
 
 /** Where a connection is drawn from, on the side its handle sits. */
-function handlePoint(rect: DiagramRect, side: "in" | "out", leftRight: boolean): DiagramPoint {
+export function handlePoint(
+  rect: DiagramRect,
+  side: "in" | "out",
+  leftRight: boolean,
+): DiagramPoint {
   const far = side === "out" ? 1 : 0;
   return leftRight
     ? { x: rect.x + rect.w * far, y: rect.y + rect.h / 2 }
@@ -547,6 +600,8 @@ function watchParts(element: HTMLDivElement, camera: DiagramCamera) {
 /** Groups, edges, cards and labels, in diagram units under one transform the camera moves. */
 export function DiagramParts(props: {
   readonly spec: DiagramSpec;
+  /** The nodes with a diagram inside. */
+  readonly nested: ReadonlySet<string>;
   readonly layout: DiagramLayout;
   /** The layout a drag started from, where everything that does not move still is. */
   readonly still: DiagramLayout;
@@ -557,6 +612,8 @@ export function DiagramParts(props: {
   readonly scale: number;
   readonly editable: boolean;
   readonly selection: DiagramSelection;
+  /** The parts that stay as they are while the others fade. */
+  readonly focus: DiagramFocus | undefined;
   /** The id of the part under the pointer. */
   readonly hovered: string | undefined;
   readonly connection:
@@ -567,7 +624,8 @@ export function DiagramParts(props: {
   readonly renaming: DiagramRename | null;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
 }) {
-  const { spec, layout, still, moving, camera, selection, hovered, connection, renaming } = props;
+  const { spec, layout, still, moving, camera, selection, focus, hovered, connection, renaming } =
+    props;
   const leftRight = spec.direction === "LR";
   const origin = connection === undefined ? undefined : layout.nodes.get(connection.id);
   const from =
@@ -578,6 +636,10 @@ export function DiagramParts(props: {
   const detail = props.scale >= DETAIL_ZOOM;
   const stretch = dashStretch(props.scale);
   const reach = moving.length === 0 ? undefined : rectInflate(still.bounds, DRAG_ROOM);
+  const fadedGroup = (id: string) =>
+    focus !== undefined &&
+    !(selection.kind === "group" && selection.id === id) &&
+    !spec.nodes.some((node) => node.group === id && focus.nodes.has(node.id));
   const steadyEdges = spec.edges.filter((edge) => !touches(edge, moving));
   const movingEdges = spec.edges.filter((edge) => touches(edge, moving));
   return (
@@ -594,6 +656,7 @@ export function DiagramParts(props: {
               group={group}
               rect={rect}
               selected={selection.kind === "group" && selection.id === group.id}
+              faded={fadedGroup(group.id)}
             />
           );
         })}
@@ -608,6 +671,7 @@ export function DiagramParts(props: {
             rect={rect}
             width={before?.w ?? rect.w}
             dragged={before !== rect}
+            faded={fadedGroup(group.id)}
             renaming={isRenaming(renaming, "group", group.id)}
             onRenamed={props.onRenamed}
           />
@@ -619,6 +683,7 @@ export function DiagramParts(props: {
         stretch={stretch}
         selected={selectedEdge}
         hovered={hovered}
+        focus={focus}
       />
       <DrawnLayer className="diagram-lines" reach={reach}>
         <EdgeLines
@@ -627,6 +692,7 @@ export function DiagramParts(props: {
           stretch={stretch}
           selected={selectedEdge}
           hovered={hovered}
+          focus={focus}
         />
         {from === undefined || connection === undefined ? null : (
           <path
@@ -644,6 +710,7 @@ export function DiagramParts(props: {
           <NodeCard
             key={node.id}
             node={node}
+            nested={props.nested.has(node.id)}
             rect={rect}
             dragged={still.nodes.get(node.id) !== rect}
             leftRight={leftRight}
@@ -651,6 +718,7 @@ export function DiagramParts(props: {
             editable={props.editable}
             selected={selectsNode(selection, node.id)}
             hovered={hovered === node.id}
+            faded={focus !== undefined && !focus.nodes.has(node.id)}
             target={props.connectingTo === node.id}
             renaming={isRenaming(renaming, "node", node.id)}
             onRenamed={props.onRenamed}
@@ -665,6 +733,7 @@ export function DiagramParts(props: {
             dragged={false}
             selected={selectedEdge}
             hovered={hovered}
+            focus={focus}
             renaming={renaming}
             onRenamed={props.onRenamed}
           />
@@ -674,6 +743,7 @@ export function DiagramParts(props: {
             dragged
             selected={selectedEdge}
             hovered={hovered}
+            focus={focus}
             renaming={renaming}
             onRenamed={props.onRenamed}
           />

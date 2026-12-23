@@ -283,7 +283,12 @@ it.effect(
       expect(read.structuredContent).toMatchObject({
         diagrams: [{ id: "shop", spec: { edges: [{ from: "api", to: "db" }] } }],
       });
-      yield* call({ ...show, title: "Payments", userAsked: true });
+      const inside = { diagram: "shop", node: "api" };
+      yield* call({ ...show, title: "Payments", userAsked: true, inside });
+      const outer = yield* call({ action: "read", id: "shop" });
+      expect(outer.structuredContent).toMatchObject({
+        message: 'Current state. Diagrams inside its parts: api has "Payments" (payments, v1).',
+      });
       const names = yield* call({ action: "read" });
       expect(names.structuredContent).toEqual({
         message: expect.stringMatching(/"Shop" \(shop, v2\).*\n.*"Payments" \(payments, v1\)/),

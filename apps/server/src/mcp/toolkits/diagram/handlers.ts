@@ -63,6 +63,16 @@ const listed = (diagrams: ReadonlyArray<ThreadDiagram>) =>
     ),
   ].join("\n");
 
+/** The parts of `diagram` that open another one. */
+const insides = (diagram: ThreadDiagram, all: ReadonlyArray<ThreadDiagram>) => {
+  const inner = all.flatMap((item) =>
+    item.inside?.diagram === diagram.id
+      ? [`${item.inside.node} has "${item.title}" (${item.id}, v${item.version})`]
+      : [],
+  );
+  return inner.length === 0 ? "" : ` Diagrams inside its parts: ${inner.join("; ")}.`;
+};
+
 const shown = (diagram: ThreadDiagram, verb: string) => ({
   diagram: { id: diagram.id, title: diagram.title, version: diagram.version },
   message: `Diagram "${diagram.title}" (${diagram.id}, v${diagram.version}) is ${verb}: ${sizeOf(diagram.spec)}. The user sees it and can edit it; don't restate it.${layoutAdvice(diagram.spec)}`,
@@ -85,7 +95,10 @@ export const layer = McpToolAccess.toLayer(DiagramToolkit, {
         if (found.length > 1) return { message: listed(found) };
         return {
           diagrams: found,
-          message: found.length === 0 ? "This thread has no diagrams." : "Current state.",
+          message:
+            found[0] === undefined
+              ? "This thread has no diagrams."
+              : `Current state.${insides(found[0], all)}`,
         };
       }
 
@@ -110,6 +123,7 @@ export const layer = McpToolAccess.toLayer(DiagramToolkit, {
             id: input.id,
             title: input.title,
             spec: parsed.spec,
+            inside: input.inside,
           }),
           "shown",
         );

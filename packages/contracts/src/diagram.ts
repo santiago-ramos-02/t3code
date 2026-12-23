@@ -3,8 +3,8 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, ThreadId } from "./baseSchemas.ts";
 
 /**
- * Architecture diagrams the user and an agent edit together. The shapes and the change list follow
- * Gentle Desktop's `gentle_ui` diagrams, so a spec moves between the two unchanged.
+ * Diagrams the user and an agent edit together. The shapes and the change list follow Gentle
+ * Desktop's `gentle_ui` diagrams, plus what flowcharts, state machines and mind maps need.
  */
 
 export const DIAGRAM_LIMITS = {
@@ -31,6 +31,10 @@ export const DiagramNodeKind = Schema.Literals([
   "external",
   "storage",
   "function",
+  "step",
+  "decision",
+  "state",
+  "topic",
   "note",
 ]);
 export type DiagramNodeKind = typeof DiagramNodeKind.Type;
@@ -38,7 +42,8 @@ export type DiagramNodeKind = typeof DiagramNodeKind.Type;
 export const DiagramStatus = Schema.Literals(["planned", "existing", "deprecated", "risk"]);
 export type DiagramStatus = typeof DiagramStatus.Type;
 
-export const DiagramEdgeStyle = Schema.Literals(["sync", "async", "data", "dependency"]);
+/** `line` has no arrow: it relates two parts without a direction. */
+export const DiagramEdgeStyle = Schema.Literals(["sync", "async", "data", "dependency", "line"]);
 export type DiagramEdgeStyle = typeof DiagramEdgeStyle.Type;
 
 export const DiagramDirection = Schema.Literals(["LR", "TB"]);
@@ -149,10 +154,16 @@ export const DiagramChange = Schema.Union([
 ]);
 export type DiagramChange = typeof DiagramChange.Type;
 
+/** A part of another diagram in the same thread, for the diagram that shows what is inside it. */
+export const DiagramInside = Schema.Struct({ diagram: Schema.String, node: Schema.String });
+export type DiagramInside = typeof DiagramInside.Type;
+
 export const ThreadDiagram = Schema.Struct({
   /** A slug, unique in its thread. */
   id: Schema.String,
   title: Schema.String,
+  /** Either end may be gone by now; the diagram then stands on its own. */
+  inside: Schema.optionalKey(DiagramInside),
   /** Goes up by one with every accepted change, whoever made it. */
   version: Schema.Number,
   spec: DiagramSpec,
@@ -201,6 +212,7 @@ export const DiagramAction = Schema.Union([
     threadId: ThreadId,
     title: Schema.String,
     spec: DiagramSpec,
+    inside: Schema.optionalKey(DiagramInside),
   }),
   Schema.Struct({ action: Schema.Literal("remove"), threadId: ThreadId, id: Schema.String }),
   /** Replaces the template of that name. */

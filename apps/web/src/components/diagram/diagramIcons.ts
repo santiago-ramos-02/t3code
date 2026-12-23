@@ -1,6 +1,7 @@
 import {
   ActivityIcon,
   ArchiveIcon,
+  ArrowRightIcon,
   BookOpenIcon,
   BotIcon,
   BoxIcon,
@@ -12,6 +13,7 @@ import {
   CalendarIcon,
   ChartColumnIcon,
   CircleCheckIcon,
+  CircleDotIcon,
   CircleXIcon,
   ClockIcon,
   CloudCogIcon,
@@ -109,6 +111,7 @@ import type { DiagramIcon } from "@t3tools/shared/diagram/style";
 export const DIAGRAM_ICON_COMPONENTS: Readonly<Record<DiagramIcon | "sticky-note", LucideIcon>> = {
   activity: ActivityIcon,
   archive: ArchiveIcon,
+  "arrow-right": ArrowRightIcon,
   "book-open": BookOpenIcon,
   bot: BotIcon,
   box: BoxIcon,
@@ -120,6 +123,7 @@ export const DIAGRAM_ICON_COMPONENTS: Readonly<Record<DiagramIcon | "sticky-note
   calendar: CalendarIcon,
   "chart-column": ChartColumnIcon,
   "circle-check": CircleCheckIcon,
+  "circle-dot": CircleDotIcon,
   "circle-x": CircleXIcon,
   clock: ClockIcon,
   cloud: CloudIcon,

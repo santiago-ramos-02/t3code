@@ -6,6 +6,7 @@ import {
   type DiagramAction,
   type DiagramChange,
   DiagramError,
+  type DiagramInside,
   type DiagramSpec,
   DiagramTemplates,
   type ThreadDiagram,
@@ -52,6 +53,7 @@ export class Diagrams extends Context.Service<
       readonly id?: string | undefined;
       readonly title?: string | undefined;
       readonly spec: DiagramSpec;
+      readonly inside?: DiagramInside | undefined;
     }) => Effect.Effect<ThreadDiagram, DiagramError>;
     /** An agent's change to version `version`; refused when someone changed the diagram since. */
     readonly update: (input: {
@@ -65,6 +67,7 @@ export class Diagrams extends Context.Service<
       readonly threadId: ThreadId;
       readonly title: string;
       readonly spec: DiagramSpec;
+      readonly inside?: DiagramInside | undefined;
     }) => Effect.Effect<ThreadDiagram, DiagramError>;
     readonly remove: (threadId: ThreadId, id: string) => Effect.Effect<void, DiagramError>;
     /** Applies the user's edits and hands `deliver` the message that tells the agent about them. */
@@ -118,9 +121,13 @@ function diagramEditsMessage(input: {
   const name = (now: string) =>
     `the diagram “${diagram.title}” (\`${diagram.id}\`, ${now}v${diagram.version})`;
   const note = input.note?.trim();
+  const place =
+    diagram.inside === undefined
+      ? ""
+      : ` inside the part \`${diagram.inside.node}\` of \`${diagram.inside.diagram}\``;
   const news =
     changes.length === 0
-      ? `I added ${name("now ")}.`
+      ? `I added ${name("now ")}${place}.`
       : `I edited ${name("now ")}:\n\n${describeDiagramChanges(changes, input.before, diagram.spec)
           .map((sentence) => `- ${sentence}`)
           .join("\n")}`;
@@ -233,6 +240,29 @@ const make = Effect.gen(function* () {
           ),
         );
 
+  /** A part holds one diagram, so there is never a question of which one opens. */
+  const placed = Effect.fn("Diagrams.placed")(function* (
+    diagrams: ReadonlyArray<ThreadDiagram>,
+    inside: DiagramInside | undefined,
+  ) {
+    if (inside === undefined) return {};
+    const outer = diagrams.find((item) => item.id === inside.diagram);
+    if (outer === undefined) return yield* missingDiagram(inside.diagram, diagrams);
+    if (!outer.spec.nodes.some((node) => node.id === inside.node)) {
+      return yield* fail("invalid", `The diagram "${outer.id}" has no part "${inside.node}".`);
+    }
+    const taken = diagrams.find(
+      (item) => item.inside?.diagram === outer.id && item.inside.node === inside.node,
+    );
+    if (taken !== undefined) {
+      return yield* fail(
+        "invalid",
+        `The part "${inside.node}" already has "${taken.id}" (v${taken.version}) inside. Update that one.`,
+      );
+    }
+    return { inside };
+  });
+
   const titled = (title: string | undefined, fallback: string) =>
     diagramText(title, DIAGRAM_LIMITS.label) ?? fallback;
 
@@ -256,6 +286,7 @@ const make = Effect.gen(function* () {
         const diagram = yield* stamped({
           id,
           title: titled(input.title, UNTITLED),
+          ...(yield* placed(diagrams, input.inside)),
           version: 1,
           spec: input.spec,
           updatedBy: "agent",
@@ -314,6 +345,7 @@ const make = Effect.gen(function* () {
         const diagram = yield* stamped({
           id: freshDiagramId(input.title, "diagram", diagrams),
           title: titled(input.title, UNTITLED),
+          ...(yield* placed(diagrams, input.inside)),
           version: 1,
           spec: yield* checked(parseDiagram(input.spec)),
           updatedBy: "user",

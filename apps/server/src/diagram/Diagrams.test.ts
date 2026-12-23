@@ -119,6 +119,32 @@ describe("Diagrams", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("keeps one diagram inside a part, which outlives the diagram around it", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      yield* diagrams.show({ threadId, id: "shop", title: "Shop", spec: shop });
+      const inside = { diagram: "shop", node: "api" };
+      const draw = (at: typeof inside) =>
+        Effect.flip(diagrams.show({ threadId, title: "API", spec: shop, inside: at }));
+      assert.include((yield* draw({ ...inside, diagram: "bank" })).message, 'no diagram "bank"');
+      assert.include((yield* draw({ ...inside, node: "db" })).message, 'has no part "db"');
+
+      const added = yield* diagrams.add({ threadId, title: "API", spec: shop, inside });
+      assert.deepEqual(added.inside, inside);
+      assert.include((yield* draw(inside)).message, 'already has "api" (v1) inside');
+
+      const messages: string[] = [];
+      const known = yield* diagrams.send({ threadId, id: "api", version: 1, changes: [] }, (text) =>
+        Effect.sync(() => void messages.push(text)),
+      );
+      assert.deepEqual(messages, [
+        "I added the diagram “API” (`api`, now v2) inside the part `api` of `shop`.",
+      ]);
+      yield* diagrams.remove(threadId, "shop");
+      assert.deepEqual(yield* diagrams.list(threadId), [known]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("asks the agent to document the diagram, with any edits still to send", () =>
     Effect.gen(function* () {
       const diagrams = yield* Diagrams.Diagrams;

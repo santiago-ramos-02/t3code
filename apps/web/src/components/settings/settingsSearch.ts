@@ -953,11 +953,13 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "agent-diagrams",
-    title: msg("Architecture diagrams"),
+    title: msg("Diagrams"),
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [
-      msg("diagram architecture draw canvas services data flow agents automatic when i ask"),
+      msg(
+        "diagram architecture flowchart mind map state machine draw canvas agents automatic when i ask",
+      ),
     ],
   },
   {

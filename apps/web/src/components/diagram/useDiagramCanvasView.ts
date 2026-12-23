@@ -3,6 +3,7 @@ import {
   DIAGRAM_MIN_ZOOM,
   DIAGRAM_READABLE_ZOOM,
   fitDiagramView,
+  panDiagramView,
   type DiagramView,
   type DiagramViewport,
 } from "@t3tools/shared/diagram/view";
@@ -39,9 +40,17 @@ export function useDiagramCanvasView(layout: DiagramLayout, revision: string) {
     camera.show(view);
   }, [camera, view, revision]);
   const observeViewport = (element: HTMLDivElement) => {
-    setViewport({ w: element.clientWidth, h: element.clientHeight });
+    let size = { w: element.clientWidth, h: element.clientHeight };
+    setViewport(size);
     return observeResize(element, ([entry]) => {
-      if (entry) setViewport({ w: entry.contentRect.width, h: entry.contentRect.height });
+      if (entry === undefined) return;
+      const next = { w: entry.contentRect.width, h: entry.contentRect.height };
+      const dx = (next.w - size.w) / 2;
+      const dy = (next.h - size.h) / 2;
+      size = next;
+      setViewport(next);
+      // A view the user chose keeps its middle, or a narrower canvas would leave it off screen.
+      setChosen((at) => (typeof at === "string" ? at : panDiagramView(at, dx, dy)));
     });
   };
   return {

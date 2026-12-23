@@ -34,6 +34,31 @@ export function isNothing(selection: DiagramSelection): boolean {
   return selection.kind === "nodes" && selection.ids.length === 0;
 }
 
+/** What a selection is about: its parts, the connections they have and what those lead to. */
+export interface DiagramFocus {
+  readonly nodes: ReadonlySet<string>;
+  readonly edges: ReadonlySet<string>;
+}
+
+/** `undefined` where nothing should fade: without a selection, or with one nothing connects to. */
+export function focusOf(selection: DiagramSelection, spec: DiagramSpec): DiagramFocus | undefined {
+  const own = new Set(
+    selection.kind === "nodes"
+      ? selection.ids
+      : selection.kind === "group"
+        ? spec.nodes.filter((node) => node.group === selection.id).map((node) => node.id)
+        : [],
+  );
+  const edges = spec.edges.filter((edge) =>
+    selection.kind === "edge" ? edge.id === selection.id : own.has(edge.from) || own.has(edge.to),
+  );
+  if (edges.length === 0) return undefined;
+  return {
+    nodes: new Set([...own, ...edges.flatMap((edge) => [edge.from, edge.to])]),
+    edges: new Set(edges.map((edge) => edge.id)),
+  };
+}
+
 /** Where the user looks for what is selected, in diagram units. */
 function selectionPoint(
   selection: DiagramSelection,

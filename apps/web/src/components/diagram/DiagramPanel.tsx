@@ -1,6 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { PinOffIcon } from "lucide-react";
+import { useState } from "react";
 
 import { useThreadDiagrams } from "~/state/diagrams";
 
@@ -19,12 +20,17 @@ export function DiagramPanel(props: {
 }) {
   const gt = useGT();
   const diagrams = useThreadDiagrams(props.threadRef);
-  const diagram = diagrams?.find((item) => item.id === props.diagramId);
+  const [openId, setOpenId] = useState(props.diagramId);
+  const diagram =
+    diagrams?.find((item) => item.id === openId) ??
+    diagrams?.find((item) => item.id === props.diagramId);
   if (diagram !== undefined) {
     return (
       <DiagramBoard
+        key={diagram.id}
         threadRef={props.threadRef}
         diagram={diagram}
+        onOpen={setOpenId}
         inConversation={false}
         tools={
           <DiagramTool label={gt`Unpin from the side panel`} onClick={props.onClose}>

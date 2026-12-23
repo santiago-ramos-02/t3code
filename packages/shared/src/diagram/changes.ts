@@ -15,6 +15,7 @@ import {
 import { rectCenter, rectContains } from "./geometry.ts";
 import { layoutDiagram, type DiagramLayout } from "./layout.ts";
 import { diagramText } from "./model.ts";
+import { diagramLink } from "./text.ts";
 
 export type DiagramApplyResult =
   | { readonly ok: true; readonly spec: DiagramSpec }
@@ -332,7 +333,7 @@ function describeChange(
     spec.groups.find((group) => group.id === id)?.label ?? id;
   const connection = (id: string, first = after) => {
     const edge = [...first.edges, ...before.edges].find((item) => item.id === id);
-    return edge === undefined ? id : `${label(edge.from)} → ${label(edge.to)}`;
+    return edge === undefined ? id : diagramLink(edge, label);
   };
   const joined = (parts: ReadonlyArray<string | false | undefined>, fallback: string) =>
     parts.filter((part) => typeof part === "string").join(", ") || fallback;
@@ -382,7 +383,7 @@ function describeChange(
     case "add_edge": {
       const { edge } = change;
       const text = edge.label === undefined ? "" : ` (label: ${edge.label})`;
-      return `connected ${label(edge.from)} → ${label(edge.to)}${text}`;
+      return `connected ${diagramLink(edge, label)}${text}`;
     }
     case "update_edge": {
       const link = connection(change.edge);
@@ -392,7 +393,8 @@ function describeChange(
             (change.label === null
               ? `removed the label of ${link}`
               : `relabeled ${link} to “${change.label}”`),
-          change.style !== undefined && `made ${link} ${change.style}`,
+          change.style !== undefined &&
+            `made ${link} ${change.style === "line" ? "a line without an arrow" : change.style}`,
         ],
         `updated ${link}`,
       );

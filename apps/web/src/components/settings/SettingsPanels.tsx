@@ -625,9 +625,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode
       ? [gt`Response streaming`]
       : []),
-    ...(settings.agentDiagrams !== DEFAULT_UNIFIED_SETTINGS.agentDiagrams
-      ? [gt`Architecture diagrams`]
-      : []),
+    ...(settings.agentDiagrams !== DEFAULT_UNIFIED_SETTINGS.agentDiagrams ? [gt`Diagrams`] : []),
     ...(settings.enableProviderUpdateChecks !== DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
       ? [gt`Provider update checks`]
       : []),
@@ -2568,7 +2566,7 @@ function AgentDiagramsRow() {
       resetAction={
         mixed || settings.agentDiagrams !== DEFAULT_UNIFIED_SETTINGS.agentDiagrams ? (
           <SettingResetButton
-            ariaLabel={gt`Reset architecture diagrams to default`}
+            ariaLabel={gt`Reset diagrams to default`}
             onClick={() =>
               updateSettings({ agentDiagrams: DEFAULT_UNIFIED_SETTINGS.agentDiagrams })
             }
@@ -2582,11 +2580,7 @@ function AgentDiagramsRow() {
             if (agentDiagrams !== null) updateSettings({ agentDiagrams });
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-40"
-            aria-label={gt`Architecture diagrams`}
-          >
+          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Diagrams`}>
             <SelectValue>
               {(mode: AgentDiagramMode | null) =>
                 mode === null ? gt`Mixed` : m(AGENT_DIAGRAM_MODE_LABELS[mode])

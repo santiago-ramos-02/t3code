@@ -274,6 +274,20 @@ describe("diagram changes", () => {
     ]);
   });
 
+  it("names connections without a direction", () => {
+    const idea = diagram({
+      nodes: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+    });
+    const edge = { id: "e", from: "a", to: "b", style: "line" } as const;
+    const joined = applyDiagramChange(idea, { op: "add_edge", edge });
+    expect(
+      joined.ok && describeDiagramChanges(diffDiagram(idea, joined.spec), idea, joined.spec),
+    ).toEqual(["connected A – B"]);
+  });
+
   it.each<[DiagramChange, string]>([
     [{ op: "move", node: "nope", x: 0, y: 0 }, 'unknown node "nope"'],
     [
@@ -450,7 +464,7 @@ describe("layoutDiagram", () => {
       expect(point === undefined).toBe(edge.label === undefined);
       if (point === undefined || path === undefined || edge.label === undefined) return [];
       expect(pathDistance(path, point)).toBeLessThan(0.01);
-      const size = diagramLabelSize(edge.label, edge.style !== "sync");
+      const size = diagramLabelSize(edge.label, edge.style === "async");
       return [rectAround(point, size.w, size.h)];
     });
     expect(boxes).toHaveLength(6);
@@ -712,6 +726,32 @@ describe("diagram export", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("draws flowcharts and mind maps without the words of systems", () => {
+    const flow = diagram({
+      nodes: [
+        { id: "ask", label: "Paid?", kind: "decision" },
+        { id: "on", label: "Active", kind: "state" },
+        { id: "idea", label: "Pricing", kind: "topic", tech: "Q3" },
+      ],
+      edges: [
+        { from: "ask", to: "on", label: "yes" },
+        { from: "on", to: "idea", style: "line" },
+      ],
+    });
+    expect(diagramToMermaid({ title: "Flow", spec: flow }).split("\n").slice(4, -1)).toEqual([
+      '  n_ask{"Paid?"}',
+      '  n_on(["Active"])',
+      '  n_idea("Pricing<br/><small>Q3</small>")',
+      '  n_ask -->|"yes"| n_on',
+      "  n_on --- n_idea",
+    ]);
+    const svg = diagramToSvg({ title: "Flow", spec: flow });
+    expect(svg).not.toMatch(/DECISION|STATE|TOPIC/);
+    expect(svg).toContain(">Q3</text>");
+    // Two lines and one arrow head: the plain line has none.
+    expect(svg.match(/<path /g)).toHaveLength(3);
   });
 
   it("draws an SVG that holds the whole diagram and stays valid XML", () => {

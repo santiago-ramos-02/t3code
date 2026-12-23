@@ -9,7 +9,7 @@ import type {
 import { diagramCodeRefText } from "./codeRef.ts";
 import { pathArrow, pathLabelPoint, pathToSvg, rectAround, rectInflate } from "./geometry.ts";
 import { DIAGRAM_GROUP_HEADER, layoutDiagram } from "./layout.ts";
-import { diagramEdgeLook, diagramNodeLook } from "./style.ts";
+import { diagramEdgeLook, diagramNodeLook, isDiagramFlowKind, isDiagramNameOnly } from "./style.ts";
 import { diagramTitleLines, oneLine, wrapped } from "./text.ts";
 
 export interface TitledDiagram {
@@ -37,6 +37,10 @@ const MERMAID_SHAPES: Readonly<Record<DiagramNodeKind, readonly [string, string]
   client: ["([", "])"],
   external: [">", "]"],
   function: ["(", ")"],
+  step: ["[", "]"],
+  decision: ["{", "}"],
+  state: ["([", "])"],
+  topic: ["(", ")"],
   note: ["[", "]"],
 };
 
@@ -45,6 +49,7 @@ const MERMAID_ARROWS: Readonly<Record<DiagramEdge["style"], string>> = {
   async: "-.->",
   data: "==>",
   dependency: "--o",
+  line: "---",
 };
 
 const MERMAID_STATUS: Readonly<Partial<Record<DiagramStatus, string>>> = {
@@ -226,7 +231,7 @@ export function diagramToSvg({ title, spec }: TitledDiagram): string {
         "stroke-linejoin": "round",
       },
       tag("path", { d: pathToSvg(path), "stroke-dasharray": look.dash?.join(" ") }) +
-        tag("path", { d: pathArrow(path) }),
+        (look.arrow ? tag("path", { d: pathArrow(path) }) : ""),
     );
   });
 
@@ -270,8 +275,10 @@ export function diagramToSvg({ title, spec }: TitledDiagram): string {
     if (rect === undefined) return "";
     const tone = SVG_TONES[diagramNodeLook(node).color];
     const left = rect.x + 12;
-    const card = { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 12 };
-    const meta = `${node.kind.toUpperCase()}${node.tech === undefined ? "" : ` · ${node.tech}`}`;
+    const rx = node.kind === "state" ? 24 : 12;
+    const card = { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx };
+    const kind = isDiagramFlowKind(node.kind) ? [] : [node.kind.toUpperCase()];
+    const meta = [...kind, ...(node.tech === undefined ? [] : [node.tech])].join(" · ");
     const dot =
       node.status === undefined
         ? ""
@@ -281,7 +288,10 @@ export function diagramToSvg({ title, spec }: TitledDiagram): string {
             r: 4,
             fill: SVG_STATUS[node.status],
           });
-    const title = diagramTitleLines(node.label);
+    const title = diagramTitleLines(node);
+    // A name alone sits in the middle of its card.
+    const top = isDiagramNameOnly(node) ? rect.y + rect.h / 2 - title.length * 7.5 - 14 : rect.y;
+    const badge = isDiagramNameOnly(node) ? rect.y + rect.h / 2 : rect.y + 20;
     const extra = title.length > 1 ? 1 : 0;
     const description = wrapped(node.description ?? "", 34, 2 - extra).map((line, index) =>
       tag(
@@ -309,13 +319,21 @@ export function diagramToSvg({ title, spec }: TitledDiagram): string {
           "stroke-opacity": node.status === "risk" ? 0.8 : 0.55,
           "stroke-dasharray": node.status === "planned" ? "5 4" : undefined,
         }),
-        tag("rect", { x: left, y: rect.y + 14, width: 12, height: 12, rx: 4, fill: tone }),
+        tag("rect", {
+          x: left,
+          y: badge - 6,
+          width: 12,
+          height: 12,
+          rx: node.kind === "decision" ? 2 : 4,
+          fill: tone,
+          transform: node.kind === "decision" ? `rotate(45 ${left + 6} ${badge})` : undefined,
+        }),
         ...title.map((line, index) =>
           tag(
             "text",
             {
               x: left + 20,
-              y: rect.y + 25 + index * 15,
+              y: top + 25 + index * 15,
               "font-size": 13,
               "font-weight": 600,
               fill: INK,

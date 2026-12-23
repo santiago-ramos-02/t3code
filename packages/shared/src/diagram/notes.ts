@@ -34,7 +34,7 @@ export function diagramLayoutNotes(spec: DiagramSpec): ReadonlyArray<string> {
     .filter((node) => node.kind !== "note" && !linked.has(node.id))
     .map((node) => node.id);
   const cut = spec.nodes
-    .filter((node) => diagramTitleLines(node.label).at(-1)?.endsWith("…"))
+    .filter((node) => diagramTitleLines(node).at(-1)?.endsWith("…"))
     .map((node) => node.id);
   return [
     ...(far.length === 0 ? [] : [`Edges running across most of the diagram: ${listed(far)}.`]),
