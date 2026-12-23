@@ -44,72 +44,75 @@ export function ProviderSubagentBar(props: {
     ? formatProviderSubagentStatus({ ...status, startedAt: null }, 0, m)
     : visibleStatus;
 
+  const bar = (
+    <ReadOnlyComposerBar>
+      <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
+          {props.provider ? (
+            <ProviderIcon
+              driver={props.provider.driver}
+              iconUrl={props.provider.iconUrl}
+              size={16}
+            />
+          ) : null}
+          <Text
+            fontSize={14}
+            fontWeight="bold"
+            color={theme.foreground}
+            numberOfLines={1}
+            iosRenderer="label"
+            layout={{ flexShrink: 1, minWidth: 0 }}
+          >
+            {props.modelLabel}
+          </Text>
+          {props.effortLabel === null ? null : (
+            <Text fontSize={14} color={theme.secondary} numberOfLines={1} iosRenderer="label">
+              {props.effortLabel}
+            </Text>
+          )}
+        </View>
+        {/* Nitro Text has no accessibilityLabel. The mask keeps the clock outside VoiceOver's tree. */}
+        <MaskedView
+          maskElement={
+            <Text fontSize={12} numberOfLines={1} iosRenderer="label">
+              {visibleStatus}
+            </Text>
+          }
+        >
+          <Text
+            fontSize={12}
+            numberOfLines={1}
+            iosRenderer="label"
+            color="#00000000"
+            style={{ background: theme.secondary }}
+          >
+            {m(msg`${{ statusLabel }}. It runs on its own and cannot take messages.`)}
+          </Text>
+        </MaskedView>
+      </View>
+      {props.inspect ? (
+        <Button
+          label={m(msg({ context: "noun, opens the subagent's work log" })`Work`)}
+          tone="secondary"
+          compact
+          onPress={() => navigation.push("NativeChildWork", props.inspect!)}
+        />
+      ) : null}
+      {gentle.action}
+      {props.onOpenParent ? (
+        <Button
+          label={m(msg("Open parent"))}
+          tone="secondary"
+          compact
+          onPress={props.onOpenParent}
+        />
+      ) : null}
+    </ReadOnlyComposerBar>
+  );
   return (
     <>
       {gentle.panel}
-      <ReadOnlyComposerBar>
-        <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
-            {props.provider ? (
-              <ProviderIcon
-                driver={props.provider.driver}
-                iconUrl={props.provider.iconUrl}
-                size={16}
-              />
-            ) : null}
-            <Text
-              fontSize={14}
-              fontWeight="bold"
-              color={theme.foreground}
-              numberOfLines={1}
-              iosRenderer="label"
-              layout={{ flexShrink: 1, minWidth: 0 }}
-            >
-              {props.modelLabel}
-            </Text>
-            {props.effortLabel === null ? null : (
-              <Text fontSize={14} color={theme.secondary} numberOfLines={1} iosRenderer="label">
-                {props.effortLabel}
-              </Text>
-            )}
-          </View>
-          {/* Nitro Text has no accessibilityLabel. The mask keeps the clock outside VoiceOver's tree. */}
-          <MaskedView
-            maskElement={
-              <Text fontSize={12} numberOfLines={1} iosRenderer="label">
-                {visibleStatus}
-              </Text>
-            }
-          >
-            <Text
-              fontSize={12}
-              numberOfLines={1}
-              iosRenderer="label"
-              color="#00000000"
-              style={{ background: theme.secondary }}
-            >
-              {m(msg`${{ statusLabel }}. It runs on its own and cannot take messages.`)}
-            </Text>
-          </MaskedView>
-        </View>
-        {props.inspect ? (
-          <Button
-            label={m(msg({ context: "noun, opens the subagent's work log" })`Work`)}
-            tone="secondary"
-            compact
-            onPress={() => navigation.push("NativeChildWork", props.inspect!)}
-          />
-        ) : null}
-        {gentle.action}
-        {props.onOpenParent ? (
-          <Button
-            label={m(msg("Open parent"))}
-            tone="secondary"
-            compact
-            onPress={props.onOpenParent}
-          />
-        ) : null}
-      </ReadOnlyComposerBar>
+      {bar}
     </>
   );
 }

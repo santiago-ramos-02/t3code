@@ -1,3 +1,8 @@
+import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
+import { useAtomValue } from "@effect/atom-react";
+import { getMessages, msg } from "gt-react-native";
+
 import {
   EnvironmentId as EnvironmentIdSchema,
   ForwardCompatibleArray,
@@ -30,11 +35,6 @@ import {
   type ProviderInteractionMode,
   type RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
-import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
-import { useAtomValue } from "@effect/atom-react";
-import { getMessages, msg } from "gt-react-native";
-
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

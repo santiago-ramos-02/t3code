@@ -38,16 +38,16 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import {
   ChatAttachmentId,
-  type ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
+  type ChatAttachment,
 } from "@t3tools/contracts/chatAttachment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   type OrchestrationV2AppThread,
   type OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2ProviderGoal,
   OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderGoal,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ClaudeSettings } from "@t3tools/contracts/settings";

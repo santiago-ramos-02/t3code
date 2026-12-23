@@ -14,13 +14,13 @@ import {
 import {
   authScopeResponse,
   AuthAccessStreamError,
-  type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  type AuthEnvironmentScope,
   EnvironmentAuthorizationError,
+  type AuthAccessStreamEvent,
+  type AuthEnvironmentScope,
 } from "@t3tools/contracts/auth";
 import {
   CommandId,
@@ -30,9 +30,9 @@ import {
   ClientOs,
   ClientSurface,
   ClientWebDeployment,
-  type MessageId,
   RpcClientId,
   ThreadId,
+  type MessageId,
 } from "@t3tools/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
@@ -65,18 +65,18 @@ import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrat
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
   type OrchestrationV2Command,
-  OrchestrationV2SearchThreadError,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2GetArchivedShellSnapshotInput,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2ThreadStreamItem,
+  OrchestrationV2SearchThreadError,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetShellSnapshotError,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2ThreadLaunchError,
-  type OrchestrationV2GetArchivedShellSnapshotInput,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ShellStreamItem,
-  type OrchestrationV2ThreadStreamItem,
 } from "@t3tools/contracts/orchestrationV2";
 import type { DiscoveredLocalServerList } from "@t3tools/contracts/preview";
 import {
@@ -103,8 +103,8 @@ import {
 import {
   type RpcScopeAuthorization,
   WS_METHODS,
-  CoreWsRpcGroup,
   WsRpcGroup,
+  CoreWsRpcGroup,
 } from "@t3tools/contracts/rpc";
 import type { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
 import {
@@ -125,9 +125,9 @@ import {
 import {
   CLIENT_LABS_SETTING_KEYS,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
-  type ServerSettings as ContractServerSettings,
   diffServerSettingsWire,
   encodeSparseServerSettings,
+  type ServerSettings as ContractServerSettings,
 } from "@t3tools/contracts/settings";
 import type { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
 import { OrchestrationSearchThreadsError } from "@t3tools/contracts/threadSearch";
@@ -5341,17 +5341,14 @@ export const layer = Layer.unwrap(
             connection.middleware,
             Layer.unwrap(
               Effect.map(serverBrowser.profileReporter, (reportProfiles) =>
-                Layer.merge(
-                  layerWsRpc(
-                    connection.session,
-                    connection.clientAnalyticsProps,
-                    serverBrowser,
-                    reportProfiles,
-                    connection.settingsClient,
-                    connection.directFileAttachments,
-                  ),
-                  ForkWsRpc.layer,
-                ),
+                layerWsRpc(
+                  connection.session,
+                  connection.clientAnalyticsProps,
+                  serverBrowser,
+                  reportProfiles,
+                  connection.settingsClient,
+                  connection.directFileAttachments,
+                ).pipe(Layer.merge(ForkWsRpc.layer)),
               ),
             ).pipe(
               // Handler-context reporters see only request defects, not server-wide defects.

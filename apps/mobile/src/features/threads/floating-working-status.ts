@@ -2,7 +2,6 @@ import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connect
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
-
 import type { BoatSleep } from "../boat/boat-draft";
 
 export interface FloatingStatusAction {

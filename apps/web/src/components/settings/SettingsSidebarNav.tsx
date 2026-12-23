@@ -30,12 +30,12 @@ import {
   PaletteIcon,
   SearchIcon,
   ServerIcon,
-  WaypointsIcon,
   Settings2Icon,
   ShieldCheckIcon,
   SmartphoneIcon,
   WrenchIcon,
   XIcon,
+  WaypointsIcon,
 } from "lucide-react";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -531,34 +531,33 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
                       <div role="group" aria-labelledby={`settings-nav-group-${index}`}>
                         <SidebarMenu>
-                          {group.paths
-                            .filter((to) => to !== "/settings/gentle-ai" || gentleAiVisible)
-                            .map((to) => {
-                              const Icon = SETTINGS_SECTION_ICONS[to];
-                              const isActive = activePath === to || activePath.startsWith(`${to}/`);
-                              return (
-                                <SidebarMenuItem key={to}>
-                                  <SidebarMenuButton
-                                    data-settings-section={to}
-                                    aria-current={isActive ? "page" : undefined}
-                                    isActive={isActive}
-                                    onPointerEnter={() => preloadSection(to)}
-                                    onFocus={() => preloadSection(to)}
-                                    onClick={() => handleSectionClick(to)}
+                          {group.paths.map((to) => {
+                            if (to === "/settings/gentle-ai" && !gentleAiVisible) return null;
+                            const Icon = SETTINGS_SECTION_ICONS[to];
+                            const isActive = activePath === to || activePath.startsWith(`${to}/`);
+                            return (
+                              <SidebarMenuItem key={to}>
+                                <SidebarMenuButton
+                                  data-settings-section={to}
+                                  aria-current={isActive ? "page" : undefined}
+                                  isActive={isActive}
+                                  onPointerEnter={() => preloadSection(to)}
+                                  onFocus={() => preloadSection(to)}
+                                  onClick={() => handleSectionClick(to)}
+                                >
+                                  <Icon />
+                                  <span
+                                    className={cn(
+                                      "truncate",
+                                      !compactSearchOpen && "max-md:sr-only",
+                                    )}
                                   >
-                                    <Icon />
-                                    <span
-                                      className={cn(
-                                        "truncate",
-                                        !compactSearchOpen && "max-md:sr-only",
-                                      )}
-                                    >
-                                      {m(SETTINGS_NAV_LABELS[to])}
-                                    </span>
-                                  </SidebarMenuButton>
-                                </SidebarMenuItem>
-                              );
-                            })}
+                                    {m(SETTINGS_NAV_LABELS[to])}
+                                  </span>
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            );
+                          })}
                         </SidebarMenu>
                       </div>
                     </div>

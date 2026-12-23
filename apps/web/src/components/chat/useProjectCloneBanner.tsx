@@ -1,6 +1,7 @@
 import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { MessageResolver } from "~/i18n/messages";
+
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
   isAtomCommandInterrupted,
@@ -19,11 +20,11 @@ import {
 } from "@t3tools/contracts/projectClone";
 import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
 import {
-  dismissMachineStart,
   dismissProjectFileCopy,
+  useProjectFileCopy,
+  dismissMachineStart,
   retryMachineStart,
   useMachineStartJob,
-  useProjectFileCopy,
   type MachineStartJob,
 } from "../../lib/addProjectToMachine";
 import { machineStartRows } from "../../lib/machineStartSteps";

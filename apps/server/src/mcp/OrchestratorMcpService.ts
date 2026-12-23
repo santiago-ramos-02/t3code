@@ -2,12 +2,12 @@ import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 import {
   CommandId,
-  type RunId,
   MessageId,
   NodeId,
   TurnItemId,
-  type ProjectId,
   ThreadId,
+  type RunId,
+  type ProjectId,
 } from "@t3tools/contracts/baseSchemas";
 import type { BoatError } from "@t3tools/contracts/boat";
 import { gentleAiEnabled, type GentleAiStatus } from "@t3tools/contracts/gentleAi";
@@ -16,6 +16,9 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   sideChatContextThreadId,
   idleCompactionOf,
+  isOrchestrationV2WorkActive,
+  latestProviderTurnForAttempt,
+  liveQuestionRequestIds,
   type OrchestrationV2ForceStopThreadResult,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
@@ -23,13 +26,12 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
-  isOrchestrationV2WorkActive,
-  latestProviderTurnForAttempt,
-  liveQuestionRequestIds,
 } from "@t3tools/contracts/orchestrationV2";
 import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpFailure,
+  orchestratorMcpThreadMovedTo,
+  orchestratorMcpThreadReadOnly,
   type OrchestratorMcpCapabilitiesInput,
   type OrchestratorMcpCapabilitiesResult,
   type OrchestratorMcpModelOption,
@@ -66,14 +68,12 @@ import {
   type OrchestratorMcpThreadTimelineItem,
   type OrchestratorMcpThreadWaitInput,
   type OrchestratorMcpThreadWaitResult,
-  orchestratorMcpThreadMovedTo,
-  orchestratorMcpThreadReadOnly,
 } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
   type ProviderInteractionMode,
-  ProviderRequestKind,
   type RuntimeMode,
+  ProviderRequestKind,
 } from "@t3tools/contracts/providerPolicy";
 import {
   type ScheduledTask,
@@ -119,10 +119,10 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import * as BoatLinks from "../boat/BoatLinks.ts";
 import * as BoatMachines from "../boat/BoatMachines.ts";
 import * as GentleAi from "../gentleAi/GentleAi.ts";
+
 import * as ServerConfig from "../config.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";

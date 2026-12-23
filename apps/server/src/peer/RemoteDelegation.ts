@@ -1,9 +1,9 @@
 import {
   CommandId,
-  type EnvironmentId,
   MessageId,
   NodeId,
   RuntimeRequestId,
+  type EnvironmentId,
   type ProjectId,
   type RunId,
   type ThreadId,
@@ -379,13 +379,6 @@ const make = Effect.gen(function* () {
       // Both are scoped to the provider session, as every key a caller passes is:
       // the forwarder scopes the launch's, and the record's names it.
       const key = input.clientRequestId ?? (yield* random.uuidV4());
-      // An explicit strategy wins. Otherwise a remote worktree branches from the peer project's default branch, fetching only its configured remote.
-      // Shared is explicit so the peer's own new-thread default (possibly worktree) does not apply.
-      const launchWorkspaceStrategy =
-        workspaceStrategy ??
-        (input.isolation === "worktree"
-          ? { type: "worktree" as const, startFromOrigin: true }
-          : { type: "root" as const });
       const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
       const launched = yield* forwarding
@@ -395,7 +388,13 @@ const make = Effect.gen(function* () {
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),
-          workspaceStrategy: launchWorkspaceStrategy,
+          // A remote worktree branches from the peer project's default branch, fetching only its configured remote.
+          // Shared is explicit so the peer's own new-thread default (possibly worktree) does not apply.
+          workspaceStrategy:
+            workspaceStrategy ??
+            (input.isolation === "worktree"
+              ? { type: "worktree" as const, startFromOrigin: true }
+              : { type: "root" as const }),
           message: task,
           clientRequestId: `delegate:${scope.thread.threadId}:${key}`,
           // The thread there shows it is this thread's subagent, with a way back.
