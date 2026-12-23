@@ -6,15 +6,15 @@ import {
   gentleStopProgressAfterCancel,
   readGentleCancelledAgent,
   type GentleStopProgress,
-  type GentleSubagentBarTarget,
-  type GentleSubagentProjection,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
-import { EnvironmentId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { useState, type ReactNode } from "react";
 import { Text } from "nitro-ui-renderer";
 
 import { useMessages } from "../../../../i18n/messages.ts";
+import { environmentThreadDetails } from "../../../../state/threads.ts";
 import { useGentleDesktopState } from "../../../../state/gentleDesktop.ts";
 import { Button } from "../../../../ui/Button.tsx";
 import { useTheme } from "../../../../ui/theme.ts";
@@ -25,18 +25,14 @@ import { useGentleCall } from "./useGentleAgentReads.ts";
  * the subagent is queued or running, and the notice above the bar when Stop fails. Both are null
  * for any other thread, or for a session whose Gentle Shell lacks the method.
  */
-export function useGentleSubagentBar(input: {
-  readonly environmentId: EnvironmentId | null;
-  readonly projection: GentleSubagentProjection | null;
-}): { readonly action: ReactNode; readonly panel: ReactNode } {
-  const target =
-    input.environmentId === null || input.projection === null
-      ? null
-      : deriveGentleSubagentBarTarget(input.projection);
-  return useBarForTarget(input.environmentId ?? NO_ENVIRONMENT, target);
-}
-
-function useBarForTarget(environmentId: EnvironmentId, target: GentleSubagentBarTarget | null) {
+export function useGentleSubagentBar(threadRef: ScopedThreadRef): {
+  readonly action: ReactNode;
+  readonly panel: ReactNode;
+} {
+  const { environmentId } = threadRef;
+  const target = useAtomValue(
+    environmentThreadDetails.structureValueAtom(threadRef, deriveGentleSubagentBarTarget),
+  );
   const m = useMessages();
   const theme = useTheme();
   // Hooks run for every thread; a target of null makes the state hook ignore the placeholder.
@@ -85,6 +81,3 @@ function useBarForTarget(environmentId: EnvironmentId, target: GentleSubagentBar
       ),
   };
 }
-
-/** Stands in while there is no Gentle subagent; the state hook ignores it when disabled. */
-const NO_ENVIRONMENT = EnvironmentId.make("gentle-desktop-no-environment");

@@ -6,13 +6,13 @@ import {
   readGentleCancelledAgent,
   type GentleStopProgress,
   type GentleSubagentBarTarget,
-  type GentleSubagentProjection,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
-import { type EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId, type ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { SquareIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useThreadStructureValue } from "~/state/entities";
 import { useGentleDesktopState } from "~/state/gentleDesktop";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
@@ -24,13 +24,14 @@ import { useGentleCall } from "./useGentleAgentReads";
  * running. Nothing renders for any other thread, or for a session whose Gentle Shell lacks the
  * method.
  */
-export function GentleSubagentActions(props: {
-  readonly environmentId: EnvironmentId;
-  readonly projection: GentleSubagentProjection | null;
+export function GentleSubagentActions({
+  threadRef,
+}: {
+  readonly threadRef: ScopedThreadRef | null;
 }) {
-  const target = props.projection === null ? null : deriveGentleSubagentBarTarget(props.projection);
-  return target === null ? null : (
-    <GentleSubagentControls environmentId={props.environmentId} target={target} />
+  const target = useThreadStructureValue(threadRef, deriveGentleSubagentBarTarget);
+  return target === null || threadRef === null ? null : (
+    <GentleSubagentControls environmentId={threadRef.environmentId} target={target} />
   );
 }
 

@@ -21,6 +21,7 @@ import * as Ref from "effect/Ref";
 
 import * as BoatLinks from "../boat/BoatLinks.ts";
 import * as BoatMachines from "../boat/BoatMachines.ts";
+import * as ServerConfig from "../config.ts";
 import * as GentleAi from "../gentleAi/GentleAi.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -39,7 +40,12 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 // Fork-only coverage: delegation that Gentle AI owns, and delegation to Boat machines.
 // The upstream OrchestratorMcpService tests run on real layers; these script fork services.
 
+const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-fork-" }).pipe(
+  Layer.provide(NodeServices.layer),
+);
+
 const layerOrchestratorServiceWithoutGentleAi = OrchestratorMcpService.layer.pipe(
+  Layer.provide(layerConfig),
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
   Layer.provide(Layer.mock(BoatMachines.BoatMachines)({})),
@@ -525,6 +531,7 @@ describe("OrchestratorMcpService Boat machine delegation", () => {
       }).pipe(
         Effect.provide(
           OrchestratorMcpService.layer.pipe(
+            Layer.provide(layerConfig),
             Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
             Layer.provide(
               Layer.mock(GentleAi.GentleAi)({

@@ -63,9 +63,9 @@ export interface GentleSubagentProjection {
  * exactly that agent. Reviewers and other providers' subagents carry other ids and get none.
  */
 export function deriveGentleSubagentBarTarget(
-  projection: GentleSubagentProjection,
+  projection: GentleSubagentProjection | null,
 ): GentleSubagentBarTarget | null {
-  if (!isProviderNativeSubagentThread(projection.thread)) return null;
+  if (projection === null || !isProviderNativeSubagentThread(projection.thread)) return null;
   const node = projection.nodes.findLast(
     (candidate) => candidate.kind === "root_turn" && candidate.runId === null,
   );
