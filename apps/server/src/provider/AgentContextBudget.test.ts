@@ -16,8 +16,8 @@ import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+
 import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -112,7 +112,7 @@ import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
-import budget from "./agentContextBudget.json" with { type: "json" };
+import budget from "./agentContextBudget.fork.json" with { type: "json" };
 
 const layerOfflineHttpClient = Layer.succeed(
   HttpClient.HttpClient,
@@ -398,7 +398,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
 
       expect(
         measured,
-        "Set agentContextBudget.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",
+        "Set agentContextBudget.fork.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",
       ).toEqual(budget);
     }),
   );
