@@ -80,7 +80,10 @@ describe("diagram edits", () => {
 
   it("replays unsent edits on the agent's newer version and counts those that no longer fit", () => {
     const edits = editDiagram(openDiagramEdits(first), [renameApi, moveDb]);
-    const second = next(first, { nodes: [{ id: "cache" }], remove: { nodes: ["db"] } });
+    const second = next(first, {
+      nodes: [{ id: "cache", label: "cache" }],
+      remove: { nodes: ["db"] },
+    });
     const rebased = receiveDiagram(edits, second);
     expect(rebased).toMatchObject({ version: 2, dropped: 1, undo: [] });
     expect(pendingDiagramChanges(rebased)).toEqual([renameApi]);
@@ -98,7 +101,10 @@ describe("diagram edits", () => {
       expect(edits).toMatchObject({ version: 2, send: { status: "sent" } });
       expect(pendingDiagramChanges(edits)).toEqual([moveDb]);
       expect(edits.undo).toHaveLength(2);
-      const answered = receiveDiagram(edits, next(echo, { nodes: [{ id: "cache" }] }));
+      const answered = receiveDiagram(
+        edits,
+        next(echo, { nodes: [{ id: "cache", label: "cache" }] }),
+      );
       expect(answered.send).toEqual({ status: "idle" });
     }
   });

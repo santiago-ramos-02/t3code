@@ -53,6 +53,16 @@ const layoutAdvice = (spec: DiagramSpec) => {
     : ` ${notes.join(" ")} If an update makes this clearer, make one; never change what the diagram says just to tidy it.`;
 };
 
+/** What read tells about each of several diagrams, which in full could be far too much. */
+const listed = (diagrams: ReadonlyArray<ThreadDiagram>) =>
+  [
+    `This thread has ${diagrams.length} diagrams; read one by its id to see its parts:`,
+    ...diagrams.map(
+      (diagram) =>
+        `- "${diagram.title}" (${diagram.id}, v${diagram.version}): ${sizeOf(diagram.spec)}`,
+    ),
+  ].join("\n");
+
 const shown = (diagram: ThreadDiagram, verb: string) => ({
   diagram: { id: diagram.id, title: diagram.title, version: diagram.version },
   message: `Diagram "${diagram.title}" (${diagram.id}, v${diagram.version}) is ${verb}: ${sizeOf(diagram.spec)}. The user sees it and can edit it; don't restate it.${layoutAdvice(diagram.spec)}`,
@@ -72,6 +82,7 @@ export const layer = McpToolAccess.toLayer(DiagramToolkit, {
         if (input.id !== undefined && found.length === 0) {
           return yield* Diagrams.missingDiagram(input.id, all);
         }
+        if (found.length > 1) return { message: listed(found) };
         return {
           diagrams: found,
           message: found.length === 0 ? "This thread has no diagrams." : "Current state.",
@@ -104,28 +115,34 @@ export const layer = McpToolAccess.toLayer(DiagramToolkit, {
         );
       }
 
-      const { id, patch, spec, title } = input;
+      const { id, patch, title, version } = input;
       if (id === undefined) return yield* refuse(`${input.action} needs the diagram's "id".`);
       if (input.action === "close") {
         yield* diagrams.remove(threadId, id);
         return { message: `Closed the diagram ${id}.` };
       }
-      if (patch === undefined && spec === undefined && title === undefined) {
+      if (input.spec !== undefined) {
+        return yield* refuse(
+          'update takes a "patch" with only what changes, not a "spec": a whole spec would undo what the user changed.',
+        );
+      }
+      if (patch === undefined && title === undefined) {
         return yield* refuse('update needs a "patch".');
       }
+      if (version === undefined) {
+        return yield* refuse(
+          "update needs the \"version\" you last saw of the diagram, so it can't undo a change you haven't seen. Read it if you are unsure.",
+        );
+      }
       const root = yield* workspaceRoot();
-      return shown(
-        yield* diagrams.update({
-          threadId,
-          id,
-          title,
-          change: (current) =>
-            spec === undefined
-              ? patchDiagram(current, patch ?? {}, root)
-              : parseDiagram(spec, root),
-        }),
-        "updated",
-      );
+      const updated = yield* diagrams.update({
+        threadId,
+        id,
+        version,
+        title,
+        change: (current) => patchDiagram(current, patch ?? {}, root),
+      });
+      return shown(updated, updated.version === version ? "unchanged" : "updated");
     }).pipe(Effect.mapError((error) => (error._tag === "DiagramError" ? toFailure(error) : error))),
   ),
 });

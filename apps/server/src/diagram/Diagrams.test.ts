@@ -45,17 +45,27 @@ describe("Diagrams", () => {
       const updated = yield* diagrams.update({
         threadId,
         id: "shop-system",
+        version: 1,
         change: (current) => patchDiagram(current, { nodes: [{ id: "db", label: "DB" }] }),
       });
       assert.strictEqual(updated.version, 2);
-      const again = yield* diagrams.show({ threadId, id: "shop-system", spec: shop });
-      assert.deepInclude(again, { title: "Shop system", version: 3 });
-      assert.lengthOf(yield* diagrams.list(threadId), 1);
+      const again = yield* Effect.flip(diagrams.show({ threadId, id: "shop-system", spec: shop }));
+      assert.include(again.message, 'already has the diagram "shop-system" (v2)');
+      assert.deepEqual(yield* diagrams.list(threadId), [updated]);
+
+      const same = yield* diagrams.update({
+        threadId,
+        id: "shop-system",
+        version: 2,
+        change: (current) => patchDiagram(current, { nodes: [{ id: "db", label: "DB" }] }),
+      });
+      assert.deepEqual(same, updated);
 
       const bad = yield* Effect.flip(
         diagrams.update({
           threadId,
           id: "shop-system",
+          version: 2,
           change: (current) => patchDiagram(current, { edges: [{ from: "api", to: "ghost" }] }),
         }),
       );
@@ -83,6 +93,29 @@ describe("Diagrams", () => {
       assert.strictEqual(stale.code, "stale");
       assert.include(stale.message, "now v2");
       assert.lengthOf(messages, 1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("refuses an agent's update of a version the user has changed since", () =>
+    Effect.gen(function* () {
+      const diagrams = yield* Diagrams.Diagrams;
+      yield* diagrams.show({ threadId, id: "shop", title: "Shop", spec: shop });
+      const edited = yield* diagrams.send(
+        { threadId, id: "shop", version: 1, changes: [connect] },
+        () => Effect.void,
+      );
+      const drop = (version: number) =>
+        diagrams.update({
+          threadId,
+          id: "shop",
+          version,
+          change: (current) => patchDiagram(current, { remove: { nodes: ["cache"] } }),
+        });
+      const stale = yield* Effect.flip(drop(1));
+      assert.strictEqual(stale.code, "stale");
+      assert.include(stale.message, "now v2, last changed by the user");
+      assert.deepEqual(yield* diagrams.list(threadId), [edited]);
+      assert.strictEqual((yield* drop(2)).version, 3);
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -135,7 +168,13 @@ describe("Diagrams", () => {
       yield* Effect.yieldNow;
       yield* diagrams.show({ threadId, id: "shop", spec: shop });
       yield* diagrams.copy(threadId, fork);
-      yield* diagrams.show({ threadId, id: "shop", spec: shop });
+      yield* diagrams.update({
+        threadId,
+        id: "shop",
+        version: 1,
+        title: "Shop",
+        change: (current) => ({ ok: true, spec: current }),
+      });
       const versions = yield* Fiber.join(seen);
       assert.deepEqual(versions.at(-1), [2]);
       yield* diagrams.forget(threadId);

@@ -1941,10 +1941,17 @@ export const t3Default = (
         htmlRender: { attachmentId: "att-1", title: input.title ?? "Visual", height: 560 },
         message: HTML_RENDERED,
       };
-    case "t3_diagram":
-      return input.action === "read"
-        ? { diagrams: [], message: "This thread has no diagrams." }
-        : { message: `Diagram ${input.id ?? "system"} is on the user's canvas.` };
+    case "t3_diagram": {
+      if (input.action === "read") {
+        return { diagrams: [], message: "This thread has no diagrams." };
+      }
+      const id = String(input.id ?? "system");
+      const version = Number(input.version ?? 0) + 1;
+      return {
+        diagram: { id, title: String(input.title ?? id), version },
+        message: `Diagram ${id} (v${version}) is on the user's canvas.`,
+      };
+    }
     case "preview_status":
       return {
         available: false,

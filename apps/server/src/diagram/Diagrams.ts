@@ -26,6 +26,7 @@ import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -45,16 +46,18 @@ export class Diagrams extends Context.Service<
       threadId: ThreadId,
     ) => Effect.Effect<ReadonlyArray<ThreadDiagram>, DiagramError>;
     readonly subscribe: (threadId: ThreadId) => Stream.Stream<ThreadDiagrams>;
-    /** An agent's diagram, replacing the thread's one with the same id. */
+    /** A new diagram by an agent. */
     readonly show: (input: {
       readonly threadId: ThreadId;
       readonly id?: string | undefined;
       readonly title?: string | undefined;
       readonly spec: DiagramSpec;
     }) => Effect.Effect<ThreadDiagram, DiagramError>;
+    /** An agent's change to version `version`; refused when someone changed the diagram since. */
     readonly update: (input: {
       readonly threadId: ThreadId;
       readonly id: string;
+      readonly version: number;
       readonly title?: string | undefined;
       readonly change: (spec: DiagramSpec) => DiagramParseResult;
     }) => Effect.Effect<ThreadDiagram, DiagramError>;
@@ -243,15 +246,21 @@ const make = Effect.gen(function* () {
             ? freshDiagramId(input.title ?? UNTITLED, "diagram", diagrams)
             : freshDiagramId(input.id, "diagram", []);
         const existing = diagrams.find((item) => item.id === id);
-        if (existing === undefined) yield* roomFor(diagrams);
+        if (existing !== undefined) {
+          return yield* fail(
+            "invalid",
+            `This thread already has the diagram "${id}" (v${existing.version}). Update that one, or show a new one under another id.`,
+          );
+        }
+        yield* roomFor(diagrams);
         const diagram = yield* stamped({
           id,
-          title: titled(input.title, existing?.title ?? UNTITLED),
-          version: (existing?.version ?? 0) + 1,
+          title: titled(input.title, UNTITLED),
+          version: 1,
           spec: input.spec,
           updatedBy: "agent",
         });
-        yield* writeThread(input.threadId, [...diagrams.filter((item) => item.id !== id), diagram]);
+        yield* writeThread(input.threadId, [...diagrams, diagram]);
         return diagram;
       }),
     ),
@@ -274,11 +283,20 @@ const make = Effect.gen(function* () {
         const diagrams = yield* readThread(input.threadId);
         const current = diagrams.find((item) => item.id === input.id);
         if (current === undefined) return yield* missingDiagram(input.id, diagrams);
+        if (current.version !== input.version) {
+          return yield* fail(
+            "stale",
+            `Nothing was changed: "${current.id}" is now v${current.version}, last changed by ${current.updatedBy === "user" ? "the user" : "an agent"}, not v${input.version}. Read it, then send the update that still fits with version ${current.version}.`,
+          );
+        }
+        const title = titled(input.title, current.title);
+        const spec = yield* checked(input.change(current.spec));
+        if (title === current.title && Equal.equals(spec, current.spec)) return current;
         const diagram = yield* stamped({
           ...current,
-          title: titled(input.title, current.title),
+          title,
           version: current.version + 1,
-          spec: yield* checked(input.change(current.spec)),
+          spec,
           updatedBy: "agent",
         });
         yield* replace(input.threadId, diagrams, diagram);

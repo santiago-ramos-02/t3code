@@ -18,19 +18,22 @@ const DiagramTool = Tool.make(DIAGRAM_TOOL_NAME, {
 
 show: \`spec\` {direction?: "LR"|"TB", groups?: [{id, label, description?, color?}], nodes: [{id, label, kind, group?, description, tech?, status?, ref?, color?, icon?}], edges: [{from, to, label, style?}]}. kind: service, database, queue, cache, client (people and apps that start the flow), external (systems you don't own), storage, function, note. status: planned, existing, deprecated, risk. style: sync, async, data, dependency. ids are short stable slugs. description: one line on what the part does. Edge labels: short verb phrases ("Reads orders"). ref {path, line?, endLine?} opens the part's code; add one for each part that has code here. Leave out x and y; the layout places parts.
 
-update: \`patch\` with only what changes; nodes, groups and edges merge by id, null clears a field, remove: {nodes?, groups?, edges?} takes ids. Update a diagram already shown instead of showing another.
+update: \`version\` you last saw and \`patch\` {direction?, groups?, nodes?, edges?, remove?: {nodes?, groups?, edges?}} with only what changes. Items merge by id, null clears a field, remove takes ids. An edge's id is "from->to" unless you gave one. Update a diagram already shown instead of showing another. Refused as changed meanwhile: read it, then update what still fits.
 
 The user's edits arrive as a message "I edited the diagram …". They are already applied and they decide: read the diagram, build on them, never undo them.`,
   parameters: Schema.Struct({
     action: Schema.Literals(["show", "update", "read", "close"]),
     id: Schema.optional(
       Schema.String.annotate({
-        description: "Stable slug. Omit with read to get every diagram here.",
+        description: "Stable slug. Omit with read to list the diagrams here.",
       }),
     ),
     title: Schema.optional(Schema.String),
     spec: Schema.optional(LooseObject.annotate({ description: "With show." })),
     patch: Schema.optional(LooseObject.annotate({ description: "With update." })),
+    version: Schema.optional(
+      Schema.Number.annotate({ description: "With update: the version you last saw." }),
+    ),
     userAsked: Schema.optional(
       Schema.Boolean.annotate({
         description: "With show: true when the user asked for a diagram or drawing.",

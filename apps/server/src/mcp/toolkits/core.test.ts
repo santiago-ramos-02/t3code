@@ -272,15 +272,21 @@ it.effect(
       ).toEqual({ id: "shop", title: "Shop", version: 1 });
 
       // The user already asked for this one, so changing it needs no second ask.
-      const updated = yield* call({
-        action: "update",
-        id: "shop",
-        patch: { edges: [{ from: "api", to: "db", label: "Reads orders" }] },
-      });
+      const edges = [{ from: "api", to: "db", label: "Reads orders" }];
+      const change = { action: "update", id: "shop", patch: { edges } };
+      expect(declaredFailure(yield* call(change))).toMatchObject({ code: "invalid_request" });
+      const whole = { action: "update", id: "shop", version: 1, spec: show.spec };
+      expect(declaredFailure(yield* call(whole))).toMatchObject({ code: "invalid_request" });
+      const updated = yield* call({ ...change, version: 1 });
       expect(updated.structuredContent).toMatchObject({ diagram: { id: "shop", version: 2 } });
       const read = yield* call({ action: "read" });
       expect(read.structuredContent).toMatchObject({
         diagrams: [{ id: "shop", spec: { edges: [{ from: "api", to: "db" }] } }],
+      });
+      yield* call({ ...show, title: "Payments", userAsked: true });
+      const names = yield* call({ action: "read" });
+      expect(names.structuredContent).toEqual({
+        message: expect.stringMatching(/"Shop" \(shop, v2\).*\n.*"Payments" \(payments, v1\)/),
       });
       yield* call({ action: "close", id: "shop" });
       expect(declaredFailure(yield* call({ action: "read", id: "shop" }))).toMatchObject({

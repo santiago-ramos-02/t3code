@@ -86,7 +86,7 @@ describe("parseDiagram", () => {
         nodes: [{ id: "api", group: "core" }, { id: "api" }, { label: "x" }],
         edges: [
           { from: "api", to: "db" },
-          { id: "e", from: "api", to: "api" },
+          { id: "e", from: "api", to: "api", style: "wavy" },
           { id: "e", from: "api", to: "api" },
         ],
       }),
@@ -96,22 +96,30 @@ describe("parseDiagram", () => {
       'duplicate node id "api"',
       "node #3 has no id",
       'edge "api->db": node "db" does not exist',
+      expect.stringMatching(/^edge "e": unknown style "wavy" \(use sync, async, /),
       'duplicate edge id "e"',
     ]);
     expect(errors({ nodes: Array.from({ length: 250 }, (_, id) => ({ id })) })).toEqual([
       "too many nodes (250, at most 200)",
     ]);
+    expect(
+      errors({ direction: "up", nodes: [{ id: "a", kind: "spaceship", status: "meh" }] }),
+    ).toEqual([
+      expect.stringMatching(/^node "a": unknown kind "spaceship" \(use service, /),
+      'node "a": unknown status "meh" (use planned, existing, deprecated, risk)',
+      'unknown direction "up" (use LR, TB)',
+    ]);
   });
 
-  it("falls back to defaults for unknown looks and generates edge ids around explicit ones", () => {
+  it("drops unknown looks and generates edge ids around explicit ones", () => {
     const spec = diagram({
       direction: "tb",
       nodes: [
-        { id: 1, label: "  ", kind: "spaceship", status: "meh", x: 10, color: "#f00" },
+        { id: 1, label: "  ", x: 10, color: "#f00", icon: "spaceship" },
         { id: "b", label: "x".repeat(100), kind: "Database", x: 1.4, y: 2.6, icon: "lambda" },
       ],
       edges: [
-        { from: 1, to: "b", style: "weird" },
+        { from: 1, to: "b" },
         { from: "1", to: "b", label: "" },
         { id: "1->b#3", from: "b", to: "1", style: "async", color: "orange" },
         { from: "1", to: "b" },
@@ -150,7 +158,7 @@ describe("patchDiagram", () => {
     const result = patchDiagram(shop, {
       nodes: [
         { id: "db", tech: "Postgres", description: null },
-        { id: "cache", kind: "cache" },
+        { id: "cache", label: "Cache", kind: "cache" },
       ],
       edges: [
         { from: "api", to: "db", label: "reads and writes" },
@@ -167,7 +175,7 @@ describe("patchDiagram", () => {
           { id: "api", label: "API", kind: "service", tech: "Go", status: "risk" },
           { id: "db", label: "Orders DB", kind: "database", tech: "Postgres" },
           { id: "queue", label: "Queue", kind: "queue" },
-          { id: "cache", label: "cache", kind: "cache" },
+          { id: "cache", label: "Cache", kind: "cache" },
         ],
         edges: [
           { id: "api->db", from: "api", to: "db", label: "reads and writes", style: "sync" },
@@ -176,6 +184,45 @@ describe("patchDiagram", () => {
         ],
       },
     });
+  });
+});
+
+describe("patchDiagram refusals", () => {
+  const twice = diagram({
+    nodes: [{ id: "a" }, { id: "b" }],
+    edges: [
+      { from: "a", to: "b" },
+      { from: "a", to: "b", style: "async" },
+    ],
+  });
+  const removeShape = 'patch "remove" must be {nodes?, groups?, edges?}, each an array of ids';
+
+  it.each<[unknown, string]>([
+    [{ spec: {} }, "a patch has only direction, groups, nodes, edges, remove, not spec"],
+    [{ remove: ["a"] }, removeShape],
+    [{ remove: { nodes: "a" } }, removeShape],
+    [{ remove: { node: ["a"] } }, removeShape],
+    [{ remove: { edges: ["b->a"] } }, 'remove: there is no edge "b->a"'],
+    [
+      { nodes: [{ id: "c", status: "risk" }] },
+      'there is no node "c" to change; a new one needs a label',
+    ],
+    [{ edges: [{ id: "c", label: "x" }] }, 'edge "c" needs both "from" and "to"'],
+    [
+      { edges: [{ from: "a", to: "b", label: "x" }] },
+      'several edges go from "a" to "b": name one by its id (a->b, a->b#2)',
+    ],
+  ])("%j", (patch, error) => {
+    expect(patchDiagram(twice, patch)).toEqual({ ok: false, errors: [error] });
+  });
+
+  it("finds edges between long ids again by the id they were given", () => {
+    const ends = { from: "a".repeat(60), to: "b".repeat(60) };
+    const long = diagram({ nodes: [{ id: ends.from }, { id: ends.to }], edges: [ends, ends] });
+    for (const { id } of long.edges) {
+      const result = patchDiagram(long, { edges: [{ id, label: "x" }] });
+      expect(result.ok && result.spec.edges.find((edge) => edge.id === id)?.label).toBe("x");
+    }
   });
 });
 
