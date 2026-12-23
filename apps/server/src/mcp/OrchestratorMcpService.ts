@@ -362,12 +362,12 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
 }
 
 const GENTLE_AI_DELEGATION =
-  "Gentle AI orchestrates this thread, so its own subagents run delegated work. Turn Gentle AI off for this thread to delegate through T3 Code. Tasks on a Boat machine (delegate_task with machine) still run.";
+  "Gentle AI orchestrates this thread, so its own subagents run the work that stays on this thread's provider. Use your native subagents for it. delegate_task runs tasks on any other provider (target.providerInstanceId) or on a Boat machine (machine).";
 
 /**
- * Whether the Gentle AI orchestrator runs this thread, on any harness Gentle AI set up, where its
- * own subagents own delegated work and T3 Code starts no child tasks. Gentle AI is on unless the
- * thread turns it off.
+ * Whether the Gentle AI orchestrator runs this thread, on any harness Gentle AI set up. Its own
+ * subagents then own the work delegated to the thread's provider; they cannot run on another one,
+ * so T3 Code still starts those tasks. Gentle AI is on unless the thread turns it off.
  */
 function gentleAiOwnsDelegation(
   thread: Pick<OrchestrationV2ThreadProjection["thread"], "modelSelection">,
@@ -3396,7 +3396,9 @@ const make = Effect.gen(function* () {
               enabledForCaller(provider) ? provider : { ...provider, enabled: false },
               orchestrationCapableInstanceIds.has(provider.instanceId),
             ),
-            ...(gentleAiDelegation ? [GENTLE_AI_DELEGATION] : []),
+            ...(gentleAiDelegation && provider.instanceId === inherited?.instanceId
+              ? [GENTLE_AI_DELEGATION]
+              : []),
           ];
           const isFavorite = (model: ServerProviderModel) =>
             (settings.favorites ?? []).some(
@@ -3439,7 +3441,7 @@ const make = Effect.gen(function* () {
           };
         }),
         features: {
-          appOwnedSubagents: !gentleAiDelegation,
+          appOwnedSubagents: true,
           asyncPolling: true,
           cancellation: true,
           batchThreadCreation: true,
@@ -3526,9 +3528,6 @@ const make = Effect.gen(function* () {
         );
       }
       const providers = yield* loadProviders;
-      if (gentleAiOwnsDelegation(parent.thread, providers, yield* gentleAi.current)) {
-        return yield* failure("delegation_owned_by_gentle_ai", GENTLE_AI_DELEGATION);
-      }
       const key = yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({
         scope,
@@ -3544,6 +3543,12 @@ const make = Effect.gen(function* () {
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
+      if (
+        target.modelSelection.instanceId === parent.thread.modelSelection.instanceId &&
+        gentleAiOwnsDelegation(parent.thread, providers, yield* gentleAi.current)
+      ) {
+        return yield* failure("delegation_owned_by_gentle_ai", GENTLE_AI_DELEGATION);
+      }
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,

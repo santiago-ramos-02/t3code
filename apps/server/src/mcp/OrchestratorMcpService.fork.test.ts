@@ -143,7 +143,7 @@ describe("OrchestratorMcpService Gentle AI delegation", () => {
       subagents,
     }) as unknown as OrchestrationV2ThreadProjection;
 
-  it.effect("leaves delegation to Gentle AI on a Pi thread that runs it, unless turned off", () =>
+  it.effect("leaves a Pi thread's own provider to Gentle AI, unless turned off", () =>
     Effect.gen(function* () {
       const piInstanceId = ProviderInstanceId.make("pi");
       const piSelection = (gentleAi: boolean | undefined) => ({
@@ -163,6 +163,7 @@ describe("OrchestratorMcpService Gentle AI delegation", () => {
           }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             getThreadRecords: () => Effect.succeed(parentProjection([], piSelection(gentleAi))),
+            hasReceipt: () => Effect.succeed(false),
           }),
           Layer.mock(ProviderRegistry.ProviderRegistry)({
             getProviders: Effect.succeed([
@@ -197,7 +198,6 @@ describe("OrchestratorMcpService Gentle AI delegation", () => {
               : yield* service
                   .delegateTask(scope, {
                     task: "Wait for the e2e log.",
-                    target: { providerInstanceId: codexInstanceId, model: "gpt-6-luna" },
                     mode: "async",
                     clientRequestId: `delegate-gentle-${String(gentleAi)}`,
                   })
@@ -210,18 +210,26 @@ describe("OrchestratorMcpService Gentle AI delegation", () => {
       for (const gentleAi of [undefined, true]) {
         const { capabilities, delegated } = yield* run(gentleAi);
         assert.equal(delegated?.code, "delegation_owned_by_gentle_ai");
-        assert.isFalse(capabilities.features.appOwnedSubagents);
-        assert.isTrue(capabilities.providers.every((provider) => !provider.canRunChildTask));
+        // Gentle AI's subagents cannot run on another provider, so that stays T3 Code's.
+        assert.deepEqual(
+          capabilities.providers.map((provider) => [
+            provider.providerInstanceId,
+            provider.canRunChildTask,
+          ]),
+          [
+            [piInstanceId, false],
+            [codexInstanceId, true],
+          ],
+        );
       }
 
       // With Gentle AI off, T3 Code delegates as usual.
       const { capabilities } = yield* run(false);
-      assert.isTrue(capabilities.features.appOwnedSubagents);
       assert.isTrue(capabilities.providers.every((provider) => provider.canRunChildTask));
     }),
   );
 
-  it.effect("leaves delegation to Gentle AI on any harness it set up", () =>
+  it.effect("leaves the thread's own provider to Gentle AI on any harness it set up", () =>
     Effect.gen(function* () {
       const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
       const claudeDriver = ProviderDriverKind.make("claudeAgent");
@@ -270,7 +278,7 @@ describe("OrchestratorMcpService Gentle AI delegation", () => {
         const delegated = yield* service
           .delegateTask(scope, {
             task: "Review the diff.",
-            target: { providerInstanceId: codexInstanceId, model: "gpt-6-luna" },
+            target: { providerInstanceId: claudeInstanceId, model: "claude-opus-5-5" },
             mode: "async",
             clientRequestId: "delegate-gentle-claude",
           })
@@ -390,6 +398,16 @@ describe("OrchestratorMcpService Boat machine delegation", () => {
     skills: [],
   };
 
+  const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
+  const claudeProvider: ServerProvider = {
+    ...codexProvider,
+    instanceId: claudeInstanceId,
+    driver: ProviderDriverKind.make("claudeAgent"),
+    models: [
+      { slug: "claude-opus-5-5", name: "claude-opus-5-5", isCustom: false, capabilities: null },
+    ],
+  };
+
   // Only the calls a machine delegation makes are implemented: any other call to a mock defects.
   const run = <A, E>(
     input: {
@@ -446,13 +464,14 @@ describe("OrchestratorMcpService Boat machine delegation", () => {
             ),
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([codexProvider]),
-          refreshInstance: () => Effect.succeed([codexProvider]),
+          getProviders: Effect.succeed([codexProvider, claudeProvider]),
+          refreshInstance: () => Effect.succeed([codexProvider, claudeProvider]),
+          refreshWorkspaceSnapshot: () => Effect.succeed([codexProvider, claudeProvider]),
         }),
         Layer.succeed(
           ProviderAdapterRegistry.ProviderAdapterRegistryV2,
           ProviderAdapterRegistry.ProviderAdapterRegistryV2.of({
-            list: () => Effect.succeed([codexInstanceId]),
+            list: () => Effect.succeed([codexInstanceId, claudeInstanceId]),
             get: (instanceId) =>
               Effect.succeed({
                 instanceId,
@@ -461,6 +480,7 @@ describe("OrchestratorMcpService Boat machine delegation", () => {
         ),
         Layer.mock(ProjectService.ProjectService)({
           getById: () => Effect.succeedSome({ id: projectId, workspaceRoot: "/repo" } as never),
+          workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
         }),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
@@ -586,6 +606,30 @@ describe("OrchestratorMcpService Boat machine delegation", () => {
           const result = yield* delegate(service);
           assert.equal(result.status, "running");
           assert.isDefined(delegated(yield* Ref.get(calls)));
+        }),
+    ),
+  );
+
+  it.effect("runs a task on another provider while Gentle AI owns the thread's own", () =>
+    run(
+      {
+        machines: [],
+        gentleAi: { ...GentleAi.NOT_INSTALLED, installed: true, drivers: [codexProvider.driver] },
+      },
+      (service, dispatched) =>
+        Effect.gen(function* () {
+          yield* service.delegateTask(scope, {
+            task: "Review the diff.",
+            target: { providerInstanceId: claudeInstanceId },
+            mode: "async",
+            clientRequestId: "delegate-gentle-other-provider",
+          });
+          const [command] = yield* Ref.get(dispatched);
+          assert.equal(command?.type, "delegated_task.request");
+          assert.deepEqual((command as DelegatedRequest).modelSelection, {
+            instanceId: claudeInstanceId,
+            model: "claude-opus-5-5",
+          });
         }),
     ),
   );
