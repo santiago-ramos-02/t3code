@@ -4,7 +4,7 @@ You and your agent can draw together: how a system fits together, a flowchart, a
 
 ## Starting a diagram
 
-- **Ask for one**, such as "draw how checkout works". Agents also draw one unasked when they explain how several parts fit together.
+- **Ask for one**, such as "draw how checkout works". Agents also draw one unasked when how several parts fit together is the point of their answer. Ask for a visualization instead and you get a [visual reply](./html-renders.md), which is a finished page rather than something you edit.
 - **Start your own** from **Diagrams** in the side panel's `+` menu, blank or from a template.
 
 To change when agents draw, open **Settings → Threads → Diagrams** and choose **Automatic**, **When I ask**, or **Off**.

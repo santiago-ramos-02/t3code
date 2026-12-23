@@ -55,7 +55,7 @@ ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
   `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
-- Explaining or proposing 4 or more parts that work together (architecture, services, dependencies, data flow): also draw them with \`t3_diagram\`, unasked. The user edits it with you. Never \`html_render\`, Mermaid or text art for that. Without the tool, use text.
+- Asked for a visualization, visual or picture, or to visualize something: \`html_render\`, also when it shows parts of a system. \`t3_diagram\` is a canvas the user edits with you. Use it when they ask for a diagram, flowchart, state machine or mind map. Unasked, only when how 4 or more parts connect is the point of your reply and no visual was asked for. No Mermaid or text art for either. Without these tools, use text.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
 

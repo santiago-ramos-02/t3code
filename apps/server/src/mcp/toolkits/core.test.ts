@@ -266,7 +266,13 @@ it.effect(
 
       yield* settings.updateSettings({ agentDiagrams: "asked" });
       expect(declaredFailure(yield* call(show))).toMatchObject({ code: "invalid_request" });
-      const drawn = yield* call({ ...show, userAsked: true });
+      expect(declaredFailure(yield* call({ ...show, asked: "nothing" }))).toMatchObject({
+        message: expect.stringContaining("only when they ask"),
+      });
+      expect(declaredFailure(yield* call({ ...show, asked: "visual" }))).toMatchObject({
+        message: expect.stringContaining("html_render"),
+      });
+      const drawn = yield* call({ ...show, asked: "diagram" });
       expect(
         diagramFromToolItem({ toolName: "mcp__t3-code__t3_diagram", output: drawn.content }),
       ).toEqual({ id: "shop", title: "Shop", version: 1 });
@@ -284,7 +290,7 @@ it.effect(
         diagrams: [{ id: "shop", spec: { edges: [{ from: "api", to: "db" }] } }],
       });
       const inside = { diagram: "shop", node: "api" };
-      yield* call({ ...show, title: "Payments", userAsked: true, inside });
+      yield* call({ ...show, title: "Payments", asked: "diagram", inside });
       const outer = yield* call({ action: "read", id: "shop" });
       expect(outer.structuredContent).toMatchObject({
         message: 'Current state. Diagrams inside its parts: api has "Payments" (payments, v1).',

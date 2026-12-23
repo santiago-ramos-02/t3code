@@ -103,12 +103,22 @@ export const layer = McpToolAccess.toLayer(DiagramToolkit, {
       }
 
       if (input.action === "show") {
+        if (input.asked === undefined) {
+          return yield* refuse(
+            'show needs "asked", from the user\'s words: "diagram", "visual" (a visualization, picture or chart) or "nothing".',
+          );
+        }
+        if (input.asked === "visual") {
+          return yield* refuse(
+            "The user asked for a visual, not a diagram to edit. Make it as a page: html_preview, then html_render.",
+          );
+        }
         const settings = yield* ServerSettings.ServerSettingsService;
         const mode = yield* settings.getSettings.pipe(
           Effect.map((current) => current.agentDiagrams),
           Effect.orElseSucceed(() => "asked" as const),
         );
-        if (mode === "asked" && input.userAsked !== true) {
+        if (mode === "asked" && input.asked === "nothing") {
           return yield* refuse(
             "The user wants diagrams only when they ask for one. Answer in text, and don't show one in this thread until they ask.",
           );
