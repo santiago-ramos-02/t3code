@@ -1,5 +1,5 @@
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
-import type { MemoryObservation } from "@t3tools/contracts";
+import type { MemoryObservation } from "@t3tools/contracts/memory";
 import { type M, mSource, part, plural, T, useGT, useMessages } from "gt-react";
 import {
   BlocksIcon,

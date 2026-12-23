@@ -1,5 +1,6 @@
 import { gentleAiAgentList, gentleAiModelAgent } from "@t3tools/client-runtime/gentle-ai";
-import type { ProviderInstanceId, ServerProviderModel } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { Link } from "@tanstack/react-router";
 import { BotIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";

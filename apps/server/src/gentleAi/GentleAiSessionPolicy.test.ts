@@ -1,10 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  GENTLE_AI_OPTION_ID,
-  ProviderInstanceId,
-  type ModelSelection,
-  type OrchestrationV2ProviderCapabilities,
-} from "@t3tools/contracts";
+import { GENTLE_AI_OPTION_ID } from "@t3tools/contracts/gentleAi";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import type { ProviderAdapter } from "@t3tools/provider-core/server/ProviderAdapter";

@@ -1,4 +1,4 @@
-import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
 import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import { isProviderCheckPending } from "./state/providerInstanceDisplay.ts";
@@ -28,7 +28,7 @@ function isAntigravitySignInUnchecked(provider: ServerProvider): boolean {
   );
 }
 
-export function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
+function getProviderStatusKey(provider: ServerProvider | undefined): ProviderStatusKey {
   if (provider && !provider.enabled) return "disabled";
   if (provider && isAntigravitySignInUnchecked(provider)) return "neutral";
   return provider?.status ?? "warning";

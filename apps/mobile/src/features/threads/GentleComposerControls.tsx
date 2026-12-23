@@ -1,10 +1,8 @@
-import { GENTLE_AI_OPTION_ID, gentleAiEnabled } from "@t3tools/contracts";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  PiGentleComposerState,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { GENTLE_AI_OPTION_ID, gentleAiEnabled } from "@t3tools/contracts/gentleAi";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { PiGentleComposerState } from "@t3tools/contracts/piGentle";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   GENTLE_ODD_NEW_SPEC_PROMPT,
   gentleOddContinuePrompt,

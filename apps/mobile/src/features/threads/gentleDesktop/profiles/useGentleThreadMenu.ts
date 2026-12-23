@@ -9,7 +9,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, type GentleDesktopCall, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GentleDesktopCall } from "@t3tools/contracts/gentleDesktop";
 import { select, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Alert } from "react-native";

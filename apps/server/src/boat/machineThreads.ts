@@ -7,32 +7,35 @@
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  BoatError,
-  CommandId,
   EnvironmentAuthorizationError,
+} from "@t3tools/contracts/auth";
+import {
+  CommandId,
+  type MessageId,
+  type ProjectId,
+  type RunId,
+  type ThreadId,
+  type TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { BoatError } from "@t3tools/contracts/boat";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadLaunchError,
-  type MessageId,
-  type ModelSelection,
   type OrchestrationV2RunStatus,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
   type OrchestrationV2TurnItemStatus,
-  type ProjectId,
-  type ProviderInteractionMode,
-  type RunId,
-  type RuntimeMode,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Rpc from "effect/rpc/Rpc";
 import type * as RpcClient from "effect/rpc/RpcClient";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -66,7 +69,10 @@ export const MACHINE_THREAD_SCOPES = [
   AuthOrchestrationOperateScope,
 ] as const;
 
-type MachineThreadRpcClient = RpcClient.FromGroup<typeof MachineThreadRpcs, RpcClientError>;
+type MachineThreadRpcClient = RpcClient.FromGroup<
+  typeof MachineThreadRpcs,
+  RpcClientError.RpcClientError
+>;
 
 /** One thing the machine's agent did in a run, in the order it did it. */
 export type MachineRunItem =

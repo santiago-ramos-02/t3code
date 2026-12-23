@@ -4,7 +4,8 @@
  * template's name. Used by the "make-template" machine action and `scripts/update-boat-template.ts`.
  * @module boat/boatTemplate
  */
-import { BoatError, GENTLE_PI_FORK_SOURCE } from "@t3tools/contracts";
+import { BoatError } from "@t3tools/contracts/boat";
+import { GENTLE_PI_FORK_SOURCE } from "@t3tools/contracts/piGentle";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";

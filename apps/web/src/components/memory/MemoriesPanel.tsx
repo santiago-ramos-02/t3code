@@ -1,4 +1,5 @@
-import type { MemoryObservation, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MemoryObservation } from "@t3tools/contracts/memory";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 

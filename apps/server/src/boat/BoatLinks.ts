@@ -1,4 +1,5 @@
-import { BoatError, type BoatDeletedMachine, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { BoatError, type BoatDeletedMachine } from "@t3tools/contracts/boat";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -3,7 +3,7 @@ import {
   DiagramNodeKind,
   type DiagramSpec,
   DiagramStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 import { diagramEdgeLook, diagramNodeLook } from "@t3tools/shared/diagram/style";
 import type { DiagramViewport } from "@t3tools/shared/diagram/view";
 import * as Schema from "effect/Schema";

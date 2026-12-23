@@ -11,18 +11,20 @@ import { hostUserHome } from "../hostUserHome.ts";
 import {
   GENTLE_AI_AGENT_DRIVERS,
   GENTLE_AI_PACKAGE,
-  GENTLE_AI_METHODS,
   GentleAiError,
-  ProviderDriverKind,
-  type GentleAiJob,
-  type GentleAiJobMethod,
-  type GentleAiQueryMethod,
   type GentleAiActionInput,
   type GentleAiActionResult,
   type GentleAiStatus,
+} from "@t3tools/contracts/gentleAi";
+import {
+  GENTLE_AI_METHODS,
+  type GentleAiJob,
+  type GentleAiJobMethod,
+  type GentleAiQueryMethod,
   type GentleAiUpdates,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Cache from "effect/Cache";

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { GentleDesktopError, ThreadId, type GentleDesktopReviewMode } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { GentleDesktopError, type GentleDesktopReviewMode } from "@t3tools/contracts/gentleDesktop";
 import {
   PiDesktopSessionRegistry,
   type PiDesktopEvent,

@@ -8,15 +8,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  GENTLE_AI_OPTION_ID,
-  gentleAiEnabled,
-  type EnvironmentId,
-  type ModelSelection,
-  type PiGentleComposerState,
-  type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { GENTLE_AI_OPTION_ID, gentleAiEnabled } from "@t3tools/contracts/gentleAi";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { PiGentleComposerState } from "@t3tools/contracts/piGentle";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { createModelSelection } from "@t3tools/shared/model";
 import {
   GENTLE_ODD_NEW_SPEC_PROMPT,

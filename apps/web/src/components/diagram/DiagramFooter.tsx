@@ -1,5 +1,5 @@
 import type { DiagramEdits } from "@t3tools/client-runtime/state/diagram-edits";
-import { DIAGRAM_LIMITS } from "@t3tools/contracts";
+import { DIAGRAM_LIMITS } from "@t3tools/contracts/diagram";
 import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, MessageSquarePlusIcon, SendIcon } from "lucide-react";
 import { useState } from "react";

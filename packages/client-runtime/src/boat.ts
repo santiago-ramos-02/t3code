@@ -1,9 +1,5 @@
-import type {
-  BoatMachine,
-  BoatStartStep,
-  BoatStatus,
-  ProviderDriverKind,
-} from "@t3tools/contracts";
+import type { BoatMachine, BoatStartStep, BoatStatus } from "@t3tools/contracts/boat";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 /** The rows a client shows while a Boat draft's first send finds a machine and opens it there. */
 export const BOAT_DRAFT_START_STEPS = [

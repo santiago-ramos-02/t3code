@@ -9,12 +9,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
-  type GentleAiActionInput,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GentleAiActionInput } from "@t3tools/contracts/gentleAi";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useState, type ReactNode } from "react";
 
 import { useEnvironmentProviders } from "../../state/environments";

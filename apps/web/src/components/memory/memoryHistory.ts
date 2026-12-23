@@ -1,4 +1,4 @@
-import type { MemoryRelation } from "@t3tools/contracts";
+import type { MemoryRelation } from "@t3tools/contracts/memory";
 
 import { buildMemoryGraph, parseMemoryTime, type MemoryGraph } from "./memoryModel";
 

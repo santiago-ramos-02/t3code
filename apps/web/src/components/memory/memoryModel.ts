@@ -3,7 +3,7 @@ import type {
   MemoryObservation,
   MemoryProject,
   MemoryRelation,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/memory";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

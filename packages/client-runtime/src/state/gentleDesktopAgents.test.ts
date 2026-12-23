@@ -1,11 +1,11 @@
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   GentleDesktopError,
-  ProviderDriverKind,
-  ThreadId,
   type GentleDesktopJob,
   type GentleDesktopResult,
   type GentleDesktopSubagent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleDesktop";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

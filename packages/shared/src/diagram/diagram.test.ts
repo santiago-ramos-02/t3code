@@ -1,4 +1,4 @@
-import type { DiagramChange, DiagramSpec } from "@t3tools/contracts";
+import type { DiagramChange, DiagramSpec } from "@t3tools/contracts/diagram";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -2,12 +2,8 @@ import {
   settleGentleCall,
   startGentleJobOutputRead,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
-import type {
-  EnvironmentId,
-  GentleDesktopCall,
-  GentleDesktopJobOutput,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GentleDesktopCall, GentleDesktopJobOutput } from "@t3tools/contracts/gentleDesktop";
 import { useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 

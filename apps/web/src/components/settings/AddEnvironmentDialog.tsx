@@ -3,10 +3,7 @@ import { ChevronsLeftRightEllipsisIcon, CloudIcon, PlusIcon, TerminalIcon } from
 import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import {
-  type DesktopDiscoveredSshHost,
-  type DesktopSshEnvironmentTarget,
-} from "@t3tools/contracts";
+import type { DesktopDiscoveredSshHost, DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import {
   RelayConnectionRegistration,
   RelayConnectionTarget,

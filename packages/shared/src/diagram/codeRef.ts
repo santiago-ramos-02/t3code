@@ -1,4 +1,4 @@
-import { DIAGRAM_LIMITS, type DiagramCodeRef } from "@t3tools/contracts";
+import { DIAGRAM_LIMITS, type DiagramCodeRef } from "@t3tools/contracts/diagram";
 
 export type DiagramCodeRefResult =
   | { readonly ok: true; readonly ref: DiagramCodeRef }

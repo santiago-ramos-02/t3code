@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { gentlePermissionModeFor } from "@t3tools/contracts";
+import { gentlePermissionModeFor } from "@t3tools/contracts/gentleDesktop";
 
 import { gentleNotesSummary } from "./gentleDesktop.ts";
 

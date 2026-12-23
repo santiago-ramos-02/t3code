@@ -7,15 +7,14 @@ import { useLoadBalancedEnvironment } from "../../hooks/useLoadBalancedEnvironme
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import {
-  type EnvironmentId,
-  type ProviderDriverKind,
-  ProviderInstanceId,
   repositoryGroupingDisplayNameOf,
-  resolveReportedProviderEnabled,
   type ScopedProjectRef,
-  type ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
+import { type ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
 import {
   scopedThreadKey,
   scopeProjectRef,

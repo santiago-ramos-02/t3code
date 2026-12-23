@@ -1,4 +1,4 @@
-import type { DiagramSpec } from "@t3tools/contracts";
+import type { DiagramSpec } from "@t3tools/contracts/diagram";
 import type { DiagramPoint, DiagramRect } from "@t3tools/shared/diagram/geometry";
 import type { DiagramLayout } from "@t3tools/shared/diagram/layout";
 import { diagramNodeLook } from "@t3tools/shared/diagram/style";

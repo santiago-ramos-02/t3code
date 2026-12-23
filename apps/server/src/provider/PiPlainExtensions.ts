@@ -1,4 +1,4 @@
-import { PI_GENTLE_PACKAGES } from "@t3tools/contracts";
+import { PI_GENTLE_PACKAGES } from "@t3tools/contracts/piGentle";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { hostUserHome } from "../hostUserHome.ts";
 import * as Effect from "effect/Effect";

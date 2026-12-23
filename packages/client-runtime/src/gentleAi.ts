@@ -1,9 +1,5 @@
 import {
-  CustomModelSetting,
   GENTLE_AI_CLAUDE_SLOTS,
-  PI_GENTLE_ORCHESTRATOR,
-  type PiGentleRouting,
-  type ProviderInstanceConfig,
   type GentleAiClaudeProfile,
   type GentleAiApiStatus,
   type GentleAiJobMethod,
@@ -13,8 +9,11 @@ import {
   type GentleAiReviewConsent,
   type GentleAiReviewMode,
   type GentleAiReviewStore,
-  type OrchestrationV2ExecutionNode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
+import { CustomModelSetting } from "@t3tools/contracts/model";
+import type { OrchestrationV2ExecutionNode } from "@t3tools/contracts/orchestrationV2";
+import { PI_GENTLE_ORCHESTRATOR, type PiGentleRouting } from "@t3tools/contracts/piGentle";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";

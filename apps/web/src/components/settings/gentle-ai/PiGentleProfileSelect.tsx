@@ -3,12 +3,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  PiGentleState,
-  ProviderInstanceId,
-  ServerProviderModel,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PiGentleState } from "@t3tools/contracts/piGentle";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { useEffect, useState } from "react";
 
 import { serverEnvironment } from "../../../state/server";

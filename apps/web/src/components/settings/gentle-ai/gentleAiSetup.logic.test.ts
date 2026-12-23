@@ -1,4 +1,4 @@
-import type { GentleAiApiStatus, GentleAiPlan } from "@t3tools/contracts";
+import type { GentleAiApiStatus, GentleAiPlan } from "@t3tools/contracts/gentleAiApi";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CUSTOM_PRESET, initialSetupDraft, installParams } from "./gentleAiSetup.logic";

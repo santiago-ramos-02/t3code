@@ -1,4 +1,4 @@
-import type { CliProxyAction, CliProxyStatus } from "@t3tools/contracts";
+import type { CliProxyAction, CliProxyStatus } from "@t3tools/contracts/cliProxy";
 import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 

@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createGentleDesktopAtoms } from "@t3tools/client-runtime/state/gentle-desktop";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   GENTLE_DESKTOP_UNAVAILABLE_STATE,
   type GentleDesktopSessionState,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@t3tools/contracts/gentleDesktop";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 

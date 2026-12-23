@@ -1,12 +1,10 @@
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   type DiagramAction,
   type DiagramActionResult,
   DiagramError,
-  MessageId,
   type ThreadDiagram,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 

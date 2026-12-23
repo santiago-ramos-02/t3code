@@ -1,9 +1,5 @@
-import {
-  BOAT_SIZE_DETAILS,
-  type BoatMachine,
-  boatMachineLabel,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { BOAT_SIZE_DETAILS, type BoatMachine, boatMachineLabel } from "@t3tools/contracts/boat";
 import { ExternalLinkIcon } from "lucide-react";
 
 import { ensureLocalApi } from "../localApi";

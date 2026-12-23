@@ -3,18 +3,19 @@
  * thread, so task completion, waking the parent, status and cancel need nothing special.
  */
 import {
-  BoatError,
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
   TrimmedNonEmptyString,
-  type OrchestrationV2ProviderCapabilities,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2TurnItemStatus,
   type ProviderTurnId,
   type TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { BoatError } from "@t3tools/contracts/boat";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderCapabilities,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2TurnItemStatus,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { derive } from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";

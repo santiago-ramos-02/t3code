@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { EnvironmentId, type BoatStatus, type PeerLink } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { BoatStatus } from "@t3tools/contracts/boat";
+import type { PeerLink } from "@t3tools/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

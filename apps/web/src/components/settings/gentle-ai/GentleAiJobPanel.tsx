@@ -1,5 +1,5 @@
 import { GENTLE_AI_JOB_LABELS } from "@t3tools/client-runtime/gentle-ai";
-import type { GentleAiJob } from "@t3tools/contracts";
+import type { GentleAiJob } from "@t3tools/contracts/gentleAiApi";
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, MinusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { useState } from "react";

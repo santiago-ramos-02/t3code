@@ -1,10 +1,10 @@
 import {
   boatMachineLabel,
-  OrchestratorMcpFailure,
   type BoatError,
   type BoatMachine,
   type BoatStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/boat";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as BoatMachines from "../../../boat/BoatMachines.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";

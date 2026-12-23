@@ -1,6 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { BoatMachine, ProviderDriverKind } from "@t3tools/contracts";
+import type { BoatMachine } from "@t3tools/contracts/boat";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 /** The remote a Boat machine clones: the project's own, where an agent can push, else its upstream. */
 export function boatRepositoryUrl(

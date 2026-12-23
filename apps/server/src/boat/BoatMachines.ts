@@ -1,3 +1,4 @@
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
 import {
   BoatError,
   BoatMachine,
@@ -6,9 +7,7 @@ import {
   BoatStatus,
   type BoatTemplateBuild,
   DEFAULT_BOAT_SETTINGS,
-  WS_METHODS,
   boatMachineLabel,
-  type AuthEnvironmentScope,
   type BoatAcquireInput,
   type BoatAcquireResult,
   type BoatConfigureInput,
@@ -18,8 +17,9 @@ import {
   type BoatPairResult,
   type BoatSpawnInput,
   type BoatSpawnResult,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/boat";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
@@ -29,13 +29,13 @@ import * as Duration from "effect/Duration";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Rpc from "effect/rpc/Rpc";
 import type * as RpcClient from "effect/rpc/RpcClient";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
@@ -190,7 +190,7 @@ export class BoatMachines extends Context.Service<
     readonly connect: <Rpcs extends Rpc.Any>(
       input: MachineConnection<Rpcs>,
     ) => Effect.Effect<
-      RpcClient.RpcClient<Rpcs, RpcClientError>,
+      RpcClient.RpcClient<Rpcs, RpcClientError.RpcClientError>,
       BoatError,
       Scope.Scope | Rpc.MiddlewareClient<Rpcs>
     >;

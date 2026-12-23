@@ -1,6 +1,6 @@
 /** How a canvas shows a diagram: pan and zoom, and arrow-key travel. */
 
-import type { DiagramNode, DiagramSpec } from "@t3tools/contracts";
+import type { DiagramNode, DiagramSpec } from "@t3tools/contracts/diagram";
 
 import { type DiagramPoint, type DiagramRect, rectCenter, rectsIntersect } from "./geometry.ts";
 import { type DiagramLayout, layoutDiagram } from "./layout.ts";

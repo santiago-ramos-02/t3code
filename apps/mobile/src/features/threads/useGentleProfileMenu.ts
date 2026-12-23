@@ -7,12 +7,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  PiGentleComposerState,
-  ServerProviderModel,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { PiGentleComposerState } from "@t3tools/contracts/piGentle";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { useState } from "react";
 import { Alert } from "react-native";
 

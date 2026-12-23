@@ -2,7 +2,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, MemoryObsidianExportResult } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryObsidianExportResult } from "@t3tools/contracts/memory";
 import * as Schema from "effect/Schema";
 import { TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";

@@ -5,6 +5,7 @@
  *
  * @module gentleAi/GentleDesktop
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   GENTLE_DESKTOP_UNAVAILABLE_STATE,
   GentleDesktopCapabilities,
@@ -13,8 +14,7 @@ import {
   GentleDesktopResult,
   type GentleDesktopCall,
   type GentleDesktopSessionState,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleDesktop";
 import {
   PiDesktopSessionRegistry,
   type PiDesktopEvent,

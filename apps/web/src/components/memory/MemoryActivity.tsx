@@ -1,4 +1,4 @@
-import { MEMORY_ACTIVITY_DAYS, type MemoryDayCount } from "@t3tools/contracts";
+import { MEMORY_ACTIVITY_DAYS, type MemoryDayCount } from "@t3tools/contracts/memory";
 import { T, Var } from "gt-react";
 
 import { memoryActivity } from "./memoryModel";

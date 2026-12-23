@@ -1,4 +1,4 @@
-import { BoatError } from "@t3tools/contracts";
+import { BoatError } from "@t3tools/contracts/boat";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";

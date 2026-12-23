@@ -1,4 +1,5 @@
-import { gentleAiEnabled, ProviderSetupError } from "@t3tools/contracts";
+import { gentleAiEnabled } from "@t3tools/contracts/gentleAi";
+import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import * as Effect from "effect/Effect";
 
 import {

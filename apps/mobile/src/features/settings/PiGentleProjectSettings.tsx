@@ -1,15 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  isGentlePiForkSource,
-  type EnvironmentId,
-  type PiGentleState,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isGentlePiForkSource, type PiGentleState } from "@t3tools/contracts/piGentle";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 

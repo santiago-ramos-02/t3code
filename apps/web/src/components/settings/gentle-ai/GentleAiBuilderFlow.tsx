@@ -1,4 +1,4 @@
-import type { GentleAiResult } from "@t3tools/contracts";
+import type { GentleAiResult } from "@t3tools/contracts/gentleAiApi";
 import { useState } from "react";
 
 import { Button } from "../../ui/button";

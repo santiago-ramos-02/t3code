@@ -1,11 +1,11 @@
-import {
-  ThreadId,
-  WS_METHODS,
-  type GentleDesktopApplyProfileResult,
-  type GentleDesktopMethod,
-  type GentleDesktopSessionState,
-} from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  GentleDesktopApplyProfileResult,
+  GentleDesktopMethod,
+  GentleDesktopSessionState,
+} from "@t3tools/contracts/gentleDesktop";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

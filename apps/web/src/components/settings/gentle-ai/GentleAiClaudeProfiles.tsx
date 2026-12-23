@@ -2,7 +2,7 @@ import {
   GENTLE_AI_CLAUDE_SLOTS,
   type GentleAiClaudeProfile,
   type GentleAiModelConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 import {
   claudeProfileSlotModels,
   GENTLE_AI_CLAUDE_PROFILE_NEEDS_PROXY,

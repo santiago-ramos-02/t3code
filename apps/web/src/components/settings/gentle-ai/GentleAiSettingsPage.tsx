@@ -1,10 +1,10 @@
 import { gentleAiSyncNeeded } from "@t3tools/client-runtime/gentle-ai";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   GentleAiApiStatus,
   GentleAiJobMethod,
   GentleAiParams,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 import { ChevronRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 

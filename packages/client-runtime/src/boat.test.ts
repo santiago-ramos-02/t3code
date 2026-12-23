@@ -1,4 +1,5 @@
-import { DEFAULT_BOAT_SETTINGS, ProviderDriverKind, type BoatStatus } from "@t3tools/contracts";
+import { DEFAULT_BOAT_SETTINGS, type BoatStatus } from "@t3tools/contracts/boat";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { boatDraftBlocker, boatDraftStartRows, boatReadyProviders } from "./boat.ts";

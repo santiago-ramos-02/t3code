@@ -2,7 +2,7 @@ import type {
   GentleAiModelConfig,
   GentleAiModels,
   GentleAiOpenCodeModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 

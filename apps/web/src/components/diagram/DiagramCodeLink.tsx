@@ -1,4 +1,5 @@
-import type { DiagramCodeRef, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DiagramCodeRef } from "@t3tools/contracts/diagram";
 import { diagramCodeRefLabel, diagramCodeRefText } from "@t3tools/shared/diagram/codeRef";
 import { useGT } from "gt-react";
 import { FileCodeIcon, FileXIcon, NetworkIcon } from "lucide-react";

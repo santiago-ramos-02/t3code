@@ -1,4 +1,4 @@
-import type { GentleAiBackup } from "@t3tools/contracts";
+import type { GentleAiBackup } from "@t3tools/contracts/gentleAiApi";
 import { EllipsisIcon, PinIcon } from "lucide-react";
 import { useState } from "react";
 

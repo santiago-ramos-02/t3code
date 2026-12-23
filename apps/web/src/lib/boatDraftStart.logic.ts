@@ -5,7 +5,7 @@ import {
   type BoatDraftStartProgress,
   type BoatDraftStartStep,
 } from "@t3tools/client-runtime/boat";
-import type { BoatMachine, BoatStartStep, BoatStatus } from "@t3tools/contracts";
+import type { BoatMachine, BoatStartStep, BoatStatus } from "@t3tools/contracts/boat";
 
 import type { DraftSessionState } from "../composerDraftStore";
 

@@ -7737,6 +7737,11 @@
   "d0e96f3fe761fab8": "Endpoint de API personalizado",
   "8666717172688da8": "Verificando o status do provedor",
   "e855a298a345f695": "Aguardando o servidor informar os detalhes de instalação e autenticação.",
+  "0b22b1c734847fe6": [["count", "plural", { "one": [["count"], " modelo"], "other": [["count"], " modelos"] }]],
+  "9fdd063390d56721": "Atualizando os detalhes de instalação, versão e modelos.",
+  "2750ac3331e54be1": "Aguardando o status atualizado após a ativação.",
+  "1c0ea80db888744e": "Nenhum modelo encontrado",
+  "3a5103e0beec1836": "O provedor está pronto, mas nenhum modelo foi encontrado.",
   "9c879fc1e77251e8": "Desativado",
   "c0e943a50a58a9bf": "Este provedor está instalado, mas desativado para novas sessões no T3 Code.",
   "0e32cc7d63961210": "Não encontrado",
@@ -7788,10 +7793,5 @@
   "efb19324bb4104ae": ["Referência de ", ["label"]],
   "caa8ec64b0e6c62c": "Verificar se o segredo é resolvido",
   "e02e5f476042e71b": ["Limpar ", ["field"]],
-  "c1899370994a56c8": "Provedor",
-  "0b22b1c734847fe6": [["count", "plural", { "one": [["count"], " modelo"], "other": [["count"], " modelos"] }]],
-  "9fdd063390d56721": "Atualizando os detalhes de instalação, versão e modelos.",
-  "2750ac3331e54be1": "Aguardando o status atualizado após a ativação.",
-  "1c0ea80db888744e": "Nenhum modelo encontrado",
-  "3a5103e0beec1836": "O provedor está pronto, mas nenhum modelo foi encontrado."
+  "c1899370994a56c8": "Provedor"
 }

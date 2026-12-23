@@ -4,7 +4,7 @@ import type {
   DiagramNodeKind,
   DiagramSpec,
   DiagramStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 import { diagramEdgeLook, isDiagramFlow } from "@t3tools/shared/diagram/style";
 import { part, plural, useGT } from "gt-react";
 

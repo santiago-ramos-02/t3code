@@ -4,7 +4,7 @@ import {
   DiagramNodeKind,
   type DiagramSpec,
   DiagramStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 import { diagramLink } from "@t3tools/shared/diagram/text";
 import { T, useGT } from "gt-react";
 import { NetworkIcon, PlusIcon } from "lucide-react";

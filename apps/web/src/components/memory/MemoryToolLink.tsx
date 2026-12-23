@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { engramToolCall, engramToolResult } from "@t3tools/shared/engramTools";
 import { Link } from "@tanstack/react-router";
 import type { KeyboardEvent } from "react";

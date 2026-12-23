@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { Spinner } from "../../ui/spinner";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settingsLayout";

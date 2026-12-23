@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a file name from a thread id is a synchronous sha256
 import * as NodeCrypto from "node:crypto";
 
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   DIAGRAM_LIMITS,
   type DiagramAction,
@@ -11,8 +12,7 @@ import {
   DiagramTemplates,
   type ThreadDiagram,
   ThreadDiagrams,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { applyDiagramChanges, describeDiagramChanges } from "@t3tools/shared/diagram/changes";
 import { diagramToMermaid } from "@t3tools/shared/diagram/export";

@@ -1,10 +1,7 @@
-import {
-  GENTLE_AI_PACKAGE,
-  PI_GENTLE_PACKAGES,
-  type ModelSelection,
-  type PiGentleComposerState,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import { GENTLE_AI_PACKAGE } from "@t3tools/contracts/gentleAi";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { PI_GENTLE_PACKAGES, type PiGentleComposerState } from "@t3tools/contracts/piGentle";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 
 const GENTLE_PACKAGES: ReadonlySet<string> = new Set([GENTLE_AI_PACKAGE, ...PI_GENTLE_PACKAGES]);
 

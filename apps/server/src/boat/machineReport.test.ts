@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { BoatMachine, WorktreeCleanupRules } from "@t3tools/contracts";
+import type { BoatMachine } from "@t3tools/contracts/boat";
+import type { WorktreeCleanupRules } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 
 import { BOAT_SNAPSHOT_AFTER_MS, boatKeepReason, planBoatSnapshots } from "./machineReport.ts";

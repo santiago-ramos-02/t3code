@@ -5,7 +5,7 @@
  *
  * @module gentleAi/GentleAiApi
  */
-import { GentleAiError } from "@t3tools/contracts";
+import { GentleAiError } from "@t3tools/contracts/gentleAi";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

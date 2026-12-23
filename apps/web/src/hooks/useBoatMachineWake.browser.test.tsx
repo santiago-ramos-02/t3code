@@ -1,4 +1,5 @@
-import { EnvironmentId, type BoatStatus } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { BoatStatus } from "@t3tools/contracts/boat";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

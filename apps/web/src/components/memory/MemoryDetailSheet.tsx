@@ -1,4 +1,5 @@
-import type { EnvironmentId, MemoryOverview } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryOverview } from "@t3tools/contracts/memory";
 import { XIcon } from "lucide-react";
 
 import { Button } from "../ui/button";

@@ -4,7 +4,7 @@ import type {
   GentleAiModelAgent,
   GentleAiModels,
   GentleAiPlan,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 
 /** Everything the setup wizard collects before it installs. */
 export interface GentleAiSetupDraft {

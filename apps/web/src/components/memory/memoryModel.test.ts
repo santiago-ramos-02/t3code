@@ -1,4 +1,4 @@
-import type { MemoryObservation, MemoryRelation } from "@t3tools/contracts";
+import type { MemoryObservation, MemoryRelation } from "@t3tools/contracts/memory";
 import { describe, expect, it } from "vite-plus/test";
 
 import { brainDrawing } from "./memoryClusters";

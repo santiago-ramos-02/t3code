@@ -3,9 +3,9 @@ import {
   DIAGRAM_LIMITS,
   type DiagramSpec,
   type DiagramTemplate,
-  type ScopedThreadRef,
   type ThreadDiagram,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { EMPTY_DIAGRAM, freshDiagramName } from "@t3tools/shared/diagram/model";
 import { T, useGT } from "gt-react";
 import { PencilIcon, Trash2Icon, NetworkIcon } from "lucide-react";

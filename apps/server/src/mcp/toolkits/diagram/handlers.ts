@@ -1,9 +1,5 @@
-import {
-  type DiagramError,
-  type DiagramSpec,
-  OrchestratorMcpFailure,
-  type ThreadDiagram,
-} from "@t3tools/contracts";
+import type { DiagramError, DiagramSpec, ThreadDiagram } from "@t3tools/contracts/diagram";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { parseDiagram, patchDiagram } from "@t3tools/shared/diagram/model";
 import { diagramLayoutNotes } from "@t3tools/shared/diagram/notes";
 import * as Effect from "effect/Effect";

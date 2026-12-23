@@ -3,7 +3,7 @@ import type {
   GentleAiModelConfig,
   GentleAiModels,
   GentleAiOpenCodeModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 
 type Phase = GentleAiModelConfig["phases"][number];
 /** Agents whose phases pick from a fixed model list rather than OpenCode's providers. */

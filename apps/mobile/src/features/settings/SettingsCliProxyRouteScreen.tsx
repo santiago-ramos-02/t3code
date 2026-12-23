@@ -4,7 +4,8 @@ import {
   cliProxyRetryAt,
   cliProxyUsageWindows,
 } from "@t3tools/client-runtime/cli-proxy";
-import type { CliProxyAction, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CliProxyAction } from "@t3tools/contracts/cliProxy";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

@@ -1,7 +1,10 @@
-import { DiagramInside, OrchestratorMcpFailure, ThreadDiagram } from "@t3tools/contracts";
+import { DiagramInside, ThreadDiagram } from "@t3tools/contracts/diagram";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { DIAGRAM_TOOL_NAME } from "@t3tools/shared/diagram/tool";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as Diagrams from "../../../diagram/Diagrams.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";

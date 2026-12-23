@@ -3,8 +3,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
   BOAT_SIZE_DETAILS,
   BoatSize,
   DEFAULT_BOAT_SETTINGS,
@@ -12,8 +13,7 @@ import {
   type BoatMachine,
   type BoatMachineAction,
   type BoatStatus,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/boat";
 import { EllipsisIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 

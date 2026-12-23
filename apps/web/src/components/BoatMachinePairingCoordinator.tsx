@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useEffect, useRef } from "react";
 
 import { isBoatMachineAt } from "@t3tools/client-runtime/boat";

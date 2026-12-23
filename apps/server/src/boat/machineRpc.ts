@@ -4,15 +4,16 @@
  *
  * @module boat/machineRpc
  */
+import { AuthWebSocketTicketResult, type AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { BoatError } from "@t3tools/contracts/boat";
 import {
-  AuthWebSocketTicketResult,
-  BoatError,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
-  type AuthEnvironmentScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import type * as Rpc from "effect/rpc/Rpc";

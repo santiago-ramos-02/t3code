@@ -7533,6 +7533,11 @@
   "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
   "8666717172688da8": "Kontrollerar leverantörsstatus",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
+  "0b22b1c734847fe6": [["count", "plural", { "one": [["count"], " modell"], "other": [["count"], " modeller"] }]],
+  "9fdd063390d56721": "Uppdaterar detaljer om installation, version och modeller.",
+  "2750ac3331e54be1": "Väntar på uppdaterad status efter aktivering.",
+  "1c0ea80db888744e": "Inga modeller hittades",
+  "3a5103e0beec1836": "Leverantören är redo men inga modeller hittades.",
   "9c879fc1e77251e8": "Inaktiverad",
   "c0e943a50a58a9bf": "Leverantören är installerad men inaktiverad för nya sessioner i T3 Code.",
   "0e32cc7d63961210": "Hittades inte",
@@ -7584,10 +7589,5 @@
   "efb19324bb4104ae": ["Referens för ", ["label"]],
   "caa8ec64b0e6c62c": "Kontrollera att hemligheten kan lösas",
   "e02e5f476042e71b": ["Rensa ", ["field"]],
-  "c1899370994a56c8": "Leverantör",
-  "0b22b1c734847fe6": [["count", "plural", { "one": [["count"], " modell"], "other": [["count"], " modeller"] }]],
-  "9fdd063390d56721": "Uppdaterar detaljer om installation, version och modeller.",
-  "2750ac3331e54be1": "Väntar på uppdaterad status efter aktivering.",
-  "1c0ea80db888744e": "Inga modeller hittades",
-  "3a5103e0beec1836": "Leverantören är redo men inga modeller hittades."
+  "c1899370994a56c8": "Leverantör"
 }

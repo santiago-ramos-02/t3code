@@ -1,4 +1,4 @@
-import type { DiagramChange, DiagramSpec, ThreadDiagram } from "@t3tools/contracts";
+import type { DiagramChange, DiagramSpec, ThreadDiagram } from "@t3tools/contracts/diagram";
 import {
   applyDiagramChange,
   applyDiagramChanges,

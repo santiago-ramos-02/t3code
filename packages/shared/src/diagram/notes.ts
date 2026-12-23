@@ -1,6 +1,6 @@
 /** What an agent, who never sees the canvas, should know about how its diagram came out. */
 
-import type { DiagramSpec } from "@t3tools/contracts";
+import type { DiagramSpec } from "@t3tools/contracts/diagram";
 
 import { layoutDiagram } from "./layout.ts";
 import { diagramTitleLines } from "./text.ts";

@@ -1,8 +1,5 @@
-import type {
-  PiGentleRouting,
-  PiGentleRoutingEntry,
-  ServerProviderModel,
-} from "@t3tools/contracts";
+import type { PiGentleRouting, PiGentleRoutingEntry } from "@t3tools/contracts/piGentle";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 

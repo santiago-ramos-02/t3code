@@ -2,12 +2,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  MemoryObservation,
-  MemoryRelation,
-  MemoryVerdict,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryObservation, MemoryRelation, MemoryVerdict } from "@t3tools/contracts/memory";
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 

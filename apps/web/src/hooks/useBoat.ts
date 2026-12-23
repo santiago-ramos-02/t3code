@@ -1,11 +1,8 @@
 import { boatMachineAt } from "@t3tools/client-runtime/boat";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  type BoatMachine,
-  type BoatStatus,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { BoatMachine, BoatStatus } from "@t3tools/contracts/boat";
 
 import { useState } from "react";
 

@@ -3,16 +3,12 @@
  *
  * @module boat/machineProviders
  */
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentAuthorizationError,
-  KeybindingsConfigError,
-  ProviderDriverKind,
-  ServerProviderAuthStatus,
-  ServerProviderState,
-  ServerSettingsError,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { KeybindingsConfigError } from "@t3tools/contracts/keybindings";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { ServerProviderAuthStatus, ServerProviderState } from "@t3tools/contracts/server";
+import { ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";

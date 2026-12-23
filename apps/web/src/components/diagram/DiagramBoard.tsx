@@ -6,13 +6,13 @@ import {
   redoDiagramEdit,
   undoDiagramEdit,
 } from "@t3tools/client-runtime/state/diagram-edits";
-import {
-  type DiagramChange,
-  type DiagramCodeRef,
-  type DiagramNodeKind,
-  type ScopedThreadRef,
-  type ThreadDiagram,
-} from "@t3tools/contracts";
+import type {
+  DiagramChange,
+  DiagramCodeRef,
+  DiagramNodeKind,
+  ThreadDiagram,
+} from "@t3tools/contracts/diagram";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { layoutDiagram } from "@t3tools/shared/diagram/layout";
 import { EMPTY_DIAGRAM, freshDiagramId } from "@t3tools/shared/diagram/model";
 import { DIAGRAM_KIND_GROUPS, diagramNodeLook } from "@t3tools/shared/diagram/style";

@@ -1,4 +1,5 @@
-import type { EnvironmentId, MemoryRelation, MemorySession } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryRelation, MemorySession } from "@t3tools/contracts/memory";
 import { T, useGT, Var } from "gt-react";
 import { ArrowUpRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";

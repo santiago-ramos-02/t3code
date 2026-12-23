@@ -1,8 +1,6 @@
-import {
-  type EnvironmentId,
-  type MemoryProject,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryProject } from "@t3tools/contracts/memory";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { T, useGT } from "gt-react";
 import { FolderIcon, LayersIcon } from "lucide-react";
 

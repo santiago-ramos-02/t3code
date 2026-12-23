@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { GentleDesktopError, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { GentleDesktopError } from "@t3tools/contracts/gentleDesktop";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

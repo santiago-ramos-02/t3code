@@ -1,12 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import {
-  BoatError,
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  type BoatMachine,
-  type BoatSpawnInput,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { BoatError, type BoatMachine, type BoatSpawnInput } from "@t3tools/contracts/boat";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

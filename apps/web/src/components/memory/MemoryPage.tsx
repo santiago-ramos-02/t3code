@@ -1,9 +1,9 @@
-import {
-  EnvironmentId,
-  type MemoryObservation,
-  type MemoryObservationPage,
-  type MemoryOverview,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MemoryObservation,
+  MemoryObservationPage,
+  MemoryOverview,
+} from "@t3tools/contracts/memory";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { part, plural, T, useGT, Var } from "gt-react";
 import { NetworkIcon, SearchIcon } from "lucide-react";

@@ -7,7 +7,8 @@ import {
   type GentleStopProgress,
   type GentleSubagentBarTarget,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
-import { type EnvironmentId, type ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT, useMessages } from "gt-react";
 import { SquareIcon } from "lucide-react";
 import { useState } from "react";

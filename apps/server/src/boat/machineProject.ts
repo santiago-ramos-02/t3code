@@ -8,20 +8,24 @@
 import {
   AuthOrchestrationReadScope,
   AuthSourceControlWriteScope,
-  BoatError,
   EnvironmentAuthorizationError,
+} from "@t3tools/contracts/auth";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { BoatError } from "@t3tools/contracts/boat";
+import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
+import {
   ORCHESTRATION_V2_WS_METHODS,
-  OrchestrationDispatchCommandError,
   OrchestrationV2GetShellSnapshotError,
   OrchestrationV2RpcSchemas,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   ProjectCloneListEvent,
   ProjectCloneStartInput,
   ProjectCloneStartResult,
   ProjectCloneSubscribeInput,
-  ProjectId,
-  SourceControlRepositoryError,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectClone";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { SourceControlRepositoryError } from "@t3tools/contracts/sourceControl";
 import { normalizeGitRemoteUrl, parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -29,7 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Rpc from "effect/rpc/Rpc";
 import type * as RpcClient from "effect/rpc/RpcClient";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -64,7 +68,10 @@ export const MACHINE_PROJECT_SCOPES = [
   AuthSourceControlWriteScope,
 ] as const;
 
-type MachineProjectClient = RpcClient.FromGroup<typeof MachineProjectRpcs, RpcClientError>;
+type MachineProjectClient = RpcClient.FromGroup<
+  typeof MachineProjectRpcs,
+  RpcClientError.RpcClientError
+>;
 
 export interface MachineProject {
   readonly projectId: ProjectId;

@@ -1,9 +1,6 @@
-import {
-  AuthFilesystemWriteScope,
-  type DiagramSpec,
-  type ScopedThreadRef,
-  type ThreadDiagram,
-} from "@t3tools/contracts";
+import { AuthFilesystemWriteScope } from "@t3tools/contracts/auth";
+import type { DiagramSpec, ThreadDiagram } from "@t3tools/contracts/diagram";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   diagramFileName,
   diagramToMermaid,

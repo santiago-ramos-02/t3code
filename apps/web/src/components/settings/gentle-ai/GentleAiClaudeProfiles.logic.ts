@@ -1,4 +1,8 @@
-import type { GentleAiClaudeProfile, GentleAiClaudeSlot, GentleAiModels } from "@t3tools/contracts";
+import type {
+  GentleAiClaudeProfile,
+  GentleAiClaudeSlot,
+  GentleAiModels,
+} from "@t3tools/contracts/gentleAiApi";
 
 /** Sets what one slot runs, carrying the model's name along; null leaves the slot as it is. */
 export function withSlotModel(

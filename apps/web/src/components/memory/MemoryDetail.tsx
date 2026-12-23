@@ -1,4 +1,5 @@
-import type { EnvironmentId, MemoryObservationDetail, MemoryOverview } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryObservationDetail, MemoryOverview } from "@t3tools/contracts/memory";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

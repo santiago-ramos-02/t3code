@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { GentleDesktopError, gentlePermissionModeFor, type RuntimeMode } from "@t3tools/contracts";
+import { GentleDesktopError, gentlePermissionModeFor } from "@t3tools/contracts/gentleDesktop";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

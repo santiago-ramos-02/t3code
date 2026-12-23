@@ -17,11 +17,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GentleAiActionInput, GentleAiStatus } from "@t3tools/contracts/gentleAi";
 import {
-  PROVIDER_DISPLAY_NAMES,
   decodeGentleAiResult,
-  EnvironmentId,
-  type GentleAiActionInput,
   type GentleAiApiStatus,
   type GentleAiJob,
   type GentleAiJobMethod,
@@ -29,8 +28,8 @@ import {
   type GentleAiParams,
   type GentleAiQueryMethod,
   type GentleAiResult,
-  type GentleAiStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { useNavigation } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import { Fragment, useState } from "react";

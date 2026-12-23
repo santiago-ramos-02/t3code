@@ -13,8 +13,8 @@ import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { makePiGentleSession } from "../../gentleAi/GentleAiSessions.ts";
 import * as ClaudeCacheLifetime from "../../orchestration-v2/Adapters/ClaudeCacheLifetime.ts";

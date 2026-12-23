@@ -14,17 +14,18 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   DiagramAction,
   DiagramTemplate,
-  EnvironmentId,
-  ScopedThreadRef,
   ThreadDiagram,
   ThreadDiagrams,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { create } from "zustand";
 
 import { connectionAtomRuntime } from "../connection/runtime";

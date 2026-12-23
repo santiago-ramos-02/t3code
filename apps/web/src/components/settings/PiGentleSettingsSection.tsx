@@ -1,13 +1,13 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   isGentlePiForkSource,
   PiGentleActionInput,
-  type EnvironmentId,
   type PiGentleCommandAction,
   type PiGentleCommandRules,
   type PiGentleState,
-  type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/piGentle";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { gentlePiProfileSummary } from "@t3tools/client-runtime/gentle-ai";
 import {
   isAtomCommandInterrupted,

@@ -1,11 +1,7 @@
-import {
-  gentleAiEnabled,
-  ProviderSetupError,
-  type ClaudeSettings,
-  type CodexSettings,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { gentleAiEnabled } from "@t3tools/contracts/gentleAi";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
+import type { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import type { OpenCodeServerLaunch } from "@t3tools/provider-opencode/server/gentleHooks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";

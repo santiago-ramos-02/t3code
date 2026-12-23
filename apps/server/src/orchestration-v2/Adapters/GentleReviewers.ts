@@ -1,16 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import -- FileSystem.watch registers on a forked fiber, so a write made right after setup can be missed; the directory watch must be registered before its path is handed out.
 import * as NodeFS from "node:fs";
 
-import {
-  gentleAiEnabled,
-  type NodeId,
-  type OrchestrationV2ProviderRef,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2Subagent,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { gentleAiEnabled } from "@t3tools/contracts/gentleAi";
+import type {
+  OrchestrationV2ProviderRef,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

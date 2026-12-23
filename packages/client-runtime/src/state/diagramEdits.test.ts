@@ -1,4 +1,4 @@
-import type { DiagramSpec, ThreadDiagram } from "@t3tools/contracts";
+import type { DiagramSpec, ThreadDiagram } from "@t3tools/contracts/diagram";
 import { patchDiagram } from "@t3tools/shared/diagram/model";
 import { describe, expect, it } from "vite-plus/test";
 

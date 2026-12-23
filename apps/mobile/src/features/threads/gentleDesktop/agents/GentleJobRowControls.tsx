@@ -3,7 +3,7 @@ import {
   deriveGentleJobRow,
   gentleDesktopErrorMessage,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Alert, View } from "react-native";

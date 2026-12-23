@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { DiagramReference } from "@t3tools/shared/diagram/tool";
 import { T, useGT } from "gt-react";
 import { Maximize2Icon, PinIcon, NetworkIcon, XIcon } from "lucide-react";

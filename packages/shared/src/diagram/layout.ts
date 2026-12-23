@@ -3,7 +3,7 @@
  * on every edit. Groups sit in bands across the ranks, and edges run orthogonally.
  */
 
-import type { DiagramSpec } from "@t3tools/contracts";
+import type { DiagramSpec } from "@t3tools/contracts/diagram";
 
 import {
   DIAGRAM_CORNER,

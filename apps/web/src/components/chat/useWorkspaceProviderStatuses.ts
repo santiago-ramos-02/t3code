@@ -1,5 +1,7 @@
 import { resolveProviderForCwd } from "@t3tools/client-runtime/providerSkills";
-import type { EnvironmentId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { MessageResolver } from "../../i18n/messages";
 import { useEffect, useRef } from "react";
 

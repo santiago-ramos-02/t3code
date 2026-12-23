@@ -3,7 +3,7 @@ import type {
   GentleAiModelAgent,
   GentleAiPlan,
   GentleAiPluginAgent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "../../ui/button";

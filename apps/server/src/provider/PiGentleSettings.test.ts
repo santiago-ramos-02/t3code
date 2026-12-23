@@ -12,7 +12,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { GENTLE_PI_FORK_SOURCE } from "@t3tools/contracts";
+import { GENTLE_PI_FORK_SOURCE } from "@t3tools/contracts/piGentle";
 
 import { makePiGentleSettings } from "./PiGentleSettings.ts";
 

@@ -4,7 +4,8 @@ import {
   type GentleCaller,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, GentleDesktopJobOutput, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GentleDesktopJobOutput } from "@t3tools/contracts/gentleDesktop";
 import { useEffect, useMemo, useState } from "react";
 
 import { useMessages } from "../../../../i18n/messages.ts";

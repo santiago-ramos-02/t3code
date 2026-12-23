@@ -1,4 +1,4 @@
-import type { GentleAiPluginAgent } from "@t3tools/contracts";
+import type { GentleAiPluginAgent } from "@t3tools/contracts/gentleAiApi";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 

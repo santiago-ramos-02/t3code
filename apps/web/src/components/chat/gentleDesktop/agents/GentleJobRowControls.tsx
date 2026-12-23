@@ -3,7 +3,8 @@ import {
   deriveGentleJobRow,
   gentleDesktopErrorMessage,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
-import type { EnvironmentId, GentleDesktopJobOutput, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GentleDesktopJobOutput } from "@t3tools/contracts/gentleDesktop";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

@@ -1,4 +1,4 @@
-import type { DiagramChange, DiagramSpec } from "@t3tools/contracts";
+import type { DiagramChange, DiagramSpec } from "@t3tools/contracts/diagram";
 import { applyDiagramChanges, diagramGroupOnDrop } from "@t3tools/shared/diagram/changes";
 import {
   type DiagramPoint,

@@ -2,8 +2,8 @@ import {
   BoatMachineReport,
   type BoatMachine,
   type BoatMachineCheckouts,
-  type WorktreeCleanupRules,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/boat";
+import type { WorktreeCleanupRules } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

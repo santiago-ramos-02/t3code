@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { engramToolCall, engramToolResult } from "@t3tools/shared/engramTools";
 
 export interface ThreadMemory {

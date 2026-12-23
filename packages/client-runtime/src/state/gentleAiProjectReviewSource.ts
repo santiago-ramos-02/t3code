@@ -1,4 +1,4 @@
-import type { GentleAiReviewMode } from "@t3tools/contracts";
+import type { GentleAiReviewMode } from "@t3tools/contracts/gentleAiApi";
 import { msg } from "gt-i18n";
 
 /**

@@ -1,6 +1,6 @@
 /** How a diagram's words fit in its cards. */
 
-import type { DiagramEdge, DiagramNode } from "@t3tools/contracts";
+import type { DiagramEdge, DiagramNode } from "@t3tools/contracts/diagram";
 
 import { isDiagramNameOnly } from "./style.ts";
 

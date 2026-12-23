@@ -2,13 +2,9 @@
  * Gives a Boat machine this server's GitHub token so it can clone private repositories and push. Boat keeps
  * every command, so the token goes to the machine's own T3 Code server over HTTPS instead.
  */
-import {
-  AuthSettingsWriteScope,
-  EnvironmentAuthorizationError,
-  ServerSettingsError,
-  ServerSettingsPatch,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { ServerSettingsError, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as GitHubCredentials from "@t3tools/source-control-github/server/GitHubCredentials";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

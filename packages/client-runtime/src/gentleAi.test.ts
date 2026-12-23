@@ -1,7 +1,8 @@
 import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";
 
-import { NodeId, ProviderDriverKind } from "@t3tools/contracts";
+import { NodeId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 import {
   claudeProfileSlotModels,

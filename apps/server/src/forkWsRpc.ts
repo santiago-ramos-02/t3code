@@ -1,4 +1,4 @@
-import { ForkWsRpcGroup, WS_METHODS } from "@t3tools/contracts";
+import { ForkWsRpcGroup, WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 
 import * as BoatMachines from "./boat/BoatMachines.ts";

@@ -1,8 +1,5 @@
-import {
-  type BoatMachine,
-  type BoatStartStep,
-  type ProjectCloneSnapshot,
-} from "@t3tools/contracts";
+import type { BoatMachine, BoatStartStep } from "@t3tools/contracts/boat";
+import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
 import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
 import { mSource, msg } from "gt-react";
 

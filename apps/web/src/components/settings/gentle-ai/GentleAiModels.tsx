@@ -1,4 +1,8 @@
-import type { GentleAiModelAgent, GentleAiModelConfig, GentleAiModels } from "@t3tools/contracts";
+import type {
+  GentleAiModelAgent,
+  GentleAiModelConfig,
+  GentleAiModels,
+} from "@t3tools/contracts/gentleAiApi";
 import { gentleAiModelAgent, gentleAiModelsAllDefault } from "@t3tools/client-runtime/gentle-ai";
 import { useState } from "react";
 

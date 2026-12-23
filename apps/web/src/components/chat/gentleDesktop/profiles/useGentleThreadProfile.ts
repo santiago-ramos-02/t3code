@@ -7,12 +7,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type GentleDesktopCall,
-  type GentleDesktopConfirmation,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  GentleDesktopCall,
+  GentleDesktopConfirmation,
+} from "@t3tools/contracts/gentleDesktop";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

@@ -10,7 +10,7 @@ import {
   type DiagramGroup,
   type DiagramNode,
   type DiagramSpec,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 
 import { rectCenter, rectContains } from "./geometry.ts";
 import { layoutDiagram, type DiagramLayout } from "./layout.ts";

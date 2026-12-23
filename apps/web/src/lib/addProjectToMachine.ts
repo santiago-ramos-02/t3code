@@ -5,13 +5,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type {
-  BoatSize,
-  EnvironmentId,
-  ProjectCloneSnapshot,
-  ProjectId,
-  ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { BoatSize } from "@t3tools/contracts/boat";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
 import { type M, getMessages, msg, plural, part, type Msg } from "gt-react";
 import { create } from "zustand";
 

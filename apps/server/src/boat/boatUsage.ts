@@ -5,16 +5,15 @@
  *
  * @module boat/boatUsage
  */
+import { AuthDiagnosticsReadScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import type { BoatMachine } from "@t3tools/contracts/boat";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  AuthDiagnosticsReadScope,
-  EnvironmentAuthorizationError,
   UsageReadError,
   UsageSummary,
   UsageSummaryInput,
-  WS_METHODS,
-  type BoatMachine,
   type UsageDay,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

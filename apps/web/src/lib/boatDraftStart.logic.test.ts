@@ -1,11 +1,6 @@
 import { boatDraftStartRows } from "@t3tools/client-runtime/boat";
-import {
-  type BoatMachine,
-  type BoatStatus,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { BoatMachine, BoatStatus } from "@t3tools/contracts/boat";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

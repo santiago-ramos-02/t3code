@@ -2,12 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { gentleDesktopSupports } from "@t3tools/client-runtime/state/gentle-desktop";
 import { gentleDesignPageUrl } from "@t3tools/client-runtime/state/gentle-desktop-session";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  type EnvironmentId,
-  type GentleDesktopSessionState,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GentleDesktopSessionState } from "@t3tools/contracts/gentleDesktop";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

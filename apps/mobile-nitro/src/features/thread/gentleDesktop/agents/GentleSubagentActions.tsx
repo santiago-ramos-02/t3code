@@ -8,7 +8,7 @@ import {
   type GentleStopProgress,
 } from "@t3tools/client-runtime/state/gentle-desktop-agents";
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg } from "gt-i18n";
 import { useState, type ReactNode } from "react";
 import { Text } from "nitro-ui-renderer";

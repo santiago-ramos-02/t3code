@@ -1,18 +1,20 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   GentleDesktopError,
-  isProviderNativeSubagentThread,
   type GentleDesktopCall,
   type GentleDesktopJob,
   type GentleDesktopJobOutput,
   type GentleDesktopResult,
   type GentleDesktopSubagent,
   type GentleDesktopSessionState,
+} from "@t3tools/contracts/gentleDesktop";
+import {
+  isProviderNativeSubagentThread,
   type OrchestrationV2AppThread,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2ExecutionNode,
-  type ThreadId,
   isOrchestrationV2WorkActive,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";

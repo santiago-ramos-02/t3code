@@ -3,7 +3,7 @@ import type {
   GentleAiTools,
   GentleAiUninstallMode,
   GentleAiUninstallParams,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 
 interface GentleAiScopeMember {
   readonly environmentId: string;

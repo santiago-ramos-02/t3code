@@ -1,8 +1,8 @@
-import {
-  TrimmedNonEmptyString,
-  type OrchestrationV2PlanStep,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2PlanStep,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

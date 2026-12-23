@@ -2,15 +2,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   decodeGentleAiResult,
-  type EnvironmentId,
   type GentleAiJob,
   type GentleAiJobMethod,
   type GentleAiParams,
   type GentleAiQueryMethod,
   type GentleAiResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gentleAiApi";
 import * as Option from "effect/Option";
 
 import { useEnvironmentQuery } from "../../../state/query";

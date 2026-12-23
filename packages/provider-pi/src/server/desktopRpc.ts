@@ -4,7 +4,8 @@
  *
  * @module provider-pi/server/desktopRpc
  */
-import { GentleDesktopCapabilities, GentleDesktopError, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { GentleDesktopCapabilities, GentleDesktopError } from "@t3tools/contracts/gentleDesktop";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

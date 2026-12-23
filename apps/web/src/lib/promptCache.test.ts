@@ -1,11 +1,7 @@
-import {
-  type ModelSelection,
-  ProviderInstanceId,
-  ProviderThreadId,
-  RunAttemptId,
-  RunId,
-  type TurnTokenUsage,
-} from "@t3tools/contracts";
+import { ProviderThreadId, RunAttemptId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

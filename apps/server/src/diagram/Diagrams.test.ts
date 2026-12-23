@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { type DiagramSpec, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DiagramSpec } from "@t3tools/contracts/diagram";
 import { parseDiagram, patchDiagram } from "@t3tools/shared/diagram/model";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

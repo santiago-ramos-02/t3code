@@ -4,7 +4,7 @@ import {
   type DiagramNode,
   type DiagramNodeKind,
   type DiagramSpec,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/diagram";
 
 const COLOR_SYNONYMS: Readonly<Record<string, DiagramColor>> = {
   orange: "yellow",

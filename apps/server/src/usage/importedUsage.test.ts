@@ -1,4 +1,4 @@
-import type { UsageBucket, UsageDay, UsageSource, UsageSummary } from "@t3tools/contracts";
+import type { UsageBucket, UsageDay, UsageSource, UsageSummary } from "@t3tools/contracts/usage";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

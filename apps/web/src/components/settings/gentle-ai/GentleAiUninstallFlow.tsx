@@ -1,4 +1,4 @@
-import type { GentleAiUninstallMode } from "@t3tools/contracts";
+import type { GentleAiUninstallMode } from "@t3tools/contracts/gentleAiApi";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "../../ui/button";
