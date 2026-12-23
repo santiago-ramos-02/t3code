@@ -154,6 +154,8 @@ export const OPENCODE_SERVER_GENTLE_OFF_UNSUPPORTED =
 export interface ClaudeLaunchQuery {
   readonly settingSources?: Array<"user" | "project" | "local">;
   readonly appendSystemPrompt?: string;
+  /** Told to a resumed session, since Claude Code resumes with the system prompt it started with. */
+  readonly resumeContext?: string;
   readonly agents?: Record<string, ClaudePlainAgent>;
   readonly plugins?: Array<{ readonly type: "local"; readonly path: string }>;
   readonly strictMcpConfig?: boolean;
@@ -166,6 +168,13 @@ export interface ClaudeSessionLaunch {
   readonly environment: NodeJS.ProcessEnv;
   readonly query: ClaudeLaunchQuery;
 }
+
+/**
+ * A thread that ran with Gentle AI on still has its rules in the conversation, and Claude keeps
+ * following them there after their file is gone.
+ */
+const GENTLE_AI_OFF_NOTE =
+  "Gentle AI is off in this thread. Any Gentle AI rules earlier in this conversation no longer apply: Organic Driven Development, the orchestrator and delegation rules, the Engram memory protocol, and the review lifecycle. The user's and the project's own instructions still do. If Gentle AI's instructions are loaded again after this message, it is back on.";
 
 /**
  * Claude Code with Gentle AI off drops its user settings source, where gentle-ai's footprint
@@ -203,14 +212,17 @@ export const makeClaudeGentleSession = Effect.fn("makeClaudeGentleSession")(func
           cwd: input.runtimePolicy.cwd ?? undefined,
           footprint: yield* footprints(["claude-code"]),
         });
+        const instructions = off.instructions ? `# User instructions\n\n${off.instructions}` : null;
         return {
           environment: launch.environment,
           query: {
             ...launch.query,
             settingSources: ["project", "local"],
-            ...(off.instructions
-              ? { appendSystemPrompt: `# User instructions\n\n${off.instructions}` }
-              : {}),
+            ...(instructions === null ? {} : { appendSystemPrompt: instructions }),
+            resumeContext: [
+              GENTLE_AI_OFF_NOTE,
+              ...(instructions === null ? [] : [instructions]),
+            ].join("\n\n"),
             ...(Object.keys(off.agents).length > 0 ? { agents: off.agents } : {}),
             ...(off.pluginPath ? { plugins: [{ type: "local", path: off.pluginPath }] } : {}),
             strictMcpConfig: true,

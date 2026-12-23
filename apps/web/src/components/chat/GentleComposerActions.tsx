@@ -89,6 +89,7 @@ function GentleComposerActions({
   cwd,
   enabled,
   canChange,
+  running,
   modelSelection,
   models,
   modelLocked,
@@ -106,6 +107,8 @@ function GentleComposerActions({
   readonly cwd: string;
   readonly enabled: boolean;
   readonly canChange: boolean;
+  /** While the agent works, turning Gentle AI on or off would cut its turn short. */
+  readonly running: boolean;
   readonly modelSelection: ModelSelection;
   readonly models: ReadonlyArray<ServerProviderModel>;
   /** True while the thread's model cannot change, as when the model picker is disabled. */
@@ -278,7 +281,9 @@ function GentleComposerActions({
             <ComposerBanner.Icon className="[&>svg]:size-5">
               <GentleRoseIcon />
             </ComposerBanner.Icon>
-            <ComposerBanner.Content>{gt`Gentle AI`}</ComposerBanner.Content>
+            <ComposerBanner.Content>
+              {enabled ? gt`Gentle AI` : gt`Gentle AI off`}
+            </ComposerBanner.Content>
             <ComposerBanner.Actions>
               <ChevronDownIcon className="size-3 opacity-60" aria-hidden />
             </ComposerBanner.Actions>
@@ -286,8 +291,12 @@ function GentleComposerActions({
           <MenuPopup align="end" side="top" {...floatingLayer}>
             {canChange ? (
               <>
-                <MenuCheckboxItem checked={enabled} onCheckedChange={onEnabledChange}>
-                  {gt`Gentle AI`}
+                <MenuCheckboxItem
+                  checked={enabled}
+                  disabled={running}
+                  onCheckedChange={onEnabledChange}
+                >
+                  {running ? gt`Gentle AI (locked while the agent works)` : gt`Gentle AI`}
                 </MenuCheckboxItem>
                 <MenuSeparator />
               </>
@@ -366,7 +375,7 @@ function GentleComposerActions({
                 <MenuSeparator />
               </>
             ) : null}
-            {oddListed ? (
+            {oddListed && (enabled || !running) ? (
               <MenuSub>
                 <MenuSubTrigger>
                   <FileTextIcon aria-hidden /> <T>Feature documents</T>
@@ -470,7 +479,7 @@ export function GentleComposerSlot({
   gentleAi,
   cwd,
   draftTarget,
-  isDraft,
+  running,
   multipleModels,
   modelSelection,
   pi,
@@ -486,8 +495,7 @@ export function GentleComposerSlot({
   readonly gentleAi: boolean;
   readonly cwd: string | null;
   readonly draftTarget: ComposerThreadTarget;
-  /** A thread not sent yet, the only kind Gentle AI can still be turned on or off for. */
-  readonly isDraft: boolean;
+  readonly running: boolean;
   readonly multipleModels: boolean;
   readonly modelSelection: ModelSelection;
   readonly pi: boolean;
@@ -503,8 +511,12 @@ export function GentleComposerSlot({
   const setModelSelection = useComposerDraftStore((store) => store.setModelSelection);
   const setStickyModelSelection = useComposerDraftStore((store) => store.setStickyModelSelection);
   const enabled = gentleAiEnabled(modelSelection.options);
-  // A thread that started without Gentle AI keeps it off, so it has nothing to offer.
-  if (!gentleAi || cwd === null || !(enabled || isDraft)) return null;
+  if (!gentleAi || cwd === null) return null;
+  const setEnabled = (on: boolean) =>
+    // A sent thread keeps its own selection unless the draft's is marked as the user's pick.
+    setModelSelection(draftTarget, withGentleAi(modelSelection, on), {
+      explicit: thread !== undefined,
+    });
   return (
     <GentleComposerActions
       key={resetKey}
@@ -514,7 +526,8 @@ export function GentleComposerSlot({
       cwd={cwd}
       thread={thread}
       enabled={enabled}
-      canChange={isDraft && !multipleModels}
+      canChange={!multipleModels}
+      running={running}
       modelSelection={modelSelection}
       modelLocked={modelLocked || multipleModels}
       onModelSelectionChange={(selection) => {
@@ -524,11 +537,10 @@ export function GentleComposerSlot({
       }}
       onStartThread={(prompt) => onStartThread(prompt, withGentleAi(modelSelection, true))}
       onWritePrompt={(prompt) => {
-        // A draft can still turn Gentle AI on; a sent thread only offers this while it is on.
-        if (!enabled) setModelSelection(draftTarget, withGentleAi(modelSelection, true));
+        if (!enabled) setEnabled(true);
         onWritePrompt(prompt);
       }}
-      onEnabledChange={(on) => setModelSelection(draftTarget, withGentleAi(modelSelection, on))}
+      onEnabledChange={setEnabled}
     />
   );
 }

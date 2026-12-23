@@ -112,9 +112,10 @@ Gentle AI's phases to slots; phases are shared by every Claude Code, so a phase 
 
 ## Delegated work
 
-In a thread with Gentle AI on, Gentle AI's own subagents run the work the agent hands off, so
-T3 Code's delegated tasks (`delegate_task`) decline there. To delegate through T3 Code instead,
-for example to another provider, turn Gentle AI off for the thread.
+In a thread with Gentle AI on, Gentle AI's own subagents run the work the agent hands off to its
+own provider. You can still ask for an agent from another provider, such as a Codex model from a
+Claude thread, and T3 Code runs that one. To delegate everything through T3 Code instead, turn
+Gentle AI off for the thread.
 
 In Pi threads, the subagents one turn starts appear together as an **ODD workflow**, grouped by
 the phase each one works in, such as exploring, implementing, or checking. Open the workflow to
@@ -141,13 +142,14 @@ them.
 
 ## Turn Gentle AI off for a thread
 
-In a new thread, open the Gentle AI chip in the composer and clear **Gentle AI**; the
-chip's menu also shows the profile in use. Once the thread starts without Gentle AI, the chip
-goes away. The thread's agent then runs on your own configuration without
+Open the Gentle AI chip in the composer and clear **Gentle AI**; the chip's menu also shows
+the profile in use. In a thread that has already started, the change applies from your next
+message and the conversation continues. Turn it back on the same way. You cannot change it
+while the agent works. The thread's agent then runs on your own configuration without
 anything Gentle AI added: its instructions, subagents, skills, commands, hooks,
 and MCP servers. Your own settings, sign-in, and history are unchanged, and
 Gentle AI stays on for your other threads. The choice is stored with the thread
-when you send its first message. What gets left out is exactly what removing
+when you send a message. What gets left out is exactly what removing
 Gentle AI from that agent would take out, so an agent Gentle AI has not set up
 runs as it always does.
 

@@ -19,7 +19,12 @@ import {
   usageLimitContinuationChain,
   usageLimitRecoveryResetAt,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { isListedThreadLineage, sameThreadGroup, threadIssueKeysEqual } from "@t3tools/contracts";
+import {
+  gentleAiEnabled,
+  isListedThreadLineage,
+  sameThreadGroup,
+  threadIssueKeysEqual,
+} from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
@@ -1867,6 +1872,21 @@ function sessionsReleasedByFreshContext(
 
 const FRESH_CONTEXT_DETACH_REASON = "Started a fresh session.";
 
+/** Whether this selection turns Gentle AI on or off for a conversation that already ran. */
+const gentleAiChanged = (
+  projection: Pick<OrchestrationV2ThreadProjection, "runs">,
+  providerThread: Pick<OrchestrationV2ProviderThread, "id">,
+  modelSelection: ModelSelection,
+) => {
+  const lastRun = projection.runs.findLast(
+    (run) => run.providerThreadId === providerThread.id && run.status !== "queued",
+  );
+  return (
+    lastRun !== undefined &&
+    gentleAiEnabled(lastRun.modelSelection.options) !== gentleAiEnabled(modelSelection.options)
+  );
+};
+
 function uniqueSessions(
   sessions: ReadonlyArray<OrchestrationV2ProviderSession>,
 ): ReadonlyArray<OrchestrationV2ProviderSession> {
@@ -2079,19 +2099,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   const providerSessionIdFor = (input: {
     readonly adapter: ProviderAdapter.ProviderAdapter["Service"];
-    readonly providerInstanceId: ProviderInstanceId;
+    readonly modelSelection: ModelSelection;
     readonly threadId: ThreadId;
   }) =>
     input.adapter.getCapabilities().pipe(
       Effect.flatMap((capabilities) =>
-        capabilities.sessions.supportsMultipleProviderThreadsPerSession
+        // A process loads Gentle AI or not when it starts, so a thread without it can't share one.
+        capabilities.sessions.supportsMultipleProviderThreadsPerSession &&
+        gentleAiEnabled(input.modelSelection.options)
           ? Effect.succeed(
               idAllocator.derive.providerSession({
-                providerInstanceId: input.providerInstanceId,
+                providerInstanceId: input.modelSelection.instanceId,
               }),
             )
           : idAllocator.allocate.providerSession({
-              providerInstanceId: input.providerInstanceId,
+              providerInstanceId: input.modelSelection.instanceId,
               threadId: input.threadId,
             }),
       ),
@@ -3407,6 +3429,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         switchPlan.transition.type === "restart_and_resume" &&
         activeProviderThread !== undefined &&
         activeProviderThread.nativeThreadRef !== null;
+      const restartsForGentleAi =
+        !freshContext &&
+        gentleAiChanged(projection, queuedProviderThread, queuedRun.modelSelection);
       const deliveryProviderThread = canResumeAcrossInstances
         ? {
             ...queuedProviderThread,
@@ -3610,6 +3635,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const providerSessionId =
         (!canResumeAcrossInstances &&
         queuedProviderThread.providerSessionId !== null &&
+        !restartsForGentleAi &&
         !switchPlan?.releaseProviderSessionIds.includes(queuedProviderThread.providerSessionId)
           ? queuedProviderThread.providerSessionId
           : null) ??
@@ -3617,7 +3643,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           Effect.flatMap((adapter) =>
             providerSessionIdFor({
               adapter,
-              providerInstanceId: queuedRun.providerInstanceId,
+              modelSelection: queuedRun.modelSelection,
               threadId,
             }),
           ),
@@ -3969,7 +3995,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               type: "provider-session.detach" as const,
               providerSessionId: session.id,
               detail: detachReason,
-              ...(canResumeAcrossInstances && activeProviderThread.providerSessionId === session.id
+              ...((canResumeAcrossInstances || restartsForGentleAi) &&
+              activeProviderThread?.providerSessionId === session.id
                 ? { handoffProviderThread: activeProviderThread, handoffRunId: queuedRun.id }
                 : {}),
             },
@@ -8205,7 +8232,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (yield* mapDispatchError(input.command)(
           providerSessionIdFor({
             adapter: targetAdapter,
-            providerInstanceId: input.modelSelection.instanceId,
+            modelSelection: input.modelSelection,
             threadId: input.command.threadId,
           }),
         ));
@@ -10162,10 +10189,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       isProviderSwitch &&
       activeProviderThread.nativeThreadRef !== null &&
       providerSwitchPlan?.transition.type === "restart_and_resume";
+    const restartsForGentleAi =
+      !freshContext &&
+      !isProviderSwitch &&
+      activeProviderThread !== undefined &&
+      gentleAiChanged(projection, activeProviderThread, modelSelection);
     const releasableSessions = uniqueSessions([
       ...projection.providerSessions.filter(
         (session) =>
-          providerSwitchPlan?.releaseProviderSessionIds.includes(session.id) &&
+          (providerSwitchPlan?.releaseProviderSessionIds.includes(session.id) ||
+            (restartsForGentleAi && session.id === activeProviderThread.providerSessionId)) &&
           session.status !== "stopped" &&
           session.status !== "error",
       ),
@@ -10177,7 +10210,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         // A schedule has nobody to wait or press Stop; like a queued fresh start, leave it running.
         if (freshContext && command.scheduledTaskId !== undefined) continue;
         // A handoff starts its own session, so the busy one stays up, as for a queued handoff.
-        if (!freshContext && providerSwitchPlan?.transition.type !== "restart_and_resume") {
+        if (
+          !freshContext &&
+          !restartsForGentleAi &&
+          providerSwitchPlan?.transition.type !== "restart_and_resume"
+        ) {
           continue;
         }
         return yield* new OrchestratorDispatchError({
@@ -10185,7 +10222,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandType: command.type,
           cause: freshContext
             ? "The current session is still running background agents or commands, and a fresh session would end them. Wait for them to finish, or press Stop, then send the message again."
-            : "The previous provider is still running background agents or commands, and switching would end them. Wait for them to finish, or press Stop, then send the message again.",
+            : restartsForGentleAi
+              ? "The current session is still running background agents or commands, and turning Gentle AI on or off would end them. Wait for them to finish, or press Stop, then send the message again."
+              : "The previous provider is still running background agents or commands, and switching would end them. Wait for them to finish, or press Stop, then send the message again.",
         });
       }
       sessionsToDetach.push(detaching);
@@ -10208,11 +10247,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
       );
       const providerSessionId =
-        reusableProviderThread?.providerSessionId ??
+        (restartsForGentleAi ? undefined : reusableProviderThread?.providerSessionId) ??
         (yield* mapDispatchError(command)(
           providerSessionIdFor({
             adapter,
-            providerInstanceId: modelSelection.instanceId,
+            modelSelection,
             threadId: command.threadId,
           }),
         ));
@@ -10259,6 +10298,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : {
               ...reusableProviderThread,
               providerSessionId,
+              ...(restartsForGentleAi ? { status: "not_loaded" as const } : {}),
               lastRunOrdinal: ordinal,
               handoffIds: appendContextHandoffId(
                 reusableProviderThread.handoffIds,
@@ -10535,6 +10575,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           payload: preparationTurnItem,
         });
       }
+      const detachReason = restartsForGentleAi
+        ? "Gentle AI was turned on or off."
+        : FRESH_CONTEXT_DETACH_REASON;
       for (const session of sessionsToDetach) {
         if (session.id === providerSessionId) continue;
         yield* emitEvent({
@@ -10546,7 +10589,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           payload: {
             providerSessionId: session.id,
             detachedAt: now,
-            reason: FRESH_CONTEXT_DETACH_REASON,
+            reason: detachReason,
           },
         });
         yield* Ref.update(effects, (existing) => [
@@ -10558,7 +10601,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             request: {
               type: "provider-session.detach",
               providerSessionId: session.id,
-              detail: FRESH_CONTEXT_DETACH_REASON,
+              detail: detachReason,
+              ...(restartsForGentleAi && activeProviderThread.providerSessionId === session.id
+                ? { handoffProviderThread: activeProviderThread, handoffRunId: runId }
+                : {}),
             },
           } satisfies PendingOrchestrationEffectV2,
         ]);
@@ -10653,11 +10699,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           )[0]
         : activeProviderThread;
     const providerSessionId =
-      (canResumeAcrossInstances ? undefined : targetProviderThread?.providerSessionId) ??
+      (canResumeAcrossInstances || restartsForGentleAi
+        ? undefined
+        : targetProviderThread?.providerSessionId) ??
       (yield* mapDispatchError(command)(
         providerSessionIdFor({
           adapter,
-          providerInstanceId: modelSelection.instanceId,
+          modelSelection,
           threadId: command.threadId,
         }),
       ));

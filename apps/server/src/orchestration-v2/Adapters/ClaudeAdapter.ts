@@ -2992,6 +2992,29 @@ const subagentInstructions =
       },
     });
 
+/**
+ * Context for a resumed session, told with its first prompt: Claude Code runs no SDK SessionStart
+ * hook on resume. A compaction drops it from the conversation, so it is told again after one.
+ */
+const resumedSessionHooks = (additionalContext: string) => {
+  let told = false;
+  const onPrompt: HookCallback = () => {
+    if (told) return Promise.resolve({});
+    told = true;
+    return Promise.resolve({
+      hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext },
+    });
+  };
+  const onCompact: HookCallback = () =>
+    Promise.resolve({
+      hookSpecificOutput: { hookEventName: "SessionStart", additionalContext },
+    });
+  return {
+    UserPromptSubmit: [{ hooks: [onPrompt] }],
+    SessionStart: [{ matcher: "compact", hooks: [onCompact] }],
+  };
+};
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -3036,6 +3059,7 @@ export function makeClaudeQueryOptions(input: {
   readonly claudeInChrome?: boolean;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
+  const resumeContext = input.resume ? input.launch?.resumeContext : undefined;
   const {
     // claudeLaunchArgDirectories reads every --add-dir into additionalDirectories.
     "add-dir": _launchArgAddDir,
@@ -3213,9 +3237,13 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || browserInstructions || input.onStop !== undefined
+    ...(deviceInstructions ||
+    browserInstructions ||
+    input.onStop !== undefined ||
+    resumeContext !== undefined
       ? {
           hooks: {
+            ...(resumeContext === undefined ? {} : resumedSessionHooks(resumeContext)),
             ...(deviceInstructions || browserInstructions
               ? {
                   SubagentStart: [

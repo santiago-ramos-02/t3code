@@ -5133,7 +5133,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             gentleAi={selectedProviderStatus?.gentleAi === true}
             cwd={gitCwd}
             draftTarget={composerDraftTarget}
-            isDraft={isLocalDraftThread}
+            running={phase === "running" || phase === "connecting"}
             thread={
               isLocalDraftThread || activeThread === undefined ? undefined : { id: activeThread.id }
             }

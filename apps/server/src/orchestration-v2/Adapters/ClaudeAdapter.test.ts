@@ -783,6 +783,28 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     );
   });
 
+  it("tells only a resumed session what its saved system prompt cannot", async () => {
+    const hooks = (resume: boolean) =>
+      ClaudeAdapter.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "gentle-off-thread",
+        resume,
+        cwd: "/workspace",
+        launch: { resumeContext: "Gentle AI is off." },
+      }).hooks;
+    assert.isUndefined(hooks(false));
+    const onPrompt = hooks(true)?.UserPromptSubmit?.[0]?.hooks[0];
+    const prompt = () =>
+      onPrompt?.({} as never, undefined, { signal: new AbortController().signal });
+    assert.deepEqual(await prompt(), {
+      hookSpecificOutput: {
+        hookEventName: "UserPromptSubmit",
+        additionalContext: "Gentle AI is off.",
+      },
+    });
+    assert.deepEqual(await prompt(), {});
+  });
+
   it("keeps every settings source without a launch", () => {
     const options = ClaudeAdapter.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,
