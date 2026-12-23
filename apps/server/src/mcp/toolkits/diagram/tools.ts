@@ -14,7 +14,7 @@ const JsonObject = Schema.Record(Schema.String, Schema.Json);
 const LooseObject = Schema.Union([JsonObject, Schema.fromJsonString(JsonObject)]);
 
 const DiagramTool = Tool.make(DIAGRAM_TOOL_NAME, {
-  description: `Show, update, read or close a diagram in this thread that the user edits with you on a canvas. Use it when the user asks for a diagram, flowchart, state machine or mind map: architecture, dependencies, data flow, steps, ideas. Asked for a visualization, visual, picture, chart or mockup: html_render, not this, also when it shows parts of a system. Unasked, only when how 4 or more parts connect is the point of your reply. Not for simple answers or decoration; one new diagram per reply.
+  description: `Show, update, read or close a diagram in this thread that the user edits with you on a canvas. Only when the user asks for a diagram, flowchart, state machine or mind map, or when how 4 or more parts connect is the point of your reply. A visualization or any other visual: html_render. One new diagram per reply.
 
 show: \`spec\` {direction?: "LR"|"TB", groups?: [{id, label, description?, color?}], nodes: [{id, label, kind, group?, description, tech?, status?, ref?, color?, icon?}], edges: [{from, to, label, style?}]}. kind: service, database, queue, cache, client (people and apps that start the flow), external (systems you don't own), storage, function; step, decision (a question, its answers as edge labels), state, topic (an idea in a mind map); note. status: planned, existing, deprecated, risk. style: sync (the plain arrow, default), async, data, dependency, line (no arrow). direction: LR, or TB for flowcharts. ids are short stable slugs. description: one line on what the part does; leave it out for steps, states and topics whose label says it. Edge labels: short verb phrases ("Reads orders"). ref {path, line?, endLine?} opens the part's code; add one for each part that has code here. Leave out x and y; the layout places parts. Keep a big system readable: show the parts, then, when the user wants to look into one, show another diagram with \`inside\`.
 
@@ -39,10 +39,9 @@ The user's edits arrive as a message "I edited the diagram …". They are alread
         description: "With show: the part of an earlier diagram this one shows the inside of.",
       }),
     ),
-    asked: Schema.optional(
-      Schema.Literals(["diagram", "visual", "nothing"]).annotate({
-        description:
-          'With show, required: what the user\'s words asked for. "diagram": a diagram, flowchart, state machine or mind map, or to draw it. "visual": a visualization, visual, picture, chart or mockup; that is html_render\'s job. "nothing": neither.',
+    userAsked: Schema.optional(
+      Schema.Boolean.annotate({
+        description: "With show: true when the user asked for a diagram.",
       }),
     ),
   }),
