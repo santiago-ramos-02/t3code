@@ -1273,6 +1273,7 @@ export const AntigravityDriver: ProviderDriver<
         return yield* makeAntigravityAdapter({
           instanceId,
           selfInvocation,
+          environment: processEnvironment,
           makeRuntime,
           withProcess: authFlow.withProcess,
           defaultModel,
