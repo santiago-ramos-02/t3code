@@ -14,6 +14,7 @@ set -euo pipefail
 
 upstream_ref="${1:-${UPSTREAM_REF:-upstream/main}}"
 event_name="${2:-${GITHUB_EVENT_NAME:-schedule}}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 fork_sha="$(git rev-parse HEAD)"
 upstream_sha="$(git rev-parse "$upstream_ref")"
@@ -29,6 +30,8 @@ if git merge-base --is-ancestor "$upstream_sha" HEAD; then
 else
   if git -c user.name="personal-update-bot" \
     -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+    -c core.attributesFile="$script_dir/personal-fork.gitattributes" \
+    -c merge.translation-catalog.driver="node '$script_dir/merge-translation-catalog.mjs' %O %A %B" \
     merge --no-ff --no-edit -m "chore(fork): sync upstream code" "$upstream_sha"; then
     build_sha="$(git rev-parse HEAD)"
     needs_push=true

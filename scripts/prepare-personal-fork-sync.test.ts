@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - This integration test drives native Git and shell boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- drives native Git and shell boundaries.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -55,6 +55,7 @@ async function initRepo(): Promise<string> {
 }
 
 function commitFile(repo: string, name: string, content: string, message: string): string {
+  NodeFS.mkdirSync(NodePath.dirname(NodePath.join(repo, name)), { recursive: true });
   NodeChildProcess.execFileSync("node", [
     "-e",
     "require('fs').writeFileSync(process.argv[1], process.argv[2])",
@@ -88,11 +89,12 @@ function runSync(
     }
   };
   try {
-    const stdout = NodeChildProcess.execFileSync(scriptPath, [upstreamRef, eventName], {
-      cwd: repo,
-      encoding: "utf8",
-      env: { ...process.env, ...env },
-    });
+    // Windows cannot execute a .sh file itself, and Bash's dirname needs forward slashes.
+    const stdout = NodeChildProcess.execFileSync(
+      "bash",
+      [scriptPath.replaceAll("\\", "/"), upstreamRef, eventName],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, ...env } },
+    );
     return { status: 0, output: String(stdout), outputs: readOutputs() };
   } catch (error) {
     const result = error as { status?: number | null; stdout?: unknown; stderr?: unknown };
@@ -202,6 +204,81 @@ describe("prepare-personal-fork-sync", () => {
     } finally {
       await NodeFSP.rm(repo, { recursive: true, force: true });
     }
+  });
+
+  describe("translation catalogs", () => {
+    const catalog = "apps/mobile/src/i18n/translations/de.json";
+    const base = '{\n  "a": "A",\n  "b": ["B ", ["name"]],\n  "c": "C"\n}\n';
+
+    async function syncCatalog(fork: string, upstream: string) {
+      const repo = await initRepo();
+      try {
+        const baseSha = commitFile(repo, catalog, base, "base");
+        const forkSha = commitFile(repo, catalog, fork, "fork edit");
+        git(repo, ["checkout", "--quiet", baseSha]);
+        pointUpstreamAt(repo, commitFile(repo, catalog, upstream, "upstream edit"));
+        git(repo, ["checkout", "--quiet", forkSha]);
+        const result = runSync(repo, "schedule");
+        return {
+          ...result,
+          moved: git(repo, ["rev-parse", "HEAD"]) !== forkSha,
+          content: await NodeFSP.readFile(NodePath.join(repo, catalog), "utf8"),
+        };
+      } finally {
+        await NodeFSP.rm(repo, { recursive: true, force: true });
+      }
+    }
+
+    it("merges strings both sides added, changed and removed on neighbouring lines", async () => {
+      const { status, content } = await syncCatalog(
+        '{\n  "a": "A",\n  "fork": [\n    "Fork ",\n    ["name"]\n  ],\n  "b": ["B fork ", ["name"]]\n}\n',
+        '{\n  "a": "A upstream",\n  "upstream": "Upstream",\n  "b": ["B ", ["name"]],\n  "c": "C",\n  "last": "Last"\n}\n',
+      );
+
+      expect(status).toBe(0);
+      expect(content).toBe(
+        '{\n  "a": "A upstream",\n  "fork": [\n    "Fork ",\n    ["name"]\n  ],\n  "upstream": "Upstream",\n  "b": ["B fork ", ["name"]],\n  "last": "Last"\n}\n',
+      );
+    });
+
+    it("takes upstream's line wrapping for a string whose text is the same", async () => {
+      const wrapped = '"b": [\n    "B ",\n    ["name"]\n  ]';
+      const { status, content } = await syncCatalog(
+        base.replace('"b": ["B ", ["name"]]', '"b": ["B new ", ["name"]]'),
+        base.replace('"b": ["B ", ["name"]]', wrapped.replace("B ", "B new ")),
+      );
+
+      expect(status).toBe(0);
+      expect(content).toBe(base.replace('"b": ["B ", ["name"]]', wrapped.replace("B ", "B new ")));
+    });
+
+    it("collapses a string an earlier text merge left twice", async () => {
+      const { status, content } = await syncCatalog(
+        base.replace('  "c"', '  "a": "A",\n  "fork": "Fork",\n  "c"'),
+        base.replace('  "c"', '  "upstream": "Upstream",\n  "c"'),
+      );
+
+      expect(status).toBe(0);
+      expect(content).toBe(
+        base.replace('  "c"', '  "fork": "Fork",\n  "upstream": "Upstream",\n  "c"'),
+      );
+    });
+
+    it.each([
+      { name: "changed differently", upstream: base.replace('"C"', '"C upstream"') },
+      { name: "changed here and removed upstream", upstream: base.replace(',\n  "c": "C"', "") },
+      { name: "unreadable upstream", upstream: '{\n  "a": "A"\n  "c": "C"\n}\n' },
+    ])("stops when a string is $name", async ({ upstream }) => {
+      const fork = base.replace('"C"', '"C fork"');
+
+      const { status, output, outputs, moved, content } = await syncCatalog(fork, upstream);
+
+      expect(status).not.toBe(0);
+      expect(output).toMatch(/CONFLICT/i);
+      expect(outputs).toEqual({});
+      expect(moved).toBe(false);
+      expect(content).toBe(fork);
+    });
   });
 
   it("fails closed on merge conflicts without publishing a candidate", async () => {
