@@ -93,21 +93,23 @@ jobs:
         with:
           ref: ${{ needs.sync.outputs.build_sha }}
 
-      - name: Setup Vite+
-        uses: ./.github/actions/setup-ci-deps
-
       - id: meta
         name: Resolve personal nightly version
         shell: bash
         env:
           BUILD_SHA: ${{ needs.sync.outputs.build_sha }}
         run: |
-          nightly_date="$(date -u -d "$GITHUB_RUN_STARTED_AT" +%Y%m%d)"
-          node scripts/resolve-nightly-release.ts \
-            --date "$nightly_date" \
-            --run-number "$GITHUB_RUN_NUMBER" \
-            --sha "$BUILD_SHA" \
-            --github-output
+          node - >> "$GITHUB_OUTPUT" <<'NODE'
+          const { prereleaseVersion } = require("./.github/scripts/release-version.cjs");
+          const release = prereleaseVersion({
+            channel: "nightly",
+            desktopVersion: require("./apps/desktop/package.json").version,
+            date: new Date(),
+            runNumber: process.env.GITHUB_RUN_NUMBER,
+            sha: process.env.BUILD_SHA,
+          });
+          for (const key of ["name", "tag", "version"]) console.log(`${key}=${release[key]}`);
+          NODE
 
   build_wsl_runtime:
     name: Build JS bundle and WSL runtime
