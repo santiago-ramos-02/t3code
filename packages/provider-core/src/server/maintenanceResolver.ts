@@ -1228,6 +1228,7 @@ export const resolveHomebrewProviderMaintenance = Effect.fn("resolveHomebrewProv
       // does first. Every keg of this brew shares the one update lock, hence the one key.
       refreshLatestVersionSource: {
         key: ["homebrew-update", brewPath].join("\0"),
+        lockKey: HOMEBREW_UPDATE_LOCK_KEY,
         run: Effect.gen(function* () {
           // Brew reports the opt-out itself, since brew.env can set it too.
           const config = yield* runProbe(brewPath, ["config"], context.env);
@@ -1507,10 +1508,21 @@ export const resolveProviderMaintenanceCapabilitiesEffect = Effect.fn(
       return yield* resolver.resolve(null);
     }
 
+    // A global install puts the usual command on PATH; it can't fix a configured path.
+    const missing = resolver.resolve(null).pipe(
+      Effect.map((capabilities) =>
+        capabilities.update?.installs && /[\\/]/.test(binaryPath)
+          ? makeManualOnlyProviderMaintenanceCapabilities({
+              provider: capabilities.provider,
+              packageName: capabilities.packageName,
+            })
+          : capabilities,
+      ),
+    );
     const env = options?.env ?? (yield* readCommandLookupEnv);
     const resolvedCommandPath = yield* resolveCommandPath(binaryPath, { env });
     if (!resolvedCommandPath) {
-      return yield* resolver.resolve(null);
+      return yield* missing;
     }
 
     const fileSystem = yield* FileSystem.FileSystem;
@@ -1518,7 +1530,7 @@ export const resolveProviderMaintenanceCapabilitiesEffect = Effect.fn(
       .realPath(resolvedCommandPath)
       .pipe(Effect.orElseSucceed(() => null));
     if (!realCommandPath) {
-      return yield* resolver.resolve(null);
+      return yield* missing;
     }
     const context = {
       binaryPath,
@@ -1527,7 +1539,22 @@ export const resolveProviderMaintenanceCapabilitiesEffect = Effect.fn(
       env,
       platform: yield* HostProcess.Platform,
     };
-    const capabilities = yield* resolver.resolve(context);
+    const resolved = yield* resolver.resolve(context);
+    const update = resolved.update;
+    // The updater runs in the server's environment, which can lack the package manager that
+    // installed the provider.
+    const canRunUpdate =
+      update === null ||
+      (yield* resolveCommandPath(update.executable, {
+        env: { ...stripAppImageRuntimeEnv(yield* HostProcess.Environment), ...update.env },
+      })) !== null;
+    const capabilities = canRunUpdate
+      ? resolved
+      : makeManualOnlyProviderMaintenanceCapabilities({
+          provider: resolved.provider,
+          packageName: resolved.packageName,
+          installPath: realCommandPath,
+        });
     return {
       ...capabilities,
       commandPath:

@@ -239,6 +239,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
           incomingShareId={incomingShareId}
           draftId={draftId}
           startOnBoat={(Array.isArray(params.boat) ? params.boat[0] : params.boat) === "1"}
+          group={params.group}
         />
       )}
     </>

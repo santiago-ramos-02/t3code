@@ -38,14 +38,12 @@ const hash = (value: string) =>
 
 const machineLockFile = (lockKey: string) => NodePath.join(lockDirectory(), hash(lockKey));
 
-const acquireMachineLock = (lockKey: string) => {
-  const directory = lockDirectory();
-  const file = machineLockFile(lockKey);
-  return Effect.acquireRelease(
+const acquireMachineLock = (lockKey: string) =>
+  Effect.acquireRelease(
     Effect.tryPromise({
       try: async () => {
-        await NodeFSP.mkdir(directory, { recursive: true });
-        return await lock(file, {
+        await NodeFSP.mkdir(lockDirectory(), { recursive: true });
+        return await lock(machineLockFile(lockKey), {
           realpath: false,
           stale: 60_000,
           update: 10_000,
@@ -61,9 +59,8 @@ const acquireMachineLock = (lockKey: string) => {
     // A compromised lease rejects on release; the update has already finished by then.
     (release) => Effect.promise(() => release().catch(() => undefined)),
   );
-};
 
-const logUnusableLock = (lockKey: string, error: MachineLockError) =>
+const warnMachineLockUnusable = (lockKey: string, error: MachineLockError) =>
   Effect.logWarning("Could not lock provider update across servers", {
     lockKey,
     cause: String(error.cause),
@@ -74,15 +71,14 @@ const logUnusableLock = (lockKey: string, error: MachineLockError) =>
 const withMachineLock = <A, E, R>(
   lockKey: string,
   run: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, R> =>
-  Effect.scoped(
-    acquireMachineLock(lockKey).pipe(
-      // oxlint-disable-next-line t3code/no-unbounded-retry -- lock wait: retries only while another server holds the update lock; ends when it is released or its lease goes stale
-      Effect.retry({ while: (error) => error.held, schedule: Schedule.spaced("1 second") }),
-      Effect.catch((error) => logUnusableLock(lockKey, error)),
-      Effect.andThen(run),
-    ),
+): Effect.Effect<A, E, R> => {
+  const acquire = acquireMachineLock(lockKey).pipe(
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- lock wait: retries only while another server or an update check holds the update lock; ends when it is released or its lease goes stale
+    Effect.retry({ while: (error) => error.held, schedule: Schedule.spaced("1 second") }),
+    Effect.catch((error) => warnMachineLockUnusable(lockKey, error)),
   );
+  return Effect.scoped(acquire.pipe(Effect.andThen(run)));
+};
 
 /** Like the update lock, but skips `run` (None) instead of waiting while another server holds it. */
 export const withMachineLockIfFree = <A, E, R>(
@@ -93,10 +89,31 @@ export const withMachineLockIfFree = <A, E, R>(
     acquireMachineLock(lockKey).pipe(
       Effect.as(true),
       Effect.catch((error) =>
-        error.held ? Effect.succeed(false) : logUnusableLock(lockKey, error).pipe(Effect.as(true)),
+        error.held
+          ? Effect.succeed(false)
+          : warnMachineLockUnusable(lockKey, error).pipe(Effect.as(true)),
       ),
       Effect.flatMap((free) => (free ? Effect.asSome(run) : Effect.succeedNone)),
     ),
+  );
+
+/**
+ * Holds off provider updates that take `lockKey` while `run` works, and skips `run` while the lock
+ * is held: an update check would otherwise wait for the whole installer. Returns whether it ran.
+ */
+export const runUnlessUpdating = <E, R>(
+  lockKey: string,
+  run: Effect.Effect<void, E, R>,
+): Effect.Effect<boolean, E, R> =>
+  acquireMachineLock(lockKey).pipe(
+    Effect.as(true),
+    Effect.catch((error) =>
+      error.held
+        ? Effect.succeed(false)
+        : warnMachineLockUnusable(lockKey, error).pipe(Effect.as(true)),
+    ),
+    Effect.tap((available) => (available ? run : Effect.void)),
+    Effect.scoped,
   );
 
 const WORK_LEASE_PREFIX = "work-";

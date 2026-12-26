@@ -274,6 +274,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
           remoteUrl,
           destinationPath: destinationPath.trim(),
           files: [...selectedFiles.keys()],
+          base64:
+            capabilities?.base64FileTransfer === true &&
+            targetEnvironment?.serverConfig?.environment.capabilities.base64FileTransfer === true,
         },
         { waitUntilReady: true },
       );
@@ -340,6 +343,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         remoteUrl,
         destinationPath: destinationPath.trim(),
         files: [...selectedFiles.keys()],
+        base64:
+          destination.kind === "machine" &&
+          capabilities?.base64FileTransfer === true &&
+          targetEnvironment?.serverConfig?.environment.capabilities.base64FileTransfer === true,
       },
       // Someone who moved on while the machine started is not pulled back to the new project.
       onStarted: (targetRef) => {
