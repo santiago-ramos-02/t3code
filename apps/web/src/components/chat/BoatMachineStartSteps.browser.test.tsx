@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -32,6 +32,7 @@ describe("setup step rows", () => {
   it("keeps the worktree setup rows as they were", async () => {
     await using screen = await render(
       <WorktreeSetupCard
+        environmentId={EnvironmentId.make("local")}
         snapshot={{
           threadId: ThreadId.make("thread-1"),
           phase: "running",
