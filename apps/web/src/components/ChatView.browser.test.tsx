@@ -1897,8 +1897,13 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
     ],
     {
       keybindings: [
-        // Memory's default shares this chord, and previews block chords bound to other commands.
-        ...DEFAULT_RESOLVED_KEYBINDINGS.filter(({ command }) => command !== "memory.open"),
+        // Memory's default is this chord, and previews block chords bound to other commands. It is moved
+        // because clients add missing defaults back.
+        ...DEFAULT_RESOLVED_KEYBINDINGS.map((binding) =>
+          binding.command === "memory.open"
+            ? { ...binding, shortcut: { ...binding.shortcut, altKey: true } }
+            : binding,
+        ),
         {
           command: "chat.citeSelection",
           shortcut: {
