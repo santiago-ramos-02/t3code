@@ -22,6 +22,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -45,6 +46,7 @@ const layerOrchestratorServiceWithoutGentleAi = OrchestratorMcpService.layer.pip
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
   Layer.provide(Layer.mock(BoatMachines.BoatMachines)({})),
   Layer.provide(Layer.mock(BoatLinks.BoatLinks)({})),
+  Layer.provide(SqlitePersistence.layerMemory),
 );
 
 // Gentle AI is not installed unless a test sets it up.
@@ -526,6 +528,7 @@ describe("OrchestratorMcpService Boat machine delegation", () => {
       }).pipe(
         Effect.provide(
           OrchestratorMcpService.layer.pipe(
+            Layer.provide(SqlitePersistence.layerMemory),
             Layer.provide(layerConfig),
             Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
             Layer.provide(
