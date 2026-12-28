@@ -1,7 +1,6 @@
 import { T, useGT, Var } from "gt-react-native";
 import { Pressable } from "react-native";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { BoatIcon } from "../../components/BoatIcon";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -11,7 +10,9 @@ import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 
 export function DraftEnvironmentControl(props: {
   readonly label: string;
-  readonly connectionState: EnvironmentConnectionPhase;
+  readonly connected: boolean;
+  /** False while the opened app connects, which is not worth a mark yet. */
+  readonly showsOffline: boolean;
   readonly machineKind: EnvironmentMachineKind;
   /** The draft runs on a Boat machine, chosen at send; the environment it sits on is not shown. */
   readonly boat: boolean;
@@ -19,7 +20,7 @@ export function DraftEnvironmentControl(props: {
   readonly onChooseEnvironment: () => void;
 }) {
   const gt = useGT();
-  const disconnected = !props.boat && props.connectionState !== "connected";
+  const showsOffline = !props.boat && props.showsOffline;
   const label = props.boat ? "Boat" : props.label;
   return (
     <Pressable
@@ -27,9 +28,11 @@ export function DraftEnvironmentControl(props: {
       accessibilityLabel={
         props.boat
           ? gt`Choose environment, Boat`
-          : disconnected
+          : props.showsOffline
             ? gt`Choose environment, ${{ label: props.label }}, Offline`
-            : gt`Choose environment, ${{ label: props.label }}, Connected`
+            : props.connected
+              ? gt`Choose environment, ${{ label: props.label }}, Connected`
+              : undefined
       }
       disabled={props.disabled}
       onPress={props.onChooseEnvironment}
@@ -50,7 +53,7 @@ export function DraftEnvironmentControl(props: {
         </T>
       </Text>
       <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
-      {disconnected ? <ConnectionStatusDot state="error" pulse={false} size={6} /> : null}
+      {showsOffline ? <ConnectionStatusDot state="error" pulse={false} size={6} /> : null}
     </Pressable>
   );
 }
