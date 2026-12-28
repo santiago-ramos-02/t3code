@@ -30,10 +30,16 @@ jobs:
     name: Build macOS (attempt 1)
     runs-on: macos-15
     timeout-minutes: 75
+    outputs: &outputs
+      got_mac: ${{ steps.mac.outputs.got_mac }}
     env: &env
       T3CODE_DESKTOP_UPDATE_REPOSITORY: santiago-ramos-02/t3code
       VERSION: ${{ inputs.version }}
     steps: &steps
+      - name: Note that a Mac was free
+        id: mac
+        run: echo "got_mac=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout build commit
         uses: actions/checkout@v6
         with:
@@ -130,49 +136,55 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # A dropped job counts as cancelled. One that failed had a Mac, so trying again would not help.
+  # A dropped job looks like any failed one here, except that it never ran a step. One that did had
+  # a Mac, so trying again would not help.
   attempt_2:
     name: Build macOS (attempt 2)
     needs: attempt_1
-    if: ${{ !cancelled() && needs.attempt_1.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_1.result) && !needs.attempt_1.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
+    outputs: *outputs
     env: *env
     steps: *steps
 
   attempt_3:
     name: Build macOS (attempt 3)
     needs: attempt_2
-    if: ${{ !cancelled() && needs.attempt_2.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_2.result) && !needs.attempt_2.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
+    outputs: *outputs
     env: *env
     steps: *steps
 
   attempt_4:
     name: Build macOS (attempt 4)
     needs: attempt_3
-    if: ${{ !cancelled() && needs.attempt_3.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_3.result) && !needs.attempt_3.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
+    outputs: *outputs
     env: *env
     steps: *steps
 
   attempt_5:
     name: Build macOS (attempt 5)
     needs: attempt_4
-    if: ${{ !cancelled() && needs.attempt_4.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_4.result) && !needs.attempt_4.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
+    outputs: *outputs
     env: *env
     steps: *steps
 
   attempt_6:
     name: Build macOS (attempt 6)
     needs: attempt_5
-    if: ${{ !cancelled() && needs.attempt_5.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_5.result) && !needs.attempt_5.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
+    outputs: *outputs
     env: *env
     steps: *steps
 
