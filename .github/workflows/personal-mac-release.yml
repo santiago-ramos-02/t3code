@@ -2,6 +2,7 @@ name: Personal Mac Release
 
 # GitHub often has no free Mac: it drops the job after 15 minutes without running a step. So the Mac
 # builds run apart from the Windows and Linux release, try again when dropped, and need one Mac.
+# Tries alternate between Apple silicon and Intel, which GitHub runs short of separately.
 
 on:
   workflow_dispatch:
@@ -90,7 +91,7 @@ jobs:
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
 
-      # Apple silicon builds x64 too and runs its self-check through Rosetta, as upstream does.
+      # Either Mac builds both. Apple silicon checks x64 through Rosetta; Intel cannot run the arm64 self-check.
       - name: Build unsigned desktop artifacts
         shell: bash
         run: |
@@ -142,7 +143,7 @@ jobs:
     name: Build macOS (attempt 2)
     needs: attempt_1
     if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_1.result) && !needs.attempt_1.outputs.got_mac }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 75
     outputs: *outputs
     env: *env
@@ -162,7 +163,7 @@ jobs:
     name: Build macOS (attempt 4)
     needs: attempt_3
     if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_3.result) && !needs.attempt_3.outputs.got_mac }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 75
     outputs: *outputs
     env: *env
@@ -182,7 +183,7 @@ jobs:
     name: Build macOS (attempt 6)
     needs: attempt_5
     if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_5.result) && !needs.attempt_5.outputs.got_mac }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 75
     outputs: *outputs
     env: *env
