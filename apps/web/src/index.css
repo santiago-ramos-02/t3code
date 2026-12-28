@@ -801,19 +801,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* A diagram's parts and its edges are layers of their own, so panning moves pixels instead of
-   painting, and the flow above repaints lines alone. `will-change: transform` also keeps the same
-   pixels while zooming; at rest it must go, or text stays blurred. */
+   painting, and the flow above repaints lines alone. Not `will-change: transform`: it keeps every
+   layer at full size however far out the zoom is, which runs the app out of graphics memory. */
 .diagram-parts,
 .diagram-drawn {
   will-change: opacity;
 }
 
-.diagram-parts:is([data-motion="panning"], [data-motion="zooming"]),
-.diagram-parts:is([data-motion="panning"], [data-motion="zooming"]) .diagram-drawn {
-  will-change: transform;
-}
-
-/* Kept pixels include those of lines zoomed out to a fraction, too many to repaint in a frame. */
+/* While zooming the lines are kept at up to twice their size, too many pixels to repaint a frame. */
 .diagram-parts[data-motion="zooming"] .diagram-edge-flow {
   animation-play-state: paused;
 }

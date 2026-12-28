@@ -590,11 +590,41 @@ export function handlePoint(
     : { x: rect.x + rect.w / 2, y: rect.y + rect.h * far };
 }
 
+/** Zooming out this far draws the parts again, smaller. */
+const REDRAW_RATIO = 2;
+
+/**
+ * Moves the parts without drawing them again: Chrome keeps a layer's pixels while a transform
+ * around it animates, so the wrapper runs an animation nobody can see. Those pixels are let go
+ * each time the zoom halves, or a large diagram fills the graphics memory and the app goes blank
+ * in places. `will-change: transform` cannot do this, as it never keeps fewer than at full size.
+ */
 function watchParts(element: HTMLDivElement, camera: DiagramCamera) {
-  return camera.watch(({ x, y, scale }, motion) => {
+  let keeper: Animation | undefined;
+  let drawnAt = 0;
+  const redraw = (scale: number) => {
+    keeper?.cancel();
+    keeper = undefined;
+    drawnAt = scale;
+  };
+  const stop = camera.watch(({ x, y, scale }, motion) => {
     if (element.dataset.motion !== motion) element.dataset.motion = motion;
-    placeLayer(element, `translate(${x}px, ${y}px) scale(${scale})`, isMoving(motion));
+    const moves = isMoving(motion);
+    if (!moves || scale * REDRAW_RATIO < drawnAt) redraw(scale);
+    else {
+      keeper ??= element.parentElement?.animate(
+        { transform: ["translateX(0)", "translateX(0.01px)"] },
+        { duration: 1e7 },
+      );
+      // Zooming in, Chrome draws them larger by itself.
+      drawnAt = Math.max(drawnAt, scale);
+    }
+    placeLayer(element, `translate(${x}px, ${y}px) scale(${scale})`, moves);
   });
+  return () => {
+    stop();
+    keeper?.cancel();
+  };
 }
 
 /** Groups, edges, cards and labels, in diagram units under one transform the camera moves. */
@@ -643,112 +673,114 @@ export function DiagramParts(props: {
   const steadyEdges = spec.edges.filter((edge) => !touches(edge, moving));
   const movingEdges = spec.edges.filter((edge) => touches(edge, moving));
   return (
-    <div
-      ref={(element) => (element === null ? undefined : watchParts(element, camera))}
-      className="diagram-parts absolute top-0 left-0 origin-top-left"
-    >
-      <DrawnLayer reach={reach}>
+    <div className="absolute top-0 left-0">
+      <div
+        ref={(element) => (element === null ? undefined : watchParts(element, camera))}
+        className="diagram-parts absolute top-0 left-0 origin-top-left"
+      >
+        <DrawnLayer reach={reach}>
+          {spec.groups.map((group) => {
+            const rect = layout.groups.get(group.id);
+            return rect === undefined ? null : (
+              <GroupBox
+                key={group.id}
+                group={group}
+                rect={rect}
+                selected={selection.kind === "group" && selection.id === group.id}
+                faded={fadedGroup(group.id)}
+              />
+            );
+          })}
+        </DrawnLayer>
         {spec.groups.map((group) => {
           const rect = layout.groups.get(group.id);
+          const before = still.groups.get(group.id);
           return rect === undefined ? null : (
-            <GroupBox
+            <GroupHeader
               key={group.id}
               group={group}
               rect={rect}
-              selected={selection.kind === "group" && selection.id === group.id}
+              width={before?.w ?? rect.w}
+              dragged={before !== rect}
               faded={fadedGroup(group.id)}
+              renaming={isRenaming(renaming, "group", group.id)}
+              onRenamed={props.onRenamed}
             />
           );
         })}
-      </DrawnLayer>
-      {spec.groups.map((group) => {
-        const rect = layout.groups.get(group.id);
-        const before = still.groups.get(group.id);
-        return rect === undefined ? null : (
-          <GroupHeader
-            key={group.id}
-            group={group}
-            rect={rect}
-            width={before?.w ?? rect.w}
-            dragged={before !== rect}
-            faded={fadedGroup(group.id)}
-            renaming={isRenaming(renaming, "group", group.id)}
-            onRenamed={props.onRenamed}
-          />
-        );
-      })}
-      <SteadyLines
-        edges={steadyEdges}
-        layout={still}
-        stretch={stretch}
-        selected={selectedEdge}
-        hovered={hovered}
-        focus={focus}
-      />
-      <DrawnLayer className="diagram-lines" reach={reach}>
-        <EdgeLines
-          edges={movingEdges}
-          layout={layout}
+        <SteadyLines
+          edges={steadyEdges}
+          layout={still}
           stretch={stretch}
           selected={selectedEdge}
           hovered={hovered}
           focus={focus}
         />
-        {from === undefined || connection === undefined ? null : (
-          <path
-            d={`M${from.x} ${from.y}L${connection.to.x} ${connection.to.y}`}
-            strokeDasharray="5 4"
-            strokeWidth={1.5}
-            fill="none"
-            className="stroke-primary"
-          />
-        )}
-      </DrawnLayer>
-      {spec.nodes.map((node) => {
-        const rect = layout.nodes.get(node.id);
-        return rect === undefined ? null : (
-          <NodeCard
-            key={node.id}
-            node={node}
-            nested={props.nested.has(node.id)}
-            rect={rect}
-            dragged={still.nodes.get(node.id) !== rect}
-            leftRight={leftRight}
-            detail={detail}
-            editable={props.editable}
-            selected={selectsNode(selection, node.id)}
-            hovered={hovered === node.id}
-            faded={focus !== undefined && !focus.nodes.has(node.id)}
-            target={props.connectingTo === node.id}
-            renaming={isRenaming(renaming, "node", node.id)}
-            onRenamed={props.onRenamed}
-          />
-        );
-      })}
-      {detail ? (
-        <>
-          <EdgeLabels
-            edges={steadyEdges}
-            layout={still}
-            dragged={false}
-            selected={selectedEdge}
-            hovered={hovered}
-            focus={focus}
-            renaming={renaming}
-            onRenamed={props.onRenamed}
-          />
-          <EdgeLabels
+        <DrawnLayer className="diagram-lines" reach={reach}>
+          <EdgeLines
             edges={movingEdges}
             layout={layout}
-            dragged
+            stretch={stretch}
             selected={selectedEdge}
             hovered={hovered}
             focus={focus}
-            renaming={renaming}
-            onRenamed={props.onRenamed}
           />
-        </>
-      ) : null}
+          {from === undefined || connection === undefined ? null : (
+            <path
+              d={`M${from.x} ${from.y}L${connection.to.x} ${connection.to.y}`}
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              fill="none"
+              className="stroke-primary"
+            />
+          )}
+        </DrawnLayer>
+        {spec.nodes.map((node) => {
+          const rect = layout.nodes.get(node.id);
+          return rect === undefined ? null : (
+            <NodeCard
+              key={node.id}
+              node={node}
+              nested={props.nested.has(node.id)}
+              rect={rect}
+              dragged={still.nodes.get(node.id) !== rect}
+              leftRight={leftRight}
+              detail={detail}
+              editable={props.editable}
+              selected={selectsNode(selection, node.id)}
+              hovered={hovered === node.id}
+              faded={focus !== undefined && !focus.nodes.has(node.id)}
+              target={props.connectingTo === node.id}
+              renaming={isRenaming(renaming, "node", node.id)}
+              onRenamed={props.onRenamed}
+            />
+          );
+        })}
+        {detail ? (
+          <>
+            <EdgeLabels
+              edges={steadyEdges}
+              layout={still}
+              dragged={false}
+              selected={selectedEdge}
+              hovered={hovered}
+              focus={focus}
+              renaming={renaming}
+              onRenamed={props.onRenamed}
+            />
+            <EdgeLabels
+              edges={movingEdges}
+              layout={layout}
+              dragged
+              selected={selectedEdge}
+              hovered={hovered}
+              focus={focus}
+              renaming={renaming}
+              onRenamed={props.onRenamed}
+            />
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
