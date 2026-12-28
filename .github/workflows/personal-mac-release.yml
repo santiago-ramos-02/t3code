@@ -136,12 +136,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # A dropped job looks like any failed one here, except that it never ran a step. One that did had
-  # a Mac, so trying again would not help.
+  # A dropped job's result is `abandoned`, which GitHub does not document, so this asks what it is not.
+  # A job that ran a step had a Mac, so trying again would not help.
   attempt_2:
     name: Build macOS (attempt 2)
     needs: attempt_1
-    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_1.result) && !needs.attempt_1.outputs.got_mac }}
+    if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_1.result) && !needs.attempt_1.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
     outputs: *outputs
@@ -151,7 +151,7 @@ jobs:
   attempt_3:
     name: Build macOS (attempt 3)
     needs: attempt_2
-    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_2.result) && !needs.attempt_2.outputs.got_mac }}
+    if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_2.result) && !needs.attempt_2.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
     outputs: *outputs
@@ -161,7 +161,7 @@ jobs:
   attempt_4:
     name: Build macOS (attempt 4)
     needs: attempt_3
-    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_3.result) && !needs.attempt_3.outputs.got_mac }}
+    if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_3.result) && !needs.attempt_3.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
     outputs: *outputs
@@ -171,7 +171,7 @@ jobs:
   attempt_5:
     name: Build macOS (attempt 5)
     needs: attempt_4
-    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_4.result) && !needs.attempt_4.outputs.got_mac }}
+    if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_4.result) && !needs.attempt_4.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
     outputs: *outputs
@@ -181,7 +181,7 @@ jobs:
   attempt_6:
     name: Build macOS (attempt 6)
     needs: attempt_5
-    if: ${{ !cancelled() && contains(fromJSON('["failure","cancelled"]'), needs.attempt_5.result) && !needs.attempt_5.outputs.got_mac }}
+    if: ${{ !cancelled() && !contains(fromJSON('["success","skipped"]'), needs.attempt_5.result) && !needs.attempt_5.outputs.got_mac }}
     runs-on: macos-15
     timeout-minutes: 75
     outputs: *outputs
