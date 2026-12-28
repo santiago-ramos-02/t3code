@@ -3376,14 +3376,14 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 );
               pendingWake = null;
               const interrupted = state?.activeTurn?.interrupted === true;
-              // The transport detail carries the exit code and Pi's last error headline, never raw stderr.
-              const transportError = Option.getOrUndefined(Cause.findErrorOption(cause));
-              const transportDetail =
-                transportError?._tag === "PiRpcError" ? transportError.detail : undefined;
+              const error = Option.getOrUndefined(Cause.findErrorOption(cause));
+              const rpcError = error?._tag === "PiRpcError" ? error : undefined;
+              // Without a known hint, the detail still names the exit code and error headline.
               const exitMessage =
-                transportDetail === undefined
+                rpcError?.exitHint ??
+                (rpcError?.detail === undefined
                   ? "Pi process exited unexpectedly."
-                  : `Pi process exited unexpectedly (${transportDetail}).`;
+                  : `Pi process exited unexpectedly (${rpcError.detail}).`);
               if (state?.activeTurn != null) {
                 state.activeTurn.failure = interrupted
                   ? null
