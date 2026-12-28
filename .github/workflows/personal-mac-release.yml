@@ -1,0 +1,234 @@
+name: Personal Mac Release
+
+# GitHub often has no free Mac: it drops the job after 15 minutes without running a step. So the Mac
+# builds run apart from the Windows and Linux release, try again when dropped, and need one Mac.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the published release
+        required: true
+      build_sha:
+        description: Commit that release was built from
+        required: true
+      run_id:
+        description: Personal Desktop Release run that has its JS bundle (kept for a day)
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+# A newer release waits for this one, and replaces any other that waits.
+concurrency:
+  group: personal-mac-release
+  cancel-in-progress: false
+
+jobs:
+  attempt_1:
+    name: Build macOS (attempt 1)
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: &env
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: santiago-ramos-02/t3code
+      VERSION: ${{ inputs.version }}
+    steps: &steps
+      - name: Checkout build commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.build_sha }}
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Download JS bundle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/js-bundle"
+            if gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+              --name personal-js-bundle --dir "$RUNNER_TEMP/js-bundle"; then
+              break
+            fi
+            if (( attempt == 3 )); then exit 1; fi
+            sleep 10
+          done
+          cp -R "$RUNNER_TEMP/js-bundle/." apps/
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
+
+      - name: Align package versions
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      - name: Add macOS Rust targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      # The Apple Speech helper needs the macOS 26 SDK; this image defaults to an older Xcode.
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$xcode" ]; then
+            echo "::error::No Xcode 26 on this runner"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      # Apple silicon builds x64 too and runs its self-check through Rosetta, as upstream does.
+      - name: Build unsigned desktop artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -n "$(ulimit -Hn)"
+          for arch in arm64 x64; do
+            for attempt in 1 2 3; do
+              if vp run dist:desktop:artifact \
+                --platform mac \
+                --target dmg \
+                --arch "$arch" \
+                --build-version "$VERSION" \
+                --output-dir "release/$arch" \
+                --skip-build \
+                --verbose; then
+                break
+              fi
+              if (( attempt == 3 )); then exit 1; fi
+              echo "::warning::macOS $arch packaging attempt ${attempt} failed; retrying after temporary disk images settle."
+              hdiutil info || true
+              sleep 10
+            done
+          done
+
+      - name: Collect updater assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/merge-update-manifests.ts --platform mac \
+            release/arm64/nightly-mac.yml release/x64/nightly-mac.yml
+          mkdir release-publish
+          cp release/arm64/nightly-mac.yml release-publish/
+          for arch in arm64 x64; do
+            cp "release/$arch"/*.dmg "release/$arch"/*.zip "release/$arch"/*.blockmap release-publish/
+          done
+          ls -l release-publish
+
+      - name: Upload macOS release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: personal-mac-release
+          path: release-publish/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # A dropped job counts as cancelled. One that failed had a Mac, so trying again would not help.
+  attempt_2:
+    name: Build macOS (attempt 2)
+    needs: attempt_1
+    if: ${{ !cancelled() && needs.attempt_1.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: *env
+    steps: *steps
+
+  attempt_3:
+    name: Build macOS (attempt 3)
+    needs: attempt_2
+    if: ${{ !cancelled() && needs.attempt_2.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: *env
+    steps: *steps
+
+  attempt_4:
+    name: Build macOS (attempt 4)
+    needs: attempt_3
+    if: ${{ !cancelled() && needs.attempt_3.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: *env
+    steps: *steps
+
+  attempt_5:
+    name: Build macOS (attempt 5)
+    needs: attempt_4
+    if: ${{ !cancelled() && needs.attempt_4.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: *env
+    steps: *steps
+
+  attempt_6:
+    name: Build macOS (attempt 6)
+    needs: attempt_5
+    if: ${{ !cancelled() && needs.attempt_5.result == 'cancelled' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: *env
+    steps: *steps
+
+  publish:
+    name: Add macOS files to the release
+    needs: [attempt_1, attempt_2, attempt_3, attempt_4, attempt_5, attempt_6]
+    if: ${{ !cancelled() && contains(needs.*.result, 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A release being published copies the previous macOS files, so the two take turns.
+    concurrency:
+      group: personal-release-publish
+      cancel-in-progress: false
+    steps:
+      - name: Download macOS release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name personal-mac-release --dir release-assets
+
+      # Apps update from the newest release, which may have come out while the Mac was building.
+      - name: Replace macOS files in the newest release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag=""
+          for candidate in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName --jq '.[].tagName'); do
+            if gh release view "$candidate" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+              | grep -x nightly-mac.yml >/dev/null; then
+              tag="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$tag" ]]; then
+            echo "No recent release has macOS files to replace." >&2
+            exit 1
+          fi
+
+          # The manifest names the files, so it changes after they arrive and before the old ones go.
+          files=(release-assets/*.dmg release-assets/*.zip release-assets/*.blockmap)
+          gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$tag" release-assets/nightly-mac.yml --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+            | { grep -E '\.(dmg|zip)(\.blockmap)?$' || true; } \
+            | while read -r name; do
+                if [[ ! -f "release-assets/$name" ]]; then
+                  gh release delete-asset "$tag" "$name" --repo "$GITHUB_REPOSITORY" --yes
+                fi
+              done
+
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
+            | { grep -v '^macOS ' || true; } > notes.md
+          echo "macOS files are version ${VERSION}." >> notes.md
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          echo "Added macOS ${VERSION} to ${tag}." >> "$GITHUB_STEP_SUMMARY"
