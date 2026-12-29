@@ -42,6 +42,8 @@ vi.mock("../state/projectClones", async () => {
   return { environmentProjectClonesAtom: () => clonesAtom.current };
 });
 vi.mock("../state/sourceControl", () => ({ sourceControlEnvironment: {} }));
+vi.mock("../state/server", () => ({ environmentServerConfigsAtom: {} }));
+vi.mock("./boatMachine", () => ({ startBoatMachine: vi.fn() }));
 vi.mock("../state/projects", () => ({
   projectEnvironment: { readFile: vi.fn(), writeFile: "writeFile" },
 }));
