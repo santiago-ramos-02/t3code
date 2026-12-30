@@ -7,12 +7,9 @@ import {
   type DiagramSpec,
 } from "@t3tools/contracts/diagram";
 import {
-  type DiagramPath,
   type DiagramPoint,
   type DiagramRect,
-  pathArrow,
   pathLabelPoint,
-  pathToSvg,
   rectInflate,
 } from "@t3tools/shared/diagram/geometry";
 import {
@@ -21,8 +18,6 @@ import {
   type DiagramLayout,
 } from "@t3tools/shared/diagram/layout";
 import {
-  type DiagramEdgeLook,
-  diagramEdgeLook,
   diagramNodeLook,
   isDiagramFlowKind,
   isDiagramNameOnly,
@@ -30,14 +25,14 @@ import {
 } from "@t3tools/shared/diagram/style";
 import { diagramTitleLines } from "@t3tools/shared/diagram/text";
 import { useGT } from "gt-react";
-import { type CSSProperties, memo, type ReactNode, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";
 
 import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
 import { DiagramCodeIcon, DiagramInsideIcon } from "./DiagramCodeLink";
 import { DIAGRAM_ICON_COMPONENTS } from "./diagramIcons";
-import { diagramEdgeStroke, STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
+import { STATUS_DOT_CLASS, useDiagramWords } from "./diagramLook";
 import {
   type DiagramFocus,
   type DiagramRename,
@@ -111,10 +106,9 @@ const DRAGGED = "z-1";
 /**
  * Shapes drawn under the cards, on a layer of their own. `reach` is for shapes that change while
  * dragged: a clear backdrop that size keeps what the layer covers the same, or Chrome sorts every
- * layer of the page again each frame. Lines that flow go without, as it makes them dear to repaint.
+ * layer of the page again each frame.
  */
 function DrawnLayer(props: {
-  readonly className?: string;
   readonly reach?: DiagramRect | undefined;
   readonly children: ReactNode;
 }) {
@@ -122,10 +116,7 @@ function DrawnLayer(props: {
   return (
     <svg
       aria-hidden
-      className={cn(
-        "diagram-drawn pointer-events-none absolute top-0 left-0 size-px overflow-visible",
-        props.className,
-      )}
+      className="diagram-drawn pointer-events-none absolute top-0 left-0 size-px overflow-visible"
     >
       {reach === undefined ? null : (
         <rect x={reach.x} y={reach.y} width={reach.w} height={reach.h} fill="transparent" />
@@ -202,89 +193,6 @@ const GroupHeader = memo(function GroupHeader(props: {
   );
 });
 
-/** Dashes that travel toward the arrow. */
-const isFlowing = ({ style }: DiagramEdge) => style === "async" || style === "data";
-
-/**
- * How much longer dashes are drawn when zoomed out, in doublings, so they stay about their own size
- * on screen: thousands of 2px ones cannot be told apart, and cost too much to redraw as they flow.
- */
-const dashStretch = (scale: number) => 2 ** Math.max(0, Math.round(-Math.log2(scale)));
-
-const dashOf = ({ dash }: DiagramEdgeLook, stretch: number) =>
-  dash?.map((length) => length * stretch).join(" ");
-
-function flowOf({ dash = [0, 0] }: DiagramEdgeLook, stretch: number): CSSProperties {
-  return { "--diagram-dash": `${-(dash[0] + dash[1]) * stretch}px` } as CSSProperties;
-}
-
-/** On the stroke: fading the element would draw flowing lines twice every frame. */
-const LINE_FADED = 0.3;
-
-/** All flowing edges that look the same, as one path: each animated element costs every frame. */
-const FlowingLines = memo(function FlowingLines(props: {
-  readonly look: DiagramEdgeLook;
-  readonly stretch: number;
-  readonly lines: string;
-  readonly arrows: string;
-  readonly faded: boolean;
-}) {
-  const { look, stretch } = props;
-  return (
-    <g
-      data-tone={look.color}
-      fill="none"
-      strokeLinejoin="round"
-      strokeWidth={look.width}
-      strokeOpacity={props.faded ? LINE_FADED : undefined}
-      className="stroke-tone"
-    >
-      <path
-        d={props.lines}
-        strokeDasharray={dashOf(look, stretch)}
-        className="diagram-edge-flow"
-        style={flowOf(look, stretch)}
-      />
-      <path d={props.arrows} />
-    </g>
-  );
-});
-
-const EdgeLine = memo(function EdgeLine(props: {
-  readonly edge: DiagramEdge;
-  readonly path: DiagramPath;
-  readonly stretch: number;
-  readonly selected: boolean;
-  readonly hovered: boolean;
-  readonly faded: boolean;
-}) {
-  const { edge, path, stretch, selected, hovered } = props;
-  const look = diagramEdgeLook(edge);
-  const flows = isFlowing(edge);
-  return (
-    <g
-      data-tone={look.color}
-      fill="none"
-      strokeLinejoin="round"
-      className={cn(
-        diagramEdgeStroke(edge),
-        hovered && "stroke-foreground",
-        selected && "stroke-primary",
-      )}
-      strokeWidth={look.width + (selected || hovered ? 0.75 : 0)}
-      strokeOpacity={props.faded && !hovered ? LINE_FADED : undefined}
-    >
-      <path
-        d={pathToSvg(path)}
-        strokeDasharray={dashOf(look, stretch)}
-        className={flows ? "diagram-edge-flow" : undefined}
-        style={flows ? flowOf(look, stretch) : undefined}
-      />
-      {look.arrow ? <path d={pathArrow(path)} /> : null}
-    </g>
-  );
-});
-
 const EdgeLabel = memo(function EdgeLabel(props: {
   readonly edge: DiagramEdge;
   readonly at: DiagramPoint;
@@ -352,58 +260,6 @@ interface EdgesProps {
 
 const fades = (edge: DiagramEdge, focus: DiagramFocus | undefined) =>
   focus !== undefined && !focus.edges.has(edge.id);
-
-function EdgeLines(props: EdgesProps & { readonly stretch: number }) {
-  return props.edges.map((edge) => {
-    const path = props.layout.edges.get(edge.id);
-    return path === undefined ? null : (
-      <EdgeLine
-        key={edge.id}
-        edge={edge}
-        path={path}
-        stretch={props.stretch}
-        selected={props.selected === edge.id}
-        hovered={props.hovered === edge.id}
-        faded={fades(edge, props.focus)}
-      />
-    );
-  });
-}
-
-/** Flowing lines on a layer of their own, so repainting them never repaints the others. */
-const SteadyLines = memo(function SteadyLines(props: EdgesProps & { readonly stretch: number }) {
-  const { edges, layout, stretch, selected, hovered, focus } = props;
-  const together = (edge: DiagramEdge) =>
-    isFlowing(edge) && edge.id !== selected && edge.id !== hovered;
-  const lookKey = (edge: DiagramEdge) =>
-    `${edge.style} ${diagramEdgeLook(edge).color} ${fades(edge, focus)}`;
-  const flowing = edges.filter(together);
-  return (
-    <>
-      <DrawnLayer className="diagram-lines">
-        {Array.from(new Map(flowing.map((edge) => [lookKey(edge), edge])), ([key, sample]) => {
-          const paths = flowing.flatMap((edge) => {
-            const path = lookKey(edge) === key ? layout.edges.get(edge.id) : undefined;
-            return path === undefined ? [] : [path];
-          });
-          return (
-            <FlowingLines
-              key={key}
-              look={diagramEdgeLook(sample)}
-              stretch={stretch}
-              lines={paths.map(pathToSvg).join("")}
-              arrows={paths.map(pathArrow).join("")}
-              faded={fades(sample, focus)}
-            />
-          );
-        })}
-      </DrawnLayer>
-      <DrawnLayer className="diagram-lines">
-        <EdgeLines {...props} edges={edges.filter((edge) => !together(edge))} />
-      </DrawnLayer>
-    </>
-  );
-});
 
 const EdgeLabels = memo(function EdgeLabels(
   props: EdgesProps & {
@@ -627,7 +483,7 @@ function watchParts(element: HTMLDivElement, camera: DiagramCamera) {
   };
 }
 
-/** Groups, edges, cards and labels, in diagram units under one transform the camera moves. */
+/** Groups, cards and labels, in diagram units under one transform the camera moves. */
 export function DiagramParts(props: {
   readonly spec: DiagramSpec;
   /** The nodes with a diagram inside. */
@@ -664,7 +520,6 @@ export function DiagramParts(props: {
       : handlePoint(origin, connection.side, leftRight);
   const selectedEdge = selection.kind === "edge" ? selection.id : undefined;
   const detail = props.scale >= DETAIL_ZOOM;
-  const stretch = dashStretch(props.scale);
   const reach = moving.length === 0 ? undefined : rectInflate(still.bounds, DRAG_ROOM);
   const fadedGroup = (id: string) =>
     focus !== undefined &&
@@ -708,24 +563,8 @@ export function DiagramParts(props: {
             />
           );
         })}
-        <SteadyLines
-          edges={steadyEdges}
-          layout={still}
-          stretch={stretch}
-          selected={selectedEdge}
-          hovered={hovered}
-          focus={focus}
-        />
-        <DrawnLayer className="diagram-lines" reach={reach}>
-          <EdgeLines
-            edges={movingEdges}
-            layout={layout}
-            stretch={stretch}
-            selected={selectedEdge}
-            hovered={hovered}
-            focus={focus}
-          />
-          {from === undefined || connection === undefined ? null : (
+        {from === undefined || connection === undefined ? null : (
+          <DrawnLayer>
             <path
               d={`M${from.x} ${from.y}L${connection.to.x} ${connection.to.y}`}
               strokeDasharray="5 4"
@@ -733,8 +572,8 @@ export function DiagramParts(props: {
               fill="none"
               className="stroke-primary"
             />
-          )}
-        </DrawnLayer>
+          </DrawnLayer>
+        )}
         {spec.nodes.map((node) => {
           const rect = layout.nodes.get(node.id);
           return rect === undefined ? null : (

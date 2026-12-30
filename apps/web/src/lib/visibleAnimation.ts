@@ -2,6 +2,7 @@ interface ObservedAnimation {
   element: HTMLElement | SVGElement;
   document: Document;
   intersecting: boolean;
+  onChange: ((running: boolean) => void) | undefined;
 }
 
 const animations = new Map<Element, ObservedAnimation>();
@@ -19,6 +20,7 @@ function updateAnimation(animation: ObservedAnimation) {
     "--visible-animation-will-change",
     running ? "transform" : "auto",
   );
+  animation.onChange?.(running);
 }
 
 function updateAnimations() {
@@ -35,7 +37,11 @@ function releaseVisibility(ownerDocument: Document) {
   ownerDocument.removeEventListener("visibilitychange", updateAnimations);
 }
 
-export function observeVisibleAnimation(element: HTMLElement | SVGElement | null) {
+/** `onChange` is for animations a script draws; those in CSS read the properties set here. */
+export function observeVisibleAnimation(
+  element: HTMLElement | SVGElement | null,
+  onChange?: (running: boolean) => void,
+) {
   if (element === null) return;
   element.style.setProperty("--visible-animation-state", "paused");
   element.style.setProperty("--visible-animation-will-change", "auto");
@@ -63,7 +69,7 @@ export function observeVisibleAnimation(element: HTMLElement | SVGElement | null
     if (count === 0) ownerDocument.addEventListener("visibilitychange", updateAnimations);
     visibilityCounts.set(ownerDocument, count + 1);
   }
-  const animation = { element, document: ownerDocument, intersecting: false };
+  const animation = { element, document: ownerDocument, intersecting: false, onChange };
   animations.set(element, animation);
   observer.observe(element);
 

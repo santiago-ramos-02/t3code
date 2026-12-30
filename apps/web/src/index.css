@@ -788,31 +788,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --tone: --theme(--color-zinc-500);
 }
 
-@keyframes diagram-edge-flow {
-  to {
-    stroke-dashoffset: var(--diagram-dash);
-  }
-}
-
-/* Always flowing, a deliberate exception to "no continuously repainting animations" in this fork.
-   The dashes creep under 20px a second, so 60 steps move them a third of a pixel at a time. It
-   pauses off screen and under reduced motion. */
-.diagram-edge-flow {
-  animation: diagram-edge-flow 0.8s steps(48) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-}
-
-/* A diagram's parts and its edges are layers of their own, so panning moves pixels instead of
-   painting, and the flow above repaints lines alone. Not `will-change: transform`: it keeps every
-   layer at full size however far out the zoom is, which runs the app out of graphics memory. */
+/* A diagram's parts are a layer of their own, so panning moves pixels instead of painting. Not
+   `will-change: transform`: it keeps a layer at full size however far out the zoom is, which runs
+   the app out of graphics memory. */
 .diagram-parts,
 .diagram-drawn {
   will-change: opacity;
-}
-
-/* While zooming the lines are kept at up to twice their size, too many pixels to repaint a frame. */
-.diagram-parts[data-motion="zooming"] .diagram-edge-flow {
-  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -823,7 +804,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 
   /* Lines have no in-between when their bends change, so they come in as the cards arrive. */
-  .diagram-parts[data-motion="easing"] .diagram-lines {
+  .diagram-lines[data-motion="easing"] {
     animation: diagram-lines-arrive 280ms ease-in;
   }
 }

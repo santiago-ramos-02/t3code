@@ -34,6 +34,7 @@ import { cn } from "~/lib/utils";
 
 import { type DiagramCamera, isMoving, placeLayer } from "./diagramCamera";
 import { DiagramControls, DiagramMinimap } from "./DiagramControls";
+import { DiagramLines } from "./DiagramLines";
 import { DiagramParts, handlePoint } from "./DiagramParts";
 import {
   clearOfDetails,
@@ -509,6 +510,9 @@ export function DiagramCanvas(props: {
       ? undefined
       : connectionEnd(connection.id, connection.side, connection.to);
 
+  // A connection may end at any part, so none fades while one is drawn.
+  const focus = connection === undefined ? focusOf(selection, spec) : undefined;
+
   return (
     <div
       // Listening anew on every render would make Chrome repaint everything in here each time.
@@ -564,6 +568,14 @@ export function DiagramCanvas(props: {
                   : "cursor-pointer"
           }
         />
+        <DiagramLines
+          spec={spec}
+          layout={layout}
+          camera={camera}
+          selected={selection.kind === "edge" ? selection.id : undefined}
+          hovered={hovered.kind === "edge" ? hovered.id : undefined}
+          focus={focus}
+        />
         <DiagramParts
           spec={spec}
           nested={props.nested}
@@ -574,8 +586,7 @@ export function DiagramCanvas(props: {
           scale={view.scale}
           editable={editable}
           selection={selection}
-          // A connection may end at any part, so none fades while one is drawn.
-          focus={connection === undefined ? focusOf(selection, spec) : undefined}
+          focus={focus}
           hovered={hovered.kind === "background" ? undefined : hovered.id}
           connectingTo={over}
           connection={connection}
