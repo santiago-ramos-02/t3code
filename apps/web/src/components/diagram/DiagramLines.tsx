@@ -2,6 +2,7 @@ import type { DiagramEdge, DiagramSpec } from "@t3tools/contracts/diagram";
 import {
   type DiagramCubic,
   type DiagramPath,
+  type DiagramPoint,
   type DiagramRect,
   isStraight,
   pathArrow,
@@ -22,12 +23,14 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 
 import type { DiagramCamera } from "./diagramCamera";
 import { diagramEdgeStroke } from "./diagramLook";
-import type { DiagramFocus } from "./diagramSelection";
+import { type DiagramFocus, focusLeavesGroup } from "./diagramSelection";
 
 /** Dashes creep a dash and its gap in this long, a step at a time. */
 const FLOW_MS = 800;
 const FLOW_STEPS = 48;
 const LINE_FADED = 0.3;
+/** In canvas pixels: thinner ones, far zoomed out, fade to nothing. */
+const THINNEST_LINE = 0.3;
 /** Room for a line's width and arrow past the box around its path. */
 const LINE_ROOM = 12;
 
@@ -42,7 +45,31 @@ interface Line {
   readonly flows: boolean;
 }
 
-const inkOf = ({ stroke, look }: Line) => `${stroke} ${look.color ?? ""}`;
+const inkName = (stroke: string, color: string | undefined) => `${stroke} ${color ?? ""}`;
+const inkOf = ({ stroke, look }: Line) => inkName(stroke, look.color);
+
+/** A group's outline and tint. Both are classes, as with lines. */
+interface Box {
+  readonly rect: DiagramRect;
+  readonly color: string;
+  readonly selected: boolean;
+  readonly opacity: number;
+}
+
+const BOX_RADIUS = 16;
+const BOX_FADED = 0.35;
+const BOX_FILL = "stroke-tone/7";
+const BOX_HALO = "stroke-primary/35";
+const boxStroke = ({ selected }: Box) => (selected ? "stroke-primary" : "stroke-tone/42");
+
+const connectionLine = (from: DiagramPoint, to: DiagramPoint): Line => ({
+  path: [{ from, c1: from, c2: to, to }],
+  look: { width: 1.5, dash: [5, 4], arrow: false, color: undefined },
+  stroke: "stroke-primary",
+  width: 1.5,
+  opacity: 1,
+  flows: false,
+});
 
 /** One piece of a path, and how far along the path it starts. */
 interface Piece {
@@ -166,6 +193,33 @@ function batchesOf(lines: ReadonlyArray<Line>): ReadonlyArray<Batch> {
   });
 }
 
+function drawBoxes(
+  context: CanvasRenderingContext2D,
+  boxes: ReadonlyArray<Box>,
+  inks: ReadonlyMap<string, string>,
+  seen: DiagramRect,
+) {
+  context.setLineDash([]);
+  for (const box of boxes) {
+    const { x, y, w, h } = box.rect;
+    if (!rectsIntersect(box.rect, seen)) continue;
+    const ink = (stroke: string) => inks.get(inkName(stroke, box.color)) ?? "transparent";
+    context.globalAlpha = box.opacity;
+    context.beginPath();
+    context.roundRect(x, y, w, h, BOX_RADIUS);
+    context.fillStyle = ink(BOX_FILL);
+    context.fill();
+    if (box.selected) {
+      context.strokeStyle = ink(BOX_HALO);
+      context.lineWidth = 4;
+      context.stroke();
+    }
+    context.strokeStyle = ink(boxStroke(box));
+    context.lineWidth = 1;
+    context.stroke();
+  }
+}
+
 /** `density` is how many of the canvas's pixels one of the diagram's takes. */
 function drawLines(
   context: CanvasRenderingContext2D,
@@ -182,7 +236,7 @@ function drawLines(
     const dash = line.look.dash?.map((length) => length * stretch) ?? [];
     const flow = line.flows ? flowed * dash.reduce((sum, length) => sum + length, 0) : 0;
     context.strokeStyle = inks.get(inkOf(line)) ?? "transparent";
-    context.lineWidth = line.width;
+    context.lineWidth = Math.max(line.width, THINNEST_LINE / density);
     context.globalAlpha = line.opacity;
     context.setLineDash(dash);
     // Chrome's graphics process is quick with lines under a pixel wide, however long. Past that it
@@ -208,6 +262,7 @@ function drawLines(
 function createLinePainter(camera: DiagramCamera) {
   let canvas: HTMLCanvasElement | undefined;
   let batches: ReadonlyArray<Batch> = [];
+  let boxes: ReadonlyArray<Box> = [];
   let size = { w: 0, h: 0 };
   let animates = false;
   let frame: number | undefined;
@@ -235,6 +290,7 @@ function createLinePainter(camera: DiagramCamera) {
     context.clearRect(0, 0, width, height);
     context.setTransform(scale, 0, 0, scale, view.x * density, view.y * density);
     const seen = rectInflate(visibleDiagramRect(view, size), LINE_ROOM);
+    drawBoxes(context, boxes, inks, seen);
     drawLines(context, batches, inks, view.scale, scale, seen);
     if (animates && batches.some(({ look }) => look.flows)) {
       timer = setTimeout(schedule, FLOW_MS / FLOW_STEPS);
@@ -246,8 +302,9 @@ function createLinePainter(camera: DiagramCamera) {
   };
 
   return {
-    show: (next: ReadonlyArray<Line>) => {
-      batches = batchesOf(next);
+    show: (lines: ReadonlyArray<Line>, groups: ReadonlyArray<Box>) => {
+      batches = batchesOf(lines);
+      boxes = groups;
       schedule();
     },
     attach: (element: HTMLCanvasElement) => {
@@ -290,8 +347,10 @@ function createLinePainter(camera: DiagramCamera) {
 }
 
 /**
- * The edges, on one canvas the size of the window. As elements they would need layers the size of
- * the diagram: a large one fills the graphics memory, and Chrome then leaves pieces out.
+ * The edges and the boxes around groups, on one canvas the size of the window. As elements they
+ * would need layers the size of the diagram: a large one fills the graphics memory, and Chrome then
+ * leaves pieces out. And a box that grows with a dragged card would make Chrome sort every layer of
+ * the page again each frame, conversation included.
  */
 export function DiagramLines(props: {
   readonly spec: DiagramSpec;
@@ -300,8 +359,11 @@ export function DiagramLines(props: {
   readonly selected: string | undefined;
   readonly hovered: string | undefined;
   readonly focus: DiagramFocus | undefined;
+  readonly selectedGroup: string | undefined;
+  /** One being drawn from a card's dot to the pointer. */
+  readonly connection: { readonly from: DiagramPoint; readonly to: DiagramPoint } | undefined;
 }) {
-  const { layout, selected, hovered, focus } = props;
+  const { spec, layout, selected, hovered, focus, selectedGroup, connection } = props;
   const [painter] = useState(() => createLinePainter(props.camera));
   const lineOf = (edge: DiagramEdge): ReadonlyArray<Line> => {
     const path = layout.edges.get(edge.id);
@@ -328,18 +390,39 @@ export function DiagramLines(props: {
   // The flowing ones first, and the one being looked at over all others.
   const rank = ({ id, style }: DiagramEdge) =>
     id === selected || id === hovered ? 2 : style === "async" || style === "data" ? 0 : 1;
-  const lines = props.spec.edges.toSorted((a, b) => rank(a) - rank(b)).flatMap(lineOf);
-  const inks = new Map(lines.map((line) => [inkOf(line), line]));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a canvas is drawn outside React, so a commit hands it the new lines
-  useLayoutEffect(() => painter.show(lines), [painter, lines]);
+  const lines = spec.edges.toSorted((a, b) => rank(a) - rank(b)).flatMap(lineOf);
+  if (connection !== undefined) lines.push(connectionLine(connection.from, connection.to));
+  const boxes = spec.groups.flatMap((group): ReadonlyArray<Box> => {
+    const rect = layout.groups.get(group.id);
+    if (rect === undefined) return [];
+    const faded = focusLeavesGroup(focus, spec, group.id, selectedGroup);
+    return [
+      {
+        rect,
+        color: group.color ?? "gray",
+        selected: group.id === selectedGroup,
+        opacity: faded ? BOX_FADED : 1,
+      },
+    ];
+  });
+  const inks = new Map(
+    [
+      ...lines.map(({ stroke, look }) => ({ stroke, color: look.color })),
+      ...boxes.flatMap((box) =>
+        [BOX_FILL, BOX_HALO, boxStroke(box)].map((stroke) => ({ stroke, color: box.color })),
+      ),
+    ].map((ink) => [inkName(ink.stroke, ink.color), ink]),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a canvas is drawn outside React, so a commit hands it what changed
+  useLayoutEffect(() => painter.show(lines, boxes), [painter, lines, boxes]);
   return (
     <canvas
       ref={(element) => (element === null ? undefined : painter.attach(element))}
       aria-hidden
       className="diagram-lines pointer-events-none absolute inset-0 size-full"
     >
-      {Array.from(inks, ([ink, { look, stroke }]) => (
-        <span key={ink} data-ink={ink} data-tone={look.color} className={stroke} />
+      {Array.from(inks, ([ink, { stroke, color }]) => (
+        <span key={ink} data-ink={ink} data-tone={color} className={stroke} />
       ))}
     </canvas>
   );

@@ -51,6 +51,8 @@ const CLICK_SLOP = 3;
 const EDGE_REACH = 6;
 /** A dot is 20 pixels wide; this is a little more forgiving. */
 const DOT_REACH = 14;
+/** Dots closer together than this many pixels are a gray haze. */
+const DENSEST_GRID = 7;
 const NOTHING_MOVES: ReadonlyArray<string> = [];
 
 type Side = "in" | "out";
@@ -161,7 +163,8 @@ function layoutAfter(
 function watchGrid(element: HTMLDivElement, camera: DiagramCamera) {
   let size = 0;
   return camera.watch(({ x, y, scale }, motion) => {
-    const cell = DIAGRAM_GRID * scale * (scale < 0.45 ? 2 : 1);
+    let cell = DIAGRAM_GRID * scale * (scale < 0.45 ? 2 : 1);
+    while (cell < DENSEST_GRID) cell *= 2;
     const into = (offset: number) => (((offset % cell) + cell) % cell) - cell;
     if (cell !== size) element.style.backgroundSize = `${cell}px ${cell}px`;
     size = cell;
@@ -510,6 +513,8 @@ export function DiagramCanvas(props: {
       ? undefined
       : connectionEnd(connection.id, connection.side, connection.to);
 
+  const origin = connection && layout.nodes.get(connection.id);
+
   // A connection may end at any part, so none fades while one is drawn.
   const focus = connection === undefined ? focusOf(selection, spec) : undefined;
 
@@ -575,6 +580,15 @@ export function DiagramCanvas(props: {
           selected={selection.kind === "edge" ? selection.id : undefined}
           hovered={hovered.kind === "edge" ? hovered.id : undefined}
           focus={focus}
+          selectedGroup={selection.kind === "group" ? selection.id : undefined}
+          connection={
+            origin === undefined || connection === undefined
+              ? undefined
+              : {
+                  from: handlePoint(origin, connection.side, spec.direction === "LR"),
+                  to: connection.to,
+                }
+          }
         />
         <DiagramParts
           spec={spec}
@@ -583,13 +597,13 @@ export function DiagramCanvas(props: {
           still={gesture?.kind === "drag" ? gesture.base : layout}
           moving={gesture?.kind === "drag" ? gesture.ids : NOTHING_MOVES}
           camera={camera}
+          viewport={viewport}
           scale={view.scale}
           editable={editable}
           selection={selection}
           focus={focus}
           hovered={hovered.kind === "background" ? undefined : hovered.id}
           connectingTo={over}
-          connection={connection}
           renaming={renaming}
           onRenamed={(change) => {
             onRename(null);

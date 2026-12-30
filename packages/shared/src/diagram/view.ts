@@ -17,7 +17,8 @@ export interface DiagramViewport {
   readonly h: number;
 }
 
-export const DIAGRAM_MIN_ZOOM = 0.2;
+/** Low enough for the whole of a large diagram to fit the canvas in a conversation. */
+export const DIAGRAM_MIN_ZOOM = 0.04;
 const DIAGRAM_MAX_ZOOM = 2.5;
 export const DIAGRAM_ZOOM_STEP = 1.25;
 /** The automatic fit stops here, where cards can still be read. */
@@ -78,27 +79,38 @@ export function centerDiagramView(
 
 /**
  * The whole diagram, centered, never larger than life. An axis `minZoom` leaves too long for the
- * canvas starts at the diagram's beginning instead.
+ * canvas shows the first card instead, as a large diagram's own corner is often empty.
  */
 export function fitDiagramView(
-  bounds: DiagramRect,
+  { bounds, nodes }: Pick<DiagramLayout, "bounds" | "nodes">,
   viewport: DiagramViewport,
   minZoom: number,
 ): DiagramView {
+  const fromCorner = (rect: DiagramRect) => rect.x - bounds.x + (rect.y - bounds.y);
+  const first = rectCenter(
+    Array.from(nodes.values()).reduce(
+      (near, rect) => (fromCorner(rect) < fromCorner(near) ? rect : near),
+      nodes.values().next().value ?? { ...bounds, w: 0, h: 0 },
+    ),
+  );
   const room = (size: number) => Math.max(1, size - 2 * FIT_PADDING);
   const scale = clamp(
     Math.min(room(viewport.w) / Math.max(1, bounds.w), room(viewport.h) / Math.max(1, bounds.h)),
     minZoom,
     1,
   );
-  const start = (origin: number, size: number, available: number) => {
-    const spare = available - size * scale;
-    return (spare >= 2 * FIT_PADDING - 1 ? spare / 2 : FIT_PADDING) - origin * scale;
+  const start = (origin: number, size: number, available: number, card: number) => {
+    const beginning = FIT_PADDING - origin * scale;
+    const end = available - FIT_PADDING - (origin + size) * scale;
+    // The end lies past the beginning where there is room to spare.
+    return end >= beginning - 1
+      ? (beginning + end) / 2
+      : clamp(available / 2 - card * scale, end, beginning);
   };
   return {
     scale,
-    x: start(bounds.x, bounds.w, viewport.w),
-    y: start(bounds.y, bounds.h, viewport.h),
+    x: start(bounds.x, bounds.w, viewport.w, first.x),
+    y: start(bounds.y, bounds.h, viewport.h, first.y),
   };
 }
 

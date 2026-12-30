@@ -623,14 +623,32 @@ describe("diagram view", () => {
 
   const viewport = { w: 800, h: 400 };
 
-  it("fits the whole diagram, or starts at its beginning where that would be unreadable", () => {
-    const small = fitDiagramView({ x: 100, y: 50, w: 200, h: 100 }, viewport, 0.6);
-    expect(small).toEqual({ scale: 1, x: 200, y: 100 });
+  it("fits the whole diagram, or shows its first card where that would be unreadable", () => {
+    const fitted = (bounds: DiagramRect, card: DiagramRect, minZoom: number) =>
+      fitDiagramView(
+        {
+          bounds,
+          nodes: new Map([
+            ["far", { ...card, x: card.x + 900 }],
+            ["first", card],
+          ]),
+        },
+        viewport,
+        minZoom,
+      );
+    const card = { x: 100, y: 50, w: 200, h: 100 };
+    expect(fitted(card, card, 0.6)).toEqual({ scale: 1, x: 200, y: 100 });
     const wide = { x: 100, y: 0, w: 4000, h: 100 };
-    const readable = fitDiagramView(wide, viewport, 0.6);
+    const readable = fitted(wide, card, 0.6);
     expect(readable.scale).toBe(0.6);
     expect(toDiagramPoint(readable, { x: 24, y: 0 }).x).toBeCloseTo(100);
-    expect(fitDiagramView(wide, viewport, 0.2).scale).toBe(0.2);
+    expect(fitted(wide, card, 0.1).scale).toBeCloseTo(752 / 4000);
+    // A large diagram's own corner is often empty.
+    const large = { x: 0, y: 0, w: 4000, h: 4000 };
+    const low = { x: 0, y: 2000, w: 200, h: 100 };
+    const shown = toDiagramPoint(fitted(large, low, 0.6), { x: 24, y: 200 });
+    expect(shown.x).toBeCloseTo(0);
+    expect(shown.y).toBeCloseTo(2050);
   });
 
   it("zooms around the pointer and stops at the limits", () => {

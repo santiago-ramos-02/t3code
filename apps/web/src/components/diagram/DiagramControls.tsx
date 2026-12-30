@@ -203,7 +203,7 @@ export const DiagramMinimap = memo(function DiagramMinimap(props: {
               height={rect.h}
               rx={12}
               data-tone={diagramNodeLook(node).color}
-              className="fill-tone opacity-60"
+              className="fill-tone/60"
             />
           );
         })}

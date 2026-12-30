@@ -10,7 +10,9 @@ import {
   type DiagramPoint,
   type DiagramRect,
   pathLabelPoint,
+  rectAround,
   rectInflate,
+  rectsIntersect,
 } from "@t3tools/shared/diagram/geometry";
 import {
   DIAGRAM_GROUP_HEADER,
@@ -24,8 +26,9 @@ import {
   isDiagramStyleNamed,
 } from "@t3tools/shared/diagram/style";
 import { diagramTitleLines } from "@t3tools/shared/diagram/text";
+import { type DiagramViewport, visibleDiagramRect } from "@t3tools/shared/diagram/view";
 import { useGT } from "gt-react";
-import { memo, type ReactNode, useState } from "react";
+import { memo, useState, useSyncExternalStore } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -37,13 +40,16 @@ import {
   type DiagramFocus,
   type DiagramRename,
   type DiagramSelection,
+  focusLeavesGroup,
   selectsNode,
 } from "./diagramSelection";
 
 /** Below this zoom only names can be read, so cards show nothing else. */
 const DETAIL_ZOOM = 0.35;
-/** How far past the diagram a drag stays cheap. */
-const DRAG_ROOM = 2000;
+/** Cards come onto the page this many pixels before they come into view. */
+const PARTS_ROOM = 256;
+/** They come and go in squares of about this many pixels, so moving a little changes nothing. */
+const PARTS_TILE = 512;
 
 const isRenaming = (renaming: DiagramRename | null, kind: DiagramRename["kind"], id: string) =>
   renaming?.kind === kind && renaming.id === id;
@@ -100,54 +106,13 @@ const placed = (transform: string, dragged: boolean) => (element: HTMLElement | 
 /** Parts the selection has nothing to do with. */
 const FADED = "opacity-35";
 
-/** Over the parts that stay, which then share one layer instead of being split around these. */
-const DRAGGED = "z-1";
-
 /**
- * Shapes drawn under the cards, on a layer of their own. `reach` is for shapes that change while
- * dragged: a clear backdrop that size keeps what the layer covers the same, or Chrome sorts every
- * layer of the page again each frame.
+ * Over the parts that stay, which then share one layer instead of being split around these. The hint
+ * keeps their pixels: without it Chrome draws each again whenever it lands between two of them.
  */
-function DrawnLayer(props: {
-  readonly reach?: DiagramRect | undefined;
-  readonly children: ReactNode;
-}) {
-  const { reach } = props;
-  return (
-    <svg
-      aria-hidden
-      className="diagram-drawn pointer-events-none absolute top-0 left-0 size-px overflow-visible"
-    >
-      {reach === undefined ? null : (
-        <rect x={reach.x} y={reach.y} width={reach.w} height={reach.h} fill="transparent" />
-      )}
-      {props.children}
-    </svg>
-  );
-}
+const DRAGGED = "z-1 will-change-transform";
 
 // Parts are memoized: a drag or a hover renders the canvas, but only the parts it touches change.
-const GroupBox = memo(function GroupBox(props: {
-  readonly group: DiagramGroup;
-  readonly rect: DiagramRect;
-  readonly selected: boolean;
-  readonly faded: boolean;
-}) {
-  const { group, rect, selected } = props;
-  const box = { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 16 };
-  return (
-    <g data-tone={group.color ?? "gray"} className={props.faded ? FADED : undefined}>
-      {selected ? (
-        <rect {...box} className="diagram-part fill-transparent stroke-4 stroke-primary/35" />
-      ) : null}
-      <rect
-        {...box}
-        className={cn("diagram-part fill-tone/7", selected ? "stroke-primary" : "stroke-tone/42")}
-      />
-    </g>
-  );
-});
-
 const GroupHeader = memo(function GroupHeader(props: {
   readonly group: DiagramGroup;
   readonly rect: DiagramRect;
@@ -256,7 +221,11 @@ interface EdgesProps {
   readonly selected: string | undefined;
   readonly hovered: string | undefined;
   readonly focus: DiagramFocus | undefined;
+  readonly area: DiagramRect;
 }
+
+/** A label is never larger than this. */
+const LABEL_ROOM = DIAGRAM_LABEL_MAX_WIDTH + 40;
 
 const fades = (edge: DiagramEdge, focus: DiagramFocus | undefined) =>
   focus !== undefined && !focus.edges.has(edge.id);
@@ -268,21 +237,25 @@ const EdgeLabels = memo(function EdgeLabels(
     readonly onRenamed: (change: DiagramChange | undefined) => void;
   },
 ) {
-  const { layout } = props;
+  const { layout, area } = props;
   const { styles } = useDiagramWords();
   return props.edges.map((edge) => {
     const path = layout.edges.get(edge.id);
-    return path === undefined ? null : (
+    if (path === undefined) return null;
+    const at = layout.labels.get(edge.id) ?? pathLabelPoint(path);
+    const renamed = isRenaming(props.renaming, "edge", edge.id);
+    if (!renamed && !rectsIntersect(rectAround(at, LABEL_ROOM, LABEL_ROOM), area)) return null;
+    return (
       <EdgeLabel
         key={edge.id}
         edge={edge}
-        at={layout.labels.get(edge.id) ?? pathLabelPoint(path)}
+        at={at}
         dragged={props.dragged}
         caption={isDiagramStyleNamed(edge.style) ? styles[edge.style].toLowerCase() : undefined}
         selected={props.selected === edge.id}
         hovered={props.hovered === edge.id}
         faded={fades(edge, props.focus)}
-        renaming={isRenaming(props.renaming, "edge", edge.id)}
+        renaming={renamed}
         onRenamed={props.onRenamed}
       />
     );
@@ -483,7 +456,28 @@ function watchParts(element: HTMLDivElement, camera: DiagramCamera) {
   };
 }
 
-/** Groups, cards and labels, in diagram units under one transform the camera moves. */
+/**
+ * The part of the diagram whose cards are on the page: a little more than the canvas shows. Chrome
+ * sorts everything on the page again for each hover and click, so a large diagram's far cards would
+ * slow down the near ones.
+ */
+function usePlacedArea(camera: DiagramCamera, viewport: DiagramViewport): DiagramRect {
+  // Text, as a snapshot must stay equal to itself while the area is the same.
+  const area = useSyncExternalStore(camera.watch, () => {
+    const view = camera.view();
+    const tile = PARTS_TILE * 2 ** Math.ceil(-Math.log2(view.scale));
+    const { x, y, w, h } = rectInflate(visibleDiagramRect(view, viewport), PARTS_ROOM / view.scale);
+    const left = Math.floor(x / tile) * tile;
+    const top = Math.floor(y / tile) * tile;
+    const right = Math.ceil((x + w) / tile) * tile;
+    const bottom = Math.ceil((y + h) / tile) * tile;
+    return [left, top, right - left, bottom - top].join(" ");
+  });
+  const [x = 0, y = 0, w = 0, h = 0] = area.split(" ").map(Number);
+  return { x, y, w, h };
+}
+
+/** Group names, cards and labels, in diagram units under one transform the camera moves. */
 export function DiagramParts(props: {
   readonly spec: DiagramSpec;
   /** The nodes with a diagram inside. */
@@ -494,6 +488,7 @@ export function DiagramParts(props: {
   /** The nodes being dragged. */
   readonly moving: ReadonlyArray<string>;
   readonly camera: DiagramCamera;
+  readonly viewport: DiagramViewport;
   /** The zoom the canvas last rested at, for how much a card shows. */
   readonly scale: number;
   readonly editable: boolean;
@@ -502,29 +497,18 @@ export function DiagramParts(props: {
   readonly focus: DiagramFocus | undefined;
   /** The id of the part under the pointer. */
   readonly hovered: string | undefined;
-  readonly connection:
-    | { readonly id: string; readonly side: "in" | "out"; readonly to: DiagramPoint }
-    | undefined;
   /** The node a connection would end at. */
   readonly connectingTo: string | undefined;
   readonly renaming: DiagramRename | null;
   readonly onRenamed: (change: DiagramChange | undefined) => void;
 }) {
-  const { spec, layout, still, moving, camera, selection, focus, hovered, connection, renaming } =
-    props;
+  const { spec, layout, still, moving, camera, selection, focus, hovered, renaming } = props;
   const leftRight = spec.direction === "LR";
-  const origin = connection === undefined ? undefined : layout.nodes.get(connection.id);
-  const from =
-    origin === undefined || connection === undefined
-      ? undefined
-      : handlePoint(origin, connection.side, leftRight);
+  const placedArea = usePlacedArea(camera, props.viewport);
   const selectedEdge = selection.kind === "edge" ? selection.id : undefined;
   const detail = props.scale >= DETAIL_ZOOM;
-  const reach = moving.length === 0 ? undefined : rectInflate(still.bounds, DRAG_ROOM);
-  const fadedGroup = (id: string) =>
-    focus !== undefined &&
-    !(selection.kind === "group" && selection.id === id) &&
-    !spec.nodes.some((node) => node.group === id && focus.nodes.has(node.id));
+  const selectedGroup = selection.kind === "group" ? selection.id : undefined;
+  const near = (rect: DiagramRect) => rectsIntersect(rect, placedArea);
   const steadyEdges = spec.edges.filter((edge) => !touches(edge, moving));
   const movingEdges = spec.edges.filter((edge) => touches(edge, moving));
   return (
@@ -533,56 +517,35 @@ export function DiagramParts(props: {
         ref={(element) => (element === null ? undefined : watchParts(element, camera))}
         className="diagram-parts absolute top-0 left-0 origin-top-left"
       >
-        <DrawnLayer reach={reach}>
-          {spec.groups.map((group) => {
-            const rect = layout.groups.get(group.id);
-            return rect === undefined ? null : (
-              <GroupBox
-                key={group.id}
-                group={group}
-                rect={rect}
-                selected={selection.kind === "group" && selection.id === group.id}
-                faded={fadedGroup(group.id)}
-              />
-            );
-          })}
-        </DrawnLayer>
         {spec.groups.map((group) => {
           const rect = layout.groups.get(group.id);
           const before = still.groups.get(group.id);
-          return rect === undefined ? null : (
+          const renamed = isRenaming(renaming, "group", group.id);
+          return rect === undefined ||
+            !(renamed || near({ ...rect, h: DIAGRAM_GROUP_HEADER })) ? null : (
             <GroupHeader
               key={group.id}
               group={group}
               rect={rect}
               width={before?.w ?? rect.w}
               dragged={before !== rect}
-              faded={fadedGroup(group.id)}
-              renaming={isRenaming(renaming, "group", group.id)}
+              faded={focusLeavesGroup(focus, spec, group.id, selectedGroup)}
+              renaming={renamed}
               onRenamed={props.onRenamed}
             />
           );
         })}
-        {from === undefined || connection === undefined ? null : (
-          <DrawnLayer>
-            <path
-              d={`M${from.x} ${from.y}L${connection.to.x} ${connection.to.y}`}
-              strokeDasharray="5 4"
-              strokeWidth={1.5}
-              fill="none"
-              className="stroke-primary"
-            />
-          </DrawnLayer>
-        )}
         {spec.nodes.map((node) => {
           const rect = layout.nodes.get(node.id);
-          return rect === undefined ? null : (
+          const dragged = still.nodes.get(node.id) !== rect;
+          const renamed = isRenaming(renaming, "node", node.id);
+          return rect === undefined || !(dragged || renamed || near(rect)) ? null : (
             <NodeCard
               key={node.id}
               node={node}
               nested={props.nested.has(node.id)}
               rect={rect}
-              dragged={still.nodes.get(node.id) !== rect}
+              dragged={dragged}
               leftRight={leftRight}
               detail={detail}
               editable={props.editable}
@@ -590,7 +553,7 @@ export function DiagramParts(props: {
               hovered={hovered === node.id}
               faded={focus !== undefined && !focus.nodes.has(node.id)}
               target={props.connectingTo === node.id}
-              renaming={isRenaming(renaming, "node", node.id)}
+              renaming={renamed}
               onRenamed={props.onRenamed}
             />
           );
@@ -604,6 +567,7 @@ export function DiagramParts(props: {
               selected={selectedEdge}
               hovered={hovered}
               focus={focus}
+              area={placedArea}
               renaming={renaming}
               onRenamed={props.onRenamed}
             />
@@ -614,6 +578,7 @@ export function DiagramParts(props: {
               selected={selectedEdge}
               hovered={hovered}
               focus={focus}
+              area={placedArea}
               renaming={renaming}
               onRenamed={props.onRenamed}
             />

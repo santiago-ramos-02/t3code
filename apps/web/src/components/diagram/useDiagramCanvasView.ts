@@ -27,7 +27,7 @@ export function useDiagramCanvasView(layout: DiagramLayout, revision: string) {
   const view =
     typeof chosen === "string"
       ? fitDiagramView(
-          layout.bounds,
+          layout,
           viewport,
           chosen === "whole" ? DIAGRAM_MIN_ZOOM : DIAGRAM_READABLE_ZOOM,
         )

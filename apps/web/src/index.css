@@ -791,8 +791,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* A diagram's parts are a layer of their own, so panning moves pixels instead of painting. Not
    `will-change: transform`: it keeps a layer at full size however far out the zoom is, which runs
    the app out of graphics memory. */
-.diagram-parts,
-.diagram-drawn {
+.diagram-parts {
   will-change: opacity;
 }
 
@@ -800,7 +799,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   .diagram-parts[data-motion="easing"],
   .diagram-parts[data-motion="easing"] .diagram-part {
     transition: 280ms cubic-bezier(0.33, 1, 0.68, 1);
-    transition-property: transform, x, y, width, height;
+    transition-property: transform;
   }
 
   /* Lines have no in-between when their bends change, so they come in as the cards arrive. */

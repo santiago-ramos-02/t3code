@@ -59,6 +59,20 @@ export function focusOf(selection: DiagramSelection, spec: DiagramSpec): Diagram
   };
 }
 
+/** Whether a group fades: nothing in it is what the selection is about. */
+export function focusLeavesGroup(
+  focus: DiagramFocus | undefined,
+  spec: DiagramSpec,
+  id: string,
+  selectedGroup: string | undefined,
+): boolean {
+  return (
+    focus !== undefined &&
+    selectedGroup !== id &&
+    !spec.nodes.some((node) => node.group === id && focus.nodes.has(node.id))
+  );
+}
+
 /** Where the user looks for what is selected, in diagram units. */
 function selectionPoint(
   selection: DiagramSelection,
